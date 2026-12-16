@@ -50,6 +50,13 @@ class ScreenshotTest {
         o.click(); return true
     }
 
+    /** Bottom-bar tabs: the label text is the tappable node; pick the lowest match on screen. */
+    private fun tab(label: String): Boolean {
+        device.wait(Until.hasObject(By.text(label)), 4000)
+        val o = device.findObjects(By.text(label)).maxByOrNull { it.visibleBounds.bottom } ?: return false
+        o.click(); Thread.sleep(700); return true
+    }
+
     private fun swipeUp() {
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
     }
@@ -75,20 +82,20 @@ class ScreenshotTest {
         shot("10_fast_dark", 3000)
         swipeUp(); shot("11_fast_dark_scrolled")
         swipeUp(); shot("12_fast_dark_bottom")
-        tapDesc("Journal"); shot("20_journal_dark")
+        tab("Journal"); shot("20_journal_dark")
         swipeUp(); shot("21_journal_dark_scrolled")
-        tapDesc("Body"); shot("30_body_dark")
+        tab("Body"); shot("30_body_dark")
         swipeUp(); shot("31_body_dark_scrolled")
         swipeUp(); shot("32_body_dark_bottom")
-        tapDesc("Insights"); shot("40_insights_dark")
+        tab("Insights"); shot("40_insights_dark")
         swipeUp(); shot("41_insights_dark_scrolled")
         swipeUp(); shot("42_insights_dark_bottom")
-        tapDesc("Fast"); Thread.sleep(800)
+        tab("Fast"); Thread.sleep(800)
         if (tapText("End fast")) { shot("13_end_fast_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tapDesc("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tapDesc("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
-        tapDesc("Fast"); Thread.sleep(600)
+        if (tab("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tab("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
+        tab("Fast"); Thread.sleep(600)
         if (tapDesc("Settings")) {
             shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")
         }
@@ -97,9 +104,9 @@ class ScreenshotTest {
         runBlocking { c.settings.update { it.copy(themeMode = ThemeMode.LIGHT) } }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         shot("60_fast_light", 3000)
-        tapDesc("Journal"); shot("61_journal_light")
-        tapDesc("Body"); shot("62_body_light")
-        tapDesc("Insights"); shot("63_insights_light")
+        tab("Journal"); shot("61_journal_light")
+        tab("Body"); shot("62_body_light")
+        tab("Insights"); shot("63_insights_light")
         scenario.close()
     }
 
