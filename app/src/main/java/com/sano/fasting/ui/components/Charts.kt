@@ -167,7 +167,7 @@ fun LineChart(
             drawCircle(secondaryColor, 5.dp.toPx(), sp.last())
         }
         clipRect(right = clipRight) {
-            drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)), startY = g.top, endY = g.bottom))
+            if (secondary.isEmpty()) drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)), startY = g.top, endY = g.bottom))
             if (pts.size > 1) drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             if (pts.size <= 40) pts.forEach { drawCircle(surface, 4.dp.toPx(), it); drawCircle(color, 2.5.dp.toPx(), it) }
         }

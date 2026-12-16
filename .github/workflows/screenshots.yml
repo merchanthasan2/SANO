@@ -39,6 +39,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build APKs
+        env:
+          # Higher than any published release so the upgrade test can install over it.
+          SANO_VERSION_CODE: "900000"
+          SANO_VERSION_NAME: "test"
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest assembleRelease
 
       - name: Download previous release (upgrade test)

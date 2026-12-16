@@ -23,7 +23,7 @@ if [ -n "$PREV" ]; then
   sleep 12
   adb shell am force-stop com.sano.fasting
 fi
-adb install -r app/build/outputs/apk/release/app-release.apk
+if adb install -r app/build/outputs/apk/release/app-release.apk; then echo "INSTALL_OK" >> "$OUT/upgrade.txt"; else echo "INSTALL_FAILED" >> "$OUT/upgrade.txt"; fi
 adb shell monkey -p com.sano.fasting -c android.intent.category.LAUNCHER 1
 sleep 10
 adb exec-out screencap -p > "$OUT/80_release_launch.png"

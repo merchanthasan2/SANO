@@ -322,7 +322,7 @@ private fun MedicineCard(
             val now = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
             doses.forEach { d ->
                 Row(Modifier.fillMaxWidth().clickable { onEdit(d.med) }.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.width(64.dp)) {
+                    Column(Modifier.width(84.dp)) {
                         Text(Format.minuteOfDay(d.slot), style = MaterialTheme.typography.labelLarge,
                             color = if (!d.taken && d.log == null && d.slot < now) Brand.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
                     }

@@ -47,28 +47,43 @@ class ScreenshotTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** UI objects can go stale while lists animate, so look the node up again and retry. */
     private fun tapText(text: String): Boolean {
-        val o = device.wait(Until.findObject(By.text(text)), 4000) ?: return false
-        o.click(); return true
+        repeat(3) {
+            val ok = runCatching {
+                val o = device.wait(Until.findObject(By.text(text)), 4000) ?: return false
+                o.click()
+            }.isSuccess
+            if (ok) return true
+            Thread.sleep(500)
+        }
+        return false
     }
 
     private fun tapDesc(desc: String): Boolean {
-        val o = device.wait(Until.findObject(By.desc(desc)), 4000) ?: return false
-        o.click(); return true
+        repeat(3) {
+            val ok = runCatching {
+                val o = device.wait(Until.findObject(By.desc(desc)), 4000) ?: return false
+                o.click()
+            }.isSuccess
+            if (ok) return true
+            Thread.sleep(500)
+        }
+        return false
     }
 
     /** Bottom-bar tabs: the label text is the tappable node; pick the lowest match on screen. */
     private fun tab(label: String): Boolean {
         device.wait(Until.hasObject(By.text(label)), 4000)
-        val o = device.findObjects(By.text(label)).maxByOrNull { it.visibleBounds.bottom } ?: return false
-        o.click(); Thread.sleep(700); return true
+        val ok = runCatching { device.findObjects(By.text(label)).maxByOrNull { it.visibleBounds.bottom }?.click() != null }.getOrDefault(false)
+        Thread.sleep(700); return ok
     }
 
     /** Taps the lowest on-screen match (e.g. a card below a chip with the same label). */
     private fun tapLowest(text: String): Boolean {
         device.wait(Until.hasObject(By.text(text)), 4000)
-        val o = device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.bottom } ?: return false
-        o.click(); Thread.sleep(900); return true
+        val ok = runCatching { device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.bottom }?.click() != null }.getOrDefault(false)
+        Thread.sleep(900); return ok
     }
 
     private fun swipeUp() {
@@ -109,16 +124,16 @@ class ScreenshotTest {
         if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
-        tab("Health"); shot("25_health_dark")
+        tab("Health"); shot("25_health_dark", 3500)
         swipeUp(); shot("26_health_dark_2")
         swipeUp(); shot("27_health_dark_3")
         swipeUp(); shot("28_health_dark_4")
-        if (tapText("TSH")) { shot("29_lab_tsh"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("TSH")) { shot("29_lab_tsh", 3000); device.pressBack(); Thread.sleep(800) }
         swipeUp()
         if (tapText("Annual check-up")) { shot("35_report", 3500); swipeUp(); shot("36_report_2", 2500); device.pressBack(); Thread.sleep(800) }
         tab("Health"); Thread.sleep(500)
         repeat(4) { device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 20) }
-        if (tapLowest("Blood pressure")) { shot("37_vital_bp"); device.pressBack(); Thread.sleep(800) }
+        if (tapLowest("Blood pressure")) { shot("37_vital_bp", 3000); device.pressBack(); Thread.sleep(800) }
         if (tapText("Glucose")) { shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("Log a full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
         tab("Fast"); Thread.sleep(600)
