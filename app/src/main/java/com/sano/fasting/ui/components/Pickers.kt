@@ -158,6 +158,11 @@ fun <T> SegmentedChoice(options: List<T>, selected: T, label: (T) -> String, onS
                 selected = o == selected,
                 onClick = { onSelect(o) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                    activeContentColor = MaterialTheme.colorScheme.onSurface,
+                    inactiveContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
                 label = { Text(label(o), maxLines = 1) },
             )
         }

@@ -1,17 +1,13 @@
 package com.sano.fasting
 
 import android.graphics.Bitmap
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.MealEntity
 import com.sano.fasting.data.MeasurementEntity
@@ -19,7 +15,6 @@ import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.WeightEntity
 import kotlinx.coroutines.runBlocking
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -30,24 +25,34 @@ import kotlin.random.Random
 
 /**
  * Walks through the main screens with realistic sample data and saves screenshots for visual review.
- * Run on an emulator; images are written to the app's external files dir under "screens".
+ * Uses UiAutomator (not the Compose test rule) because the live fasting timer never lets Compose go idle.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotTest {
-    @get:Rule val compose = createEmptyComposeRule()
-
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val device by lazy { UiDevice.getInstance(instrumentation) }
     private val app get() = ApplicationProvider.getApplicationContext<SanoApp>()
     private val dir by lazy { File(app.getExternalFilesDir(null), "screens").apply { mkdirs() } }
 
-    private fun shot(name: String, settle: Long = 1600) {
-        compose.waitForIdle()
+    private fun shot(name: String, settle: Long = 1800) {
         Thread.sleep(settle)
-        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        val bmp = instrumentation.uiAutomation.takeScreenshot() ?: return
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun click(text: String) = compose.onAllNodesWithText(text).onFirst().performClick()
-    private fun tab(label: String) = compose.onNodeWithContentDescription(label).performClick()
+    private fun tapText(text: String): Boolean {
+        val o = device.wait(Until.findObject(By.text(text)), 4000) ?: return false
+        o.click(); return true
+    }
+
+    private fun tapDesc(desc: String): Boolean {
+        val o = device.wait(Until.findObject(By.desc(desc)), 4000) ?: return false
+        o.click(); return true
+    }
+
+    private fun swipeUp() {
+        device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
+    }
 
     @Test
     fun captureScreens() {
@@ -57,35 +62,44 @@ class ScreenshotTest {
             c.settings.update { UserSettings(themeMode = ThemeMode.DARK) }
         }
 
-        // Onboarding
         var scenario = ActivityScenario.launch(MainActivity::class.java)
-        shot("01_onboarding_welcome", 2500)
-        click("Get started"); shot("02_onboarding_plan")
-        click("Next"); shot("03_onboarding_profile")
-        click("Next"); shot("04_onboarding_reminders")
+        shot("01_onboarding_welcome", 3000)
+        tapText("Get started"); shot("02_onboarding_plan")
+        tapText("Next"); shot("03_onboarding_profile")
+        tapText("Next"); shot("04_onboarding_reminders")
         scenario.close()
 
         seed()
 
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        shot("10_fast_dark", 2500)
-        runCatching { compose.onNodeWithText("CURRENT STAGE").performClick(); shot("11_stage_detail"); click("Got it") }
-        tab("Journal"); shot("20_journal_dark")
-        tab("Body"); shot("30_body_dark")
-        runCatching { compose.onNodeWithText("Trend").performClick() }
-        tab("Insights"); shot("40_insights_dark")
-        tab("Fast")
-        runCatching { click("End fast"); shot("12_end_fast_sheet"); InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(1); Thread.sleep(800) }
-        runCatching { click("16:8"); shot("13_plan_sheet"); InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(1); Thread.sleep(800) }
-        compose.onAllNodesWithContentDescription("Settings").onFirst().performClick(); shot("50_settings_dark")
+        shot("10_fast_dark", 3000)
+        swipeUp(); shot("11_fast_dark_scrolled")
+        swipeUp(); shot("12_fast_dark_bottom")
+        tapDesc("Journal"); shot("20_journal_dark")
+        swipeUp(); shot("21_journal_dark_scrolled")
+        tapDesc("Body"); shot("30_body_dark")
+        swipeUp(); shot("31_body_dark_scrolled")
+        swipeUp(); shot("32_body_dark_bottom")
+        tapDesc("Insights"); shot("40_insights_dark")
+        swipeUp(); shot("41_insights_dark_scrolled")
+        swipeUp(); shot("42_insights_dark_bottom")
+        tapDesc("Fast"); Thread.sleep(800)
+        if (tapText("End fast")) { shot("13_end_fast_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapDesc("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapDesc("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
+        tapDesc("Fast"); Thread.sleep(600)
+        if (tapDesc("Settings")) {
+            shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")
+        }
         scenario.close()
 
         runBlocking { c.settings.update { it.copy(themeMode = ThemeMode.LIGHT) } }
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        shot("60_fast_light", 2500)
-        tab("Journal"); shot("61_journal_light")
-        tab("Body"); shot("62_body_light")
-        tab("Insights"); shot("63_insights_light")
+        shot("60_fast_light", 3000)
+        tapDesc("Journal"); shot("61_journal_light")
+        tapDesc("Body"); shot("62_body_light")
+        tapDesc("Insights"); shot("63_insights_light")
         scenario.close()
     }
 
@@ -110,7 +124,7 @@ class ScreenshotTest {
             repeat(rnd.nextInt(5, 11)) { c.repository.addWater(250, start - 6 * 3_600_000L + it * 1_800_000L) }
         }
         c.repository.saveFast(FastEntity(startTime = now - (14 * 60 + 22) * 60_000L, targetMinutes = 16 * 60, planId = "16_8"))
-        repeat(5) { c.repository.addWater(250, now - it * 3_600_000L) }
+        repeat(5) { c.repository.addWater(250, now - it * 600_000L) }
         var kg = 84.6
         for (d in 60 downTo 0 step 3) {
             c.repository.saveWeight(WeightEntity(time = today.minusDays(d.toLong()).atTime(7, 30).atZone(zone).toInstant().toEpochMilli(), kg = kg))
