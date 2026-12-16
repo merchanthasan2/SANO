@@ -1,0 +1,82 @@
+package com.sano.fasting.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable enum class UnitSystem { METRIC, IMPERIAL }
+@Serializable enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+@Serializable
+data class UserSettings(
+    val onboardingDone: Boolean = false,
+    val name: String = "",
+    val planId: String = "16_8",
+    val customFastHours: Int = 16,
+    val unitSystem: UnitSystem = UnitSystem.METRIC,
+    val heightCm: Double? = null,
+    val startWeightKg: Double? = null,
+    val goalWeightKg: Double? = null,
+    val waterGoalMl: Int = 2500,
+    val glassSizeMl: Int = 250,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = false,
+    // Security
+    val appLock: Boolean = false,
+    val lockTimeoutSec: Int = 30,
+    val secureScreen: Boolean = false,
+    // Notifications
+    val ongoingNotification: Boolean = true,
+    val remindFastEnd: Boolean = true,
+    val remindStages: Boolean = true,
+    val remindFastStart: Boolean = true,
+    val fastStartMinuteOfDay: Int = 20 * 60,
+    val remindEatingClosing: Boolean = true,
+    val remindMeals: Boolean = false,
+    val firstMealMinuteOfDay: Int = 12 * 60,
+    val lastMealMinuteOfDay: Int = 19 * 60,
+    val remindWeighIn: Boolean = false,
+    val weighInMinuteOfDay: Int = 7 * 60 + 30,
+    val weighInWeekly: Boolean = false,
+    /** 1 = Monday … 7 = Sunday */
+    val weighInDayOfWeek: Int = 1,
+    val remindWater: Boolean = false,
+    val waterIntervalHours: Int = 2,
+    // Backup
+    val autoBackup: Boolean = false,
+    val backupFolderUri: String? = null,
+    val lastBackupAt: Long = 0L,
+    val keepBackups: Int = 10,
+) {
+    val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
+}
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+/** Settings are stored as one JSON document so new fields get defaults automatically. */
+class SettingsRepository(private val context: Context) {
+    private val key = stringPreferencesKey("settings_json")
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val settings: Flow<UserSettings> = context.dataStore.data
+        .map { prefs -> prefs[key]?.let { runCatching { json.decodeFromString<UserSettings>(it) }.getOrNull() } ?: UserSettings() }
+        .distinctUntilChanged()
+
+    suspend fun current(): UserSettings = settings.first()
+
+    suspend fun update(transform: (UserSettings) -> UserSettings) {
+        context.dataStore.edit { prefs ->
+            val now = prefs[key]?.let { runCatching { json.decodeFromString<UserSettings>(it) }.getOrNull() } ?: UserSettings()
+            prefs[key] = json.encodeToString(UserSettings.serializer(), transform(now))
+        }
+    }
+}

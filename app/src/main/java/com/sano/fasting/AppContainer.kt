@@ -1,0 +1,111 @@
+package com.sano.fasting
+
+import android.content.Context
+import com.sano.fasting.backup.BackupManager
+import com.sano.fasting.data.FastEntity
+import com.sano.fasting.data.SanoDatabase
+import com.sano.fasting.data.SanoRepository
+import com.sano.fasting.data.SettingsRepository
+import com.sano.fasting.notify.AlarmScheduler
+import com.sano.fasting.notify.NotificationHelper
+import com.sano.fasting.security.SecureStore
+import com.sano.fasting.widget.FastingWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val secureStore = SecureStore(appContext)
+    val database: SanoDatabase by lazy { SanoDatabase.create(appContext, secureStore) }
+    val repository: SanoRepository by lazy { SanoRepository(database) }
+    val settings = SettingsRepository(appContext)
+    val backups: BackupManager by lazy { BackupManager(appContext, repository, settings, secureStore) }
+    val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
+
+    /** Keeps alarms, the live notification, the widget and auto-backup in step with data and settings. */
+    fun start() {
+        appScope.launch {
+            combine(settings.settings, repository.activeFast, repository.lastCompletedFast) { s, a, l -> Triple(s, a, l) }
+                .collectLatest { (s, a, l) -> controller.sync(s, a, l) }
+        }
+        appScope.launch {
+            settings.settings.map { it.autoBackup to it.backupFolderUri }.distinctUntilChanged().collectLatest {
+                backups.scheduleAutoBackup(settings.current())
+            }
+        }
+    }
+}
+
+class FastingController(
+    private val context: Context,
+    private val repository: SanoRepository,
+    private val settings: SettingsRepository,
+) {
+    private val mutex = Mutex()
+
+    suspend fun startFast(start: Long = System.currentTimeMillis()) {
+        mutex.withLock {
+            if (repository.getActiveFast() != null) return
+            val plan = settings.current().plan
+            repository.startFast(start, plan.targetMinutes, plan.id)
+        }
+        sync()
+    }
+
+    suspend fun endFast(end: Long = System.currentTimeMillis(), mood: Int? = null, note: String? = null): FastEntity? {
+        val ended = mutex.withLock {
+            val active = repository.getActiveFast() ?: return null
+            val updated = active.copy(endTime = maxOf(end, active.startTime + 1000), mood = mood, note = note?.takeIf { it.isNotBlank() })
+            repository.saveFast(updated)
+            updated
+        }
+        NotificationHelper.cancel(context, NotificationHelper.ID_GOAL)
+        sync()
+        return ended
+    }
+
+    suspend fun toggleFast() {
+        if (repository.getActiveFast() != null) endFast() else startFast()
+    }
+
+    suspend fun updateActive(fast: FastEntity) {
+        repository.saveFast(fast); sync()
+    }
+
+    suspend fun cancelActive() {
+        repository.getActiveFast()?.let { repository.deleteFast(it) }
+        sync()
+    }
+
+    suspend fun addWater(ml: Int? = null) {
+        repository.addWater(ml ?: settings.current().glassSizeMl)
+        refreshWidget()
+    }
+
+    suspend fun undoWater() {
+        repository.undoWater(LocalDate.now()); refreshWidget()
+    }
+
+    suspend fun sync() = sync(settings.current(), repository.getActiveFast(), repository.getLastCompletedFast())
+
+    suspend fun sync(s: com.sano.fasting.data.UserSettings, active: FastEntity?, last: FastEntity?) {
+        runCatching { AlarmScheduler.schedule(context, s, active, last) }
+        runCatching { NotificationHelper.updateOngoing(context, s, active) }
+        refreshWidget()
+    }
+
+    suspend fun refreshWidget() {
+        runCatching { FastingWidget.refresh(context) }
+    }
+}

@@ -1,0 +1,169 @@
+package com.sano.fasting.ui
+
+import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.MonitorWeight
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.sano.fasting.MainActivity
+import com.sano.fasting.data.ThemeMode
+import com.sano.fasting.data.UserSettings
+import com.sano.fasting.ui.body.BodyScreen
+import com.sano.fasting.ui.fast.FastScreen
+import com.sano.fasting.ui.insights.InsightsScreen
+import com.sano.fasting.ui.journal.JournalScreen
+import com.sano.fasting.ui.lock.LockScreen
+import com.sano.fasting.ui.onboarding.OnboardingScreen
+import com.sano.fasting.ui.settings.SettingsScreen
+import com.sano.fasting.ui.theme.SanoTheme
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+
+private val tabs = listOf(
+    Tab("fast", "Fast", Icons.Outlined.Timer, Icons.Rounded.Timer),
+    Tab("journal", "Journal", Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth),
+    Tab("body", "Body", Icons.Outlined.MonitorWeight, Icons.Rounded.MonitorWeight),
+    Tab("insights", "Insights", Icons.Outlined.Insights, Icons.Rounded.Insights),
+)
+
+/** Requests that a screen opens one of its sheets (from shortcuts or notifications). */
+enum class SheetRequest { MEAL, WEIGHT }
+
+@Composable
+fun SanoRoot(
+    vm: SanoViewModel,
+    locked: Boolean,
+    onUnlock: () -> Unit,
+    pendingAction: String?,
+    consumeAction: () -> Unit,
+) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val s = settings ?: return
+    SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor) {
+        val dark = if (!s.onboardingDone) true else when (s.themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+        }
+        val view = LocalView.current
+        if (!view.isInEditMode) SideEffect {
+            val window = (view.context as Activity).window
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            if (!s.onboardingDone) OnboardingScreen(vm, s)
+            else MainScaffold(vm, s, pendingAction, consumeAction)
+            AnimatedVisibility(visible = locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
+                LockScreen(onUnlock)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: String?, consumeAction: () -> Unit) {
+    val nav = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
+    var sheetRequest by remember { mutableStateOf<SheetRequest?>(null) }
+    val backStack by nav.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route
+
+    fun go(r: String) = nav.navigate(r) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    LaunchedEffect(Unit) { vm.events.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(pendingAction) {
+        when (pendingAction) {
+            MainActivity.ACTION_LOG_MEAL -> { go("journal"); sheetRequest = SheetRequest.MEAL }
+            MainActivity.ACTION_LOG_WEIGHT -> { go("body"); sheetRequest = SheetRequest.WEIGHT }
+            MainActivity.ACTION_TOGGLE_FAST -> { go("fast"); vm.toggleFast() }
+            MainActivity.ACTION_ADD_WATER -> { vm.addWater(); vm.toast("Water added 💧") }
+        }
+        if (pendingAction != null) consumeAction()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (route == null || tabs.any { it.route == route }) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+                    tabs.forEach { tab ->
+                        val selected = route == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { go(tab.route) },
+                            icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, startDestination = "fast", modifier = Modifier.padding(padding)) {
+            composable("fast") {
+                FastScreen(vm, s, openSettings = { nav.navigate("settings") }, openJournal = { go("journal") }, openBody = { go("body") })
+            }
+            composable("journal") {
+                JournalScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
+            }
+            composable("body") {
+                BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
+            }
+            composable("insights") { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) }
+            composable("settings") { SettingsScreen(vm, s, onBack = { nav.popBackStack() }) }
+        }
+    }
+}

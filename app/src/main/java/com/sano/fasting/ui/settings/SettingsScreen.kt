@@ -1,0 +1,467 @@
+package com.sano.fasting.ui.settings
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocalDrink
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.sano.fasting.BuildConfig
+import com.sano.fasting.backup.BackupFile
+import com.sano.fasting.data.BackupData
+import com.sano.fasting.data.ThemeMode
+import com.sano.fasting.data.UnitSystem
+import com.sano.fasting.data.UserSettings
+import com.sano.fasting.domain.FastingStages
+import com.sano.fasting.domain.Format
+import com.sano.fasting.notify.AlarmScheduler
+import com.sano.fasting.notify.NotificationHelper
+import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.ChoiceDialog
+import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.TextInputDialog
+import com.sano.fasting.ui.components.TimeOfDayDialog
+import com.sano.fasting.ui.components.parseDecimal
+import com.sano.fasting.ui.fast.PlanSheet
+import com.sano.fasting.ui.theme.Brand
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+private sealed interface Dialog {
+    data class Text(val key: String) : Dialog
+    data class Time(val key: String) : Dialog
+    data class Choice(val key: String) : Dialog
+    data object Plan : Dialog
+    data object DeleteAll : Dialog
+    data class RestoreConfirm(val data: BackupData) : Dialog
+    data class RestorePassword(val file: BackupFile.Encrypted, val error: Boolean = false) : Dialog
+}
+
+@Composable
+fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<Dialog?>(null) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { resumeTick++; onPauseOrDispose { } }
+    val canNotify = remember(resumeTick) { NotificationHelper.canNotify(context) }
+    val exactOk = remember(resumeTick) { AlarmScheduler.canScheduleExact(context) }
+    val hasBackupPassword = remember(resumeTick, dialog) { vm.backups.hasPassword }
+    val units = s.unitSystem
+
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumeTick++; vm.syncReminders() }
+    val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::exportBackup) }
+    val exportEnc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::exportBackup) }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(vm::exportCsv) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            vm.updateSettings { it.copy(autoBackup = true, backupFolderUri = uri.toString()) }
+            vm.toast("Daily auto-backup is on")
+        }
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            when (val f = vm.readBackup(uri)) {
+                is BackupFile.Plain -> dialog = Dialog.RestoreConfirm(f.data)
+                is BackupFile.Encrypted -> {
+                    val saved = vm.backups.backupPassword
+                    val data = saved?.let { vm.decryptBackup(f, it) }
+                    dialog = if (data != null) Dialog.RestoreConfirm(data) else Dialog.RestorePassword(f)
+                }
+                is BackupFile.Invalid -> vm.toast(f.reason)
+            }
+        }
+    }
+
+    fun backupNow() {
+        val name = vm.backups.suggestedName()
+        if (vm.backups.hasPassword) exportEnc.launch(name) else exportJson.launch(name)
+    }
+
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                windowInsets = WindowInsets(0),
+                scrollBehavior = scroll,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item {
+                Group("Profile") {
+                    SettingRow(Icons.Rounded.Person, Brand.Mint, "Name", s.name.ifBlank { "Add your name" }) { dialog = Dialog.Text("name") }
+                    SettingRow(Icons.Rounded.Straighten, Brand.Sky, "Units", if (units == UnitSystem.METRIC) "Metric (kg, cm)" else "Imperial (lb, in)") { dialog = Dialog.Choice("units") }
+                    SettingRow(Icons.Rounded.Height, Brand.Lilac, "Height", s.heightCm?.let { Format.height(it, units) } ?: "Not set") { dialog = Dialog.Text("height") }
+                    SettingRow(Icons.Rounded.Flag, Brand.Rose, "Goal weight", s.goalWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("goal") }
+                    SettingRow(Icons.Rounded.MonitorWeight, Brand.Teal, "Starting weight", s.startWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("start") }
+                }
+            }
+            item {
+                Group("Fasting") {
+                    SettingRow(Icons.Rounded.Timer, Brand.Mint, "Fasting plan", "${s.plan.title} · ${s.plan.name}") { dialog = Dialog.Plan }
+                    SwitchRow(Icons.Rounded.NotificationsActive, Brand.Teal, "Live timer notification", "Countdown on your lock screen while fasting", s.ongoingNotification) { v ->
+                        vm.updateSettings { it.copy(ongoingNotification = v) }
+                    }
+                }
+            }
+            item {
+                Group("Reminders") {
+                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so Sano can remind you", "Allow") {
+                        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else openAppNotificationSettings(context)
+                    }
+                    if (!exactOk && Build.VERSION.SDK_INT >= 31) ActionRow(Icons.Rounded.Alarm, Brand.Amber, "Precise timing", "Allow exact alarms so reminders arrive on the minute", "Allow") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }
+                    }
+                    SwitchRow(Icons.Rounded.PlayArrow, Brand.Mint, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
+                        onClick = { dialog = Dialog.Time("fastStart") }) { v -> vm.updateSettings { it.copy(remindFastStart = v) } }
+                    SwitchRow(Icons.Rounded.Flag, Brand.Teal, "Goal reached", "Plus a heads-up 30 minutes before", s.remindFastEnd) { v -> vm.updateSettings { it.copy(remindFastEnd = v) } }
+                    SwitchRow(Icons.Rounded.LocalFireDepartment, Brand.Coral, "Fasting stages", "When you enter fat burning, ketosis and more", s.remindStages) { v -> vm.updateSettings { it.copy(remindStages = v) } }
+                    SwitchRow(Icons.Rounded.Schedule, Brand.Amber, "Eating window closing", "30 minutes before your window ends", s.remindEatingClosing) { v -> vm.updateSettings { it.copy(remindEatingClosing = v) } }
+                    SwitchRow(Icons.Rounded.Restaurant, Brand.Rose, "Meal reminders",
+                        "First meal ${Format.minuteOfDay(s.firstMealMinuteOfDay)} · last meal ${Format.minuteOfDay(s.lastMealMinuteOfDay)}", s.remindMeals,
+                        onClick = { dialog = Dialog.Time("firstMeal") }) { v -> vm.updateSettings { it.copy(remindMeals = v) } }
+                    if (s.remindMeals) SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Last meal time", Format.minuteOfDay(s.lastMealMinuteOfDay)) { dialog = Dialog.Time("lastMeal") }
+                    SwitchRow(Icons.Rounded.MonitorWeight, Brand.Lilac, "Weigh-in",
+                        (if (s.weighInWeekly) "Weekly on ${java.time.DayOfWeek.of(s.weighInDayOfWeek).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())}" else "Daily") +
+                            " at ${Format.minuteOfDay(s.weighInMinuteOfDay)}", s.remindWeighIn,
+                        onClick = { dialog = Dialog.Time("weighIn") }) { v -> vm.updateSettings { it.copy(remindWeighIn = v) } }
+                    if (s.remindWeighIn) SettingRow(Icons.Rounded.MonitorWeight, Brand.Lilac, "Weigh-in frequency",
+                        if (s.weighInWeekly) "Weekly" else "Daily") { dialog = Dialog.Choice("weighFreq") }
+                    SwitchRow(Icons.Rounded.WaterDrop, Brand.Sky, "Drink water", "Every ${s.waterIntervalHours}h from 8:00 to 21:00 until you hit your goal", s.remindWater,
+                        onClick = { dialog = Dialog.Choice("waterInterval") }) { v -> vm.updateSettings { it.copy(remindWater = v) } }
+                }
+            }
+            item {
+                Group("Hydration") {
+                    SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Daily water goal", Format.water(s.waterGoalMl, units)) { dialog = Dialog.Text("waterGoal") }
+                    SettingRow(Icons.Rounded.LocalDrink, Brand.Sky, "Glass size", Format.water(s.glassSizeMl, units)) { dialog = Dialog.Text("glass") }
+                }
+            }
+            item {
+                Group("Appearance") {
+                    SettingRow(Icons.Rounded.Brightness6, Brand.Amber, "Theme", when (s.themeMode) {
+                        ThemeMode.SYSTEM -> "Match system"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"
+                    }) { dialog = Dialog.Choice("theme") }
+                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of Sano green", s.dynamicColor) { v ->
+                        vm.updateSettings { it.copy(dynamicColor = v) }
+                    }
+                }
+            }
+            item {
+                Group("Privacy & security") {
+                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open Sano", s.appLock) { v ->
+                        if (v && !canUseDeviceAuth(context)) vm.toast("Set up a screen lock on your phone first")
+                        else vm.updateSettings { it.copy(appLock = v) }
+                    }
+                    if (s.appLock) SettingRow(Icons.Rounded.Lock, Brand.Mint, "Lock after", lockLabel(s.lockTimeoutSec)) { dialog = Dialog.Choice("lockTimeout") }
+                    SwitchRow(Icons.Rounded.VisibilityOff, Brand.Lilac, "Hide in recent apps", "Blocks screenshots and blanks the app preview", s.secureScreen) { v ->
+                        vm.updateSettings { it.copy(secureScreen = v) }
+                    }
+                    SettingRow(Icons.Rounded.Shield, Brand.Teal, "Your data stays yours",
+                        "Encrypted on this device (AES-256 / SQLCipher, key in Android Keystore). Sano has no internet permission — nothing is ever uploaded.", null)
+                }
+            }
+            item {
+                Group("Backup & restore") {
+                    SettingRow(Icons.Rounded.Backup, Brand.Mint, "Back up now",
+                        "Save a backup file to your phone, Google Drive or anywhere" + if (s.lastBackupAt > 0) " · last ${Format.dayTime(s.lastBackupAt)}" else "") { backupNow() }
+                    SettingRow(Icons.Rounded.Restore, Brand.Sky, "Restore from backup", "Replaces current data with a backup file") { openBackup.launch(arrayOf("*/*")) }
+                    SwitchRow(Icons.Rounded.Folder, Brand.Amber, "Daily auto-backup",
+                        if (s.backupFolderUri != null) "To ${folderName(s.backupFolderUri)} · keeps last ${s.keepBackups}" else "Choose a folder for automatic daily backups",
+                        s.autoBackup && s.backupFolderUri != null) { v ->
+                        if (v) pickFolder.launch(null) else vm.updateSettings { it.copy(autoBackup = false) }
+                    }
+                    if (s.autoBackup && s.backupFolderUri != null) {
+                        SettingRow(Icons.Rounded.Folder, Brand.Amber, "Change backup folder", folderName(s.backupFolderUri)) { pickFolder.launch(null) }
+                        SettingRow(Icons.Rounded.Backup, Brand.Amber, "Run auto-backup now", "Writes a backup into the folder immediately") { vm.runAutoBackupNow() }
+                    }
+                    SettingRow(Icons.Rounded.Key, Brand.Rose, "Backup password",
+                        if (hasBackupPassword) "On — backups are encrypted with AES-256" else "Off — set one to encrypt your backup files") { dialog = Dialog.Text("backupPassword") }
+                    SettingRow(Icons.Rounded.Description, Brand.Lilac, "Export spreadsheet (CSV)", "Fasts, meals, weight, measurements and water as a ZIP of CSV files") {
+                        exportCsv.launch("sano-export-${java.time.LocalDate.now()}.zip")
+                    }
+                }
+            }
+            item {
+                Group("About") {
+                    SettingRow(Icons.Rounded.Info, Brand.Mint, "Sano ${BuildConfig.VERSION_NAME}", "Your health. Your rhythm.", null)
+                    SettingRow(Icons.Rounded.Info, Brand.Amber, "Health disclaimer", FastingStages.DISCLAIMER, null)
+                    SettingRow(Icons.Rounded.DeleteForever, MaterialTheme.colorScheme.error, "Delete all entries", "Permanently remove fasts, meals, weights and measurements") { dialog = Dialog.DeleteAll }
+                }
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        null -> Unit
+        Dialog.Plan -> PlanSheet(s.planId, s.customFastHours, onDismiss = { dialog = null }) { id, h -> vm.choosePlan(id, h); dialog = null }
+        Dialog.DeleteAll -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            icon = { IconBadge(Icons.Rounded.DeleteForever, MaterialTheme.colorScheme.error) },
+            title = { Text("Delete everything?") },
+            text = { Text("All fasts, meals, weigh-ins, measurements and water logs will be permanently deleted. Consider backing up first.") },
+            confirmButton = { TextButton(onClick = { vm.deleteAllData(); dialog = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+        )
+        is Dialog.RestoreConfirm -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            icon = { IconBadge(Icons.Rounded.Restore, Brand.Sky) },
+            title = { Text("Restore this backup?") },
+            text = {
+                Text(
+                    "From ${Format.dayTime(d.data.exportedAt)}:\n• ${d.data.fasts.size} fasts\n• ${d.data.meals.size} meals\n• ${d.data.weights.size} weigh-ins\n" +
+                        "• ${d.data.measurements.size} measurements\n• ${d.data.water.size} water logs\n\nYour current data will be replaced."
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.restore(d.data); dialog = null }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+        )
+        is Dialog.RestorePassword -> TextInputDialog(
+            "Encrypted backup", "", "Backup password", password = true,
+            supporting = if (d.error) "That password didn't work. Try again." else "Enter the password used when this backup was created.",
+            onDismiss = { dialog = null },
+            onConfirm = { pw ->
+                val data = vm.decryptBackup(d.file, pw)
+                dialog = if (data != null) Dialog.RestoreConfirm(data) else Dialog.RestorePassword(d.file, error = true)
+            },
+        )
+        is Dialog.Time -> {
+            val (title, value) = when (d.key) {
+                "fastStart" -> "Start fasting at" to s.fastStartMinuteOfDay
+                "firstMeal" -> "First meal at" to s.firstMealMinuteOfDay
+                "lastMeal" -> "Last meal at" to s.lastMealMinuteOfDay
+                else -> "Weigh-in at" to s.weighInMinuteOfDay
+            }
+            TimeOfDayDialog(value, title, onDismiss = { dialog = null }) { m ->
+                vm.updateSettings {
+                    when (d.key) {
+                        "fastStart" -> it.copy(fastStartMinuteOfDay = m, remindFastStart = true)
+                        "firstMeal" -> it.copy(firstMealMinuteOfDay = m, remindMeals = true)
+                        "lastMeal" -> it.copy(lastMealMinuteOfDay = m)
+                        else -> it.copy(weighInMinuteOfDay = m, remindWeighIn = true)
+                    }
+                }
+                dialog = null
+            }
+        }
+        is Dialog.Choice -> when (d.key) {
+            "units" -> ChoiceDialog("Units", listOf("Metric (kg, cm, ml)", "Imperial (lb, in, fl oz)"), s.unitSystem.ordinal, { dialog = null }) { i ->
+                vm.updateSettings { it.copy(unitSystem = UnitSystem.entries[i]) }; dialog = null
+            }
+            "theme" -> ChoiceDialog("Theme", listOf("Match system", "Light", "Dark"), s.themeMode.ordinal, { dialog = null }) { i ->
+                vm.updateSettings { it.copy(themeMode = ThemeMode.entries[i]) }; dialog = null
+            }
+            "lockTimeout" -> {
+                val opts = listOf(0, 30, 60, 300)
+                ChoiceDialog("Lock after", opts.map { lockLabel(it) }, opts.indexOf(s.lockTimeoutSec).coerceAtLeast(0), { dialog = null }) { i ->
+                    vm.updateSettings { it.copy(lockTimeoutSec = opts[i]) }; dialog = null
+                }
+            }
+            "weighFreq" -> {
+                val opts = listOf("Daily") + java.time.DayOfWeek.values().map { "Weekly on " + it.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) }
+                ChoiceDialog("Weigh-in frequency", opts, if (s.weighInWeekly) s.weighInDayOfWeek else 0, { dialog = null }) { i ->
+                    vm.updateSettings { if (i == 0) it.copy(weighInWeekly = false) else it.copy(weighInWeekly = true, weighInDayOfWeek = i) }; dialog = null
+                }
+            }
+            else -> {
+                val opts = listOf(1, 2, 3, 4)
+                ChoiceDialog("Water reminder interval", opts.map { "Every $it hour${if (it > 1) "s" else ""}" }, opts.indexOf(s.waterIntervalHours).coerceAtLeast(0), { dialog = null }) { i ->
+                    vm.updateSettings { it.copy(waterIntervalHours = opts[i], remindWater = true) }; dialog = null
+                }
+            }
+        }
+        is Dialog.Text -> when (d.key) {
+            "name" -> TextInputDialog("Your name", s.name, "Name", onDismiss = { dialog = null }) { t ->
+                vm.updateSettings { it.copy(name = t.trim()) }; dialog = null
+            }
+            "height" -> TextInputDialog(
+                "Height", s.heightCm?.let { String.format(Locale.US, "%.0f", Format.lengthValue(it, units)) } ?: "", "Height", numeric = true,
+                suffix = Format.lengthUnit(units), supporting = if (units == UnitSystem.IMPERIAL) "Total inches, e.g. 70 for 5′10″" else null,
+                onDismiss = { dialog = null },
+            ) { t -> parseDecimal(t)?.let { v -> vm.updateSettings { it.copy(heightCm = Format.lengthToCm(v, units)) } }; dialog = null }
+            "goal", "start" -> TextInputDialog(
+                if (d.key == "goal") "Goal weight" else "Starting weight",
+                (if (d.key == "goal") s.goalWeightKg else s.startWeightKg)?.let { Format.weight(it, units, false) } ?: "",
+                "Weight", numeric = true, suffix = Format.weightUnit(units), onDismiss = { dialog = null },
+            ) { t ->
+                parseDecimal(t)?.let { v ->
+                    val kg = Format.weightToKg(v, units)
+                    vm.updateSettings { if (d.key == "goal") it.copy(goalWeightKg = kg) else it.copy(startWeightKg = kg) }
+                }
+                dialog = null
+            }
+            "waterGoal", "glass" -> TextInputDialog(
+                if (d.key == "waterGoal") "Daily water goal" else "Glass size",
+                (if (d.key == "waterGoal") s.waterGoalMl else s.glassSizeMl).toString(), "Millilitres", numeric = true, suffix = "ml",
+                onDismiss = { dialog = null },
+            ) { t ->
+                t.toIntOrNull()?.takeIf { it in 50..10_000 }?.let { v ->
+                    vm.updateSettings { if (d.key == "waterGoal") it.copy(waterGoalMl = v) else it.copy(glassSizeMl = v.coerceAtMost(2000)) }
+                }
+                dialog = null
+            }
+            else -> TextInputDialog(
+                "Backup password", "", "New password", password = true,
+                supporting = "Backups will be encrypted (AES-256). Keep this password safe — without it a backup cannot be restored. Leave empty and save to turn encryption off.",
+                onDismiss = { dialog = null },
+            ) { t -> vm.setBackupPassword(t.ifEmpty { null }); dialog = null }
+        }
+    }
+}
+
+private fun lockLabel(sec: Int) = when (sec) {
+    0 -> "Immediately"
+    30 -> "After 30 seconds"
+    60 -> "After 1 minute"
+    else -> "After 5 minutes"
+}
+
+private fun folderName(uri: String): String =
+    Uri.decode(uri).substringAfterLast(':').substringAfterLast('/').ifBlank { "selected folder" }
+
+private fun canUseDeviceAuth(context: Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(
+        BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    ) == BiometricManager.BIOMETRIC_SUCCESS
+
+private fun openAppNotificationSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+        SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), content = content)
+    }
+}
+
+@Composable
+private fun SettingRow(icon: ImageVector, tint: Color, title: String, subtitle: String?, onClick: (() -> Unit)?) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
+        supportingContent = if (subtitle != null) { { Text(subtitle, style = MaterialTheme.typography.bodySmall) } } else null,
+        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = if (onClick != null) Modifier.clickableRow(onClick) else Modifier,
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    icon: ImageVector, tint: Color, title: String, subtitle: String, checked: Boolean,
+    onClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit,
+) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
+        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickableRow { if (onClick != null) onClick() else onChange(!checked) },
+    )
+}
+
+@Composable
+private fun ActionRow(icon: ImageVector, tint: Color, title: String, subtitle: String, action: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
+        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
+        trailingContent = { FilledTonalButton(onClick = onClick) { Text(action) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
