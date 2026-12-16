@@ -10,7 +10,7 @@ val releaseStore: String? = System.getenv("SANO_KEYSTORE_PATH")
 
 android {
     namespace = "com.sano.fasting"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sano.fasting"
