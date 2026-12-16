@@ -67,13 +67,17 @@ class SecureStore(context: Context) {
     fun databasePassphrase(onLost: (String) -> Unit): ByteArray {
         val stored = prefs.getString(DB_PASS, null)
         if (stored != null) {
-            decrypt(stored)?.let { return it }
+            decrypt(stored)?.let { key -> return if (prefs.getBoolean(DB_RAW, false)) rawKeySpec(key) else key }
             onLost("keystore entry missing or invalid")
         }
         val fresh = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        prefs.edit().putString(DB_PASS, encrypt(fresh)).commit()
-        return fresh
+        prefs.edit().putString(DB_PASS, encrypt(fresh)).putBoolean(DB_RAW, true).commit()
+        return rawKeySpec(fresh)
     }
+
+    /** SQLCipher raw-key syntax: a random 256-bit key used directly, skipping the slow PBKDF2 derivation on every open. */
+    private fun rawKeySpec(key: ByteArray): ByteArray =
+        ("x'" + key.joinToString("") { "%02X".format(it) } + "'").toByteArray(Charsets.US_ASCII)
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -81,6 +85,7 @@ class SecureStore(context: Context) {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_SIZE = 12
         private const val DB_PASS = "db_passphrase"
+        private const val DB_RAW = "db_raw_key"
         const val BACKUP_PASSWORD = "backup_password"
     }
 }

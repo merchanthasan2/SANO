@@ -13,7 +13,11 @@ import com.sano.fasting.widget.FastingWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -30,11 +34,16 @@ class AppContainer(context: Context) {
     val database: SanoDatabase by lazy { SanoDatabase.create(appContext, secureStore) }
     val repository: SanoRepository by lazy { SanoRepository(database) }
     val settings = SettingsRepository(appContext)
-    val backups: BackupManager by lazy { BackupManager(appContext, repository, settings, secureStore) }
+    val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore) }
+
+    /** Builds a flow whose database setup (keystore + SQLCipher open) happens off the main thread. */
+    fun <T> fromDb(block: SanoRepository.() -> Flow<T>): Flow<T> =
+        flow { emitAll(repository.block()) }.flowOn(Dispatchers.IO)
     val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
 
     /** Keeps alarms, the live notification, the widget and auto-backup in step with data and settings. */
     fun start() {
+        appScope.launch(Dispatchers.IO) { repository }
         appScope.launch {
             combine(settings.settings, repository.activeFast, repository.lastCompletedFast) { s, a, l -> Triple(s, a, l) }
                 .collectLatest { (s, a, l) -> controller.sync(s, a, l) }

@@ -43,11 +43,12 @@ sealed interface BackupFile {
 
 class BackupManager(
     private val context: Context,
-    private val repository: SanoRepository,
+    private val repositoryProvider: () -> SanoRepository,
     private val settings: SettingsRepository,
     private val secureStore: SecureStore,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val repository: SanoRepository get() = repositoryProvider()
 
     var backupPassword: String?
         get() = secureStore.getString(SecureStore.BACKUP_PASSWORD)
@@ -84,14 +85,15 @@ class BackupManager(
         parse(bytes)?.let { BackupFile.Plain(it) } ?: BackupFile.Invalid("This doesn't look like a Sano backup")
     }
 
-    fun decrypt(file: BackupFile.Encrypted, password: String): BackupData? =
+    suspend fun decrypt(file: BackupFile.Encrypted, password: String): BackupData? = withContext(Dispatchers.Default) {
         runCatching { decryptBytes(file.bytes, password) }.getOrNull()?.let { parse(it) }
+    }
 
     private fun parse(bytes: ByteArray): BackupData? = runCatching {
         json.decodeFromString(BackupData.serializer(), bytes.toString(Charsets.UTF_8)).takeIf { it.format == "sano-backup" }
     }.getOrNull()
 
-    suspend fun restore(data: BackupData) {
+    suspend fun restore(data: BackupData) = withContext(Dispatchers.IO) {
         repository.restore(data)
         data.settings?.let { restored ->
             settings.update { current ->

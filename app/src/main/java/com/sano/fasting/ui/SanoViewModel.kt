@@ -21,6 +21,7 @@ import com.sano.fasting.domain.FastStats
 import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Stats
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,21 +40,21 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
     val settings: StateFlow<UserSettings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val active: StateFlow<FastEntity?> = repo.activeFast.state(null)
-    val completed: StateFlow<List<FastEntity>> = repo.completedFasts.state(emptyList())
-    val meals: StateFlow<List<MealEntity>> = repo.meals.state(emptyList())
-    val weights: StateFlow<List<WeightEntity>> = repo.weights.state(emptyList())
-    val measurements: StateFlow<List<MeasurementEntity>> = repo.measurements.state(emptyList())
-    val water: StateFlow<List<WaterEntity>> = repo.water.state(emptyList())
+    val active: StateFlow<FastEntity?> = c.fromDb { activeFast }.state(null)
+    val completed: StateFlow<List<FastEntity>> = c.fromDb { completedFasts }.state(emptyList())
+    val meals: StateFlow<List<MealEntity>> = c.fromDb { meals }.state(emptyList())
+    val weights: StateFlow<List<WeightEntity>> = c.fromDb { weights }.state(emptyList())
+    val measurements: StateFlow<List<MeasurementEntity>> = c.fromDb { measurements }.state(emptyList())
+    val water: StateFlow<List<WaterEntity>> = c.fromDb { water }.state(emptyList())
 
-    val waterToday: StateFlow<Int> = repo.water.map { list ->
+    val waterToday: StateFlow<Int> = c.fromDb { water }.map { list ->
         val today = LocalDate.now()
         list.filter { Format.localDate(it.time) == today }.sumOf { it.ml }
     }.state(0)
 
-    val stats: StateFlow<FastStats> = repo.completedFasts.map { Stats.compute(it) }.state(Stats.compute(emptyList()))
+    val stats: StateFlow<FastStats> = c.fromDb { completedFasts }.map { Stats.compute(it) }.state(Stats.compute(emptyList()))
 
-    val achievements: StateFlow<List<Achievement>> = combine(repo.completedFasts, repo.weights, repo.water, c.settings.settings) { f, w, wa, s ->
+    val achievements: StateFlow<List<Achievement>> = combine(c.fromDb { completedFasts }, c.fromDb { weights }, c.fromDb { water }, c.settings.settings) { f, w, wa, s ->
         Achievements.compute(f, w, wa, s)
     }.state(emptyList())
 
@@ -62,47 +63,47 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun toast(text: String) { messages.trySend(text) }
 
     // ---- Fasting ----
-    fun startFast(at: Long = System.currentTimeMillis()) = viewModelScope.launch { c.controller.startFast(at) }
-    fun endFast(at: Long, mood: Int?, note: String?) = viewModelScope.launch {
+    fun startFast(at: Long = System.currentTimeMillis()) = viewModelScope.launch(Dispatchers.IO) { c.controller.startFast(at) }
+    fun endFast(at: Long, mood: Int?, note: String?) = viewModelScope.launch(Dispatchers.IO) {
         val f = c.controller.endFast(at, mood, note)
         if (f != null) toast("Fast saved · ${Format.duration(f.endTime!! - f.startTime)}")
     }
-    fun discardActive() = viewModelScope.launch { c.controller.cancelActive(); toast("Fast discarded") }
-    fun toggleFast() = viewModelScope.launch { c.controller.toggleFast() }
-    fun updateActiveStart(start: Long) = viewModelScope.launch {
+    fun discardActive() = viewModelScope.launch(Dispatchers.IO) { c.controller.cancelActive(); toast("Fast discarded") }
+    fun toggleFast() = viewModelScope.launch(Dispatchers.IO) { c.controller.toggleFast() }
+    fun updateActiveStart(start: Long) = viewModelScope.launch(Dispatchers.IO) {
         val a = repo.getActiveFast() ?: return@launch
         c.controller.updateActive(a.copy(startTime = start.coerceAtMost(System.currentTimeMillis())))
     }
 
-    fun choosePlan(planId: String, customHours: Int) = viewModelScope.launch {
+    fun choosePlan(planId: String, customHours: Int) = viewModelScope.launch(Dispatchers.IO) {
         c.settings.update { it.copy(planId = planId, customFastHours = customHours) }
         val plan = FastingPlans.resolve(planId, customHours)
         repo.getActiveFast()?.let { c.controller.updateActive(it.copy(targetMinutes = plan.targetMinutes, planId = plan.id)) }
     }
 
-    fun saveFast(f: FastEntity) = viewModelScope.launch { repo.saveFast(f); c.controller.sync() }
-    fun deleteFast(f: FastEntity) = viewModelScope.launch { repo.deleteFast(f); c.controller.sync(); toast("Fast deleted") }
+    fun saveFast(f: FastEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveFast(f); c.controller.sync() }
+    fun deleteFast(f: FastEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteFast(f); c.controller.sync(); toast("Fast deleted") }
 
     // ---- Meals / water ----
-    fun saveMeal(m: MealEntity) = viewModelScope.launch { repo.saveMeal(m); toast("Meal saved") }
-    fun deleteMeal(m: MealEntity) = viewModelScope.launch { repo.deleteMeal(m); toast("Meal deleted") }
-    fun addWater(ml: Int? = null) = viewModelScope.launch { c.controller.addWater(ml) }
-    fun undoWater() = viewModelScope.launch { c.controller.undoWater() }
+    fun saveMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMeal(m); toast("Meal saved") }
+    fun deleteMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMeal(m); toast("Meal deleted") }
+    fun addWater(ml: Int? = null) = viewModelScope.launch(Dispatchers.IO) { c.controller.addWater(ml) }
+    fun undoWater() = viewModelScope.launch(Dispatchers.IO) { c.controller.undoWater() }
 
     // ---- Body ----
-    fun saveWeight(w: WeightEntity) = viewModelScope.launch {
+    fun saveWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.saveWeight(w)
         c.settings.update { s -> if (s.startWeightKg == null) s.copy(startWeightKg = w.kg) else s }
         toast("Weight saved")
     }
-    fun deleteWeight(w: WeightEntity) = viewModelScope.launch { repo.deleteWeight(w); toast("Entry deleted") }
-    fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch { repo.saveMeasurement(m); toast("Measurements saved") }
-    fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch { repo.deleteMeasurement(m); toast("Entry deleted") }
+    fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteWeight(w); toast("Entry deleted") }
+    fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMeasurement(m); toast("Measurements saved") }
+    fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMeasurement(m); toast("Entry deleted") }
 
     // ---- Settings ----
-    fun updateSettings(transform: (UserSettings) -> UserSettings) = viewModelScope.launch { c.settings.update(transform) }
+    fun updateSettings(transform: (UserSettings) -> UserSettings) = viewModelScope.launch(Dispatchers.IO) { c.settings.update(transform) }
 
-    fun completeOnboarding(s: UserSettings, currentWeightKg: Double?) = viewModelScope.launch {
+    fun completeOnboarding(s: UserSettings, currentWeightKg: Double?) = viewModelScope.launch(Dispatchers.IO) {
         c.settings.update { s.copy(onboardingDone = true, startWeightKg = currentWeightKg ?: s.startWeightKg) }
         if (currentWeightKg != null) repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = currentWeightKg))
     }
@@ -110,29 +111,29 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Backup ----
     val backups get() = c.backups
 
-    fun exportBackup(uri: Uri) = viewModelScope.launch {
+    fun exportBackup(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         c.backups.exportTo(uri).fold({ toast("Backup saved") }, { toast("Backup failed: ${it.message}") })
     }
-    fun exportCsv(uri: Uri) = viewModelScope.launch {
+    fun exportCsv(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         c.backups.exportCsv(uri).fold({ toast("CSV export saved") }, { toast("Export failed: ${it.message}") })
     }
     suspend fun readBackup(uri: Uri): BackupFile = c.backups.read(uri)
-    fun decryptBackup(file: BackupFile.Encrypted, password: String): BackupData? = c.backups.decrypt(file, password)
-    fun restore(data: BackupData) = viewModelScope.launch {
+    suspend fun decryptBackup(file: BackupFile.Encrypted, password: String): BackupData? = c.backups.decrypt(file, password)
+    fun restore(data: BackupData) = viewModelScope.launch(Dispatchers.IO) {
         runCatching { c.backups.restore(data) }
             .onSuccess { c.controller.sync(); toast("Restored ${data.fasts.size} fasts, ${data.meals.size} meals, ${data.weights.size} weigh-ins") }
             .onFailure { toast("Restore failed: ${it.message}") }
     }
-    fun runAutoBackupNow() = viewModelScope.launch {
+    fun runAutoBackupNow() = viewModelScope.launch(Dispatchers.IO) {
         c.backups.runAutoBackup().fold({ toast("Backed up to $it") }, { toast(it.message ?: "Backup failed") })
     }
     fun setBackupPassword(pw: String?) { c.backups.backupPassword = pw; toast(if (pw.isNullOrEmpty()) "Backups will not be encrypted" else "Backups will be encrypted") }
 
-    fun deleteAllData() = viewModelScope.launch {
+    fun deleteAllData() = viewModelScope.launch(Dispatchers.IO) {
         c.repository.clearAll(); c.controller.sync(); toast("All entries deleted")
     }
 
-    fun syncReminders() = viewModelScope.launch { c.controller.sync() }
+    fun syncReminders() = viewModelScope.launch(Dispatchers.IO) { c.controller.sync() }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

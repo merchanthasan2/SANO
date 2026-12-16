@@ -309,8 +309,10 @@ fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
             supporting = if (d.error) "That password didn't work. Try again." else "Enter the password used when this backup was created.",
             onDismiss = { dialog = null },
             onConfirm = { pw ->
-                val data = vm.decryptBackup(d.file, pw)
-                dialog = if (data != null) Dialog.RestoreConfirm(data) else Dialog.RestorePassword(d.file, error = true)
+                scope.launch {
+                    val data = vm.decryptBackup(d.file, pw)
+                    dialog = if (data != null) Dialog.RestoreConfirm(data) else Dialog.RestorePassword(d.file, error = true)
+                }
             },
         )
         is Dialog.Time -> {
