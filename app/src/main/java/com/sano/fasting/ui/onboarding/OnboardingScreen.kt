@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -246,7 +247,7 @@ private fun Welcome() {
     Spacer(Modifier.height(22.dp))
     val features = listOf(
         Icons.Rounded.Timer to "Fasting", Icons.Rounded.Restaurant to "Meals", Icons.Rounded.MonitorWeight to "Weight",
-        Icons.Rounded.WaterDrop to "Hydration", Icons.Rounded.Insights to "Insights", Icons.Rounded.Shield to "Private",
+        Icons.Rounded.MonitorHeart to "Health", Icons.Rounded.Insights to "Insights", Icons.Rounded.Shield to "Private",
     )
     features.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {

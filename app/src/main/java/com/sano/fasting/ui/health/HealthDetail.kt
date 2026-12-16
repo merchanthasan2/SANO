@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -452,6 +451,3 @@ fun ReportDetailScreen(vm: SanoViewModel, id: Long, onBack: () -> Unit, openLab:
     )
     zoom?.let { ZoomDialog(it) { zoom = null } }
 }
-
-@Composable
-fun ColumnScope.Unused() = Unit

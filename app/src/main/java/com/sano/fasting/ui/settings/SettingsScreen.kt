@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bloodtype
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Brightness6
@@ -220,6 +223,13 @@ fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
                 }
             }
             item {
+                Group("Health") {
+                    SettingRow(Icons.Rounded.Bloodtype, Brand.Amber, "Glucose unit", com.sano.fasting.domain.Health.glucoseUnit(s.glucoseUnit)) { dialog = Dialog.Choice("glucoseUnit") }
+                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    SwitchRow(Icons.Rounded.EventAvailable, Brand.Lilac, "Check-up reminders", "When lab tests or your yearly check-up are due again", s.remindCheckups) { v -> vm.updateSettings { it.copy(remindCheckups = v) } }
+                }
+            }
+            item {
                 Group("Hydration") {
                     SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Daily water goal", Format.water(s.waterGoalMl, units)) { dialog = Dialog.Text("waterGoal") }
                     SettingRow(Icons.Rounded.LocalDrink, Brand.Sky, "Glass size", Format.water(s.glassSizeMl, units)) { dialog = Dialog.Text("glass") }
@@ -335,6 +345,9 @@ fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
             }
         }
         is Dialog.Choice -> when (d.key) {
+            "glucoseUnit" -> ChoiceDialog("Glucose unit", listOf("mg/dL (US, India, Pakistan…)", "mmol/L (UK, Canada, Australia…)"), s.glucoseUnit.ordinal, { dialog = null }) { i ->
+                vm.updateSettings { it.copy(glucoseUnit = com.sano.fasting.domain.GlucoseUnit.entries[i]) }; dialog = null
+            }
             "units" -> ChoiceDialog("Units", listOf("Metric (kg, cm, ml)", "Imperial (lb, in, fl oz)"), s.unitSystem.ordinal, { dialog = null }) { i ->
                 vm.updateSettings { it.copy(unitSystem = UnitSystem.entries[i]) }; dialog = null
             }

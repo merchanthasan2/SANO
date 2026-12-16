@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
@@ -48,7 +50,14 @@ import androidx.navigation.compose.rememberNavController
 import com.sano.fasting.MainActivity
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UserSettings
+import android.net.Uri
+import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.body.BodyScreen
+import com.sano.fasting.ui.health.HealthScreen
+import com.sano.fasting.ui.health.HealthSheet
+import com.sano.fasting.ui.health.LabDetailScreen
+import com.sano.fasting.ui.health.ReportDetailScreen
+import com.sano.fasting.ui.health.VitalDetailScreen
 import com.sano.fasting.ui.fast.FastScreen
 import com.sano.fasting.ui.insights.InsightsScreen
 import com.sano.fasting.ui.journal.JournalScreen
@@ -62,6 +71,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab("fast", "Fast", Icons.Outlined.Timer, Icons.Rounded.Timer),
     Tab("journal", "Journal", Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth),
+    Tab("health", "Health", Icons.Outlined.MonitorHeart, Icons.Rounded.MonitorHeart),
     Tab("body", "Body", Icons.Outlined.MonitorWeight, Icons.Rounded.MonitorWeight),
     Tab("insights", "Insights", Icons.Outlined.Insights, Icons.Rounded.Insights),
 )
@@ -108,6 +118,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     var sheetRequest by remember { mutableStateOf<SheetRequest?>(null) }
+    var healthRequest by remember { mutableStateOf<HealthSheet?>(null) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
 
@@ -124,6 +135,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
             MainActivity.ACTION_LOG_WEIGHT -> { go("body"); sheetRequest = SheetRequest.WEIGHT }
             MainActivity.ACTION_TOGGLE_FAST -> { go("fast"); vm.toggleFast() }
             MainActivity.ACTION_ADD_WATER -> { vm.addWater(); vm.toast("Water added 💧") }
+            MainActivity.ACTION_OPEN_HEALTH -> go("health")
         }
         if (pendingAction != null) consumeAction()
     }
@@ -161,6 +173,27 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
             }
             composable("body") {
                 BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
+            }
+            composable("health") {
+                HealthScreen(
+                    vm, s, openSettings = { nav.navigate("settings") },
+                    openVital = { nav.navigate("health/vital/${it.key}") },
+                    openLab = { nav.navigate("health/lab/${Uri.encode(it)}") },
+                    openReport = { nav.navigate("health/report/$it") },
+                    request = healthRequest, onRequestHandled = { healthRequest = null },
+                )
+            }
+            composable("health/vital/{type}") { entry ->
+                val type = VitalType.of(entry.arguments?.getString("type"))
+                if (type != null) VitalDetailScreen(vm, s, type, onBack = { nav.popBackStack() })
+            }
+            composable("health/lab/{key}") { entry ->
+                val key = entry.arguments?.getString("key")?.let { Uri.decode(it) } ?: ""
+                LabDetailScreen(vm, key, onBack = { nav.popBackStack() }, openReport = { nav.navigate("health/report/$it") })
+            }
+            composable("health/report/{id}") { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull() ?: -1L
+                ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
             composable("insights") { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) }
             composable("settings") { SettingsScreen(vm, s, onBack = { nav.popBackStack() }) }

@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.splashscreen)
     implementation(libs.sqlcipher)
     implementation(libs.androidx.sqlite)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.documentfile)
 
