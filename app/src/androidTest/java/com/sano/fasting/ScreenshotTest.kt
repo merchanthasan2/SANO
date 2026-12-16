@@ -47,6 +47,10 @@ class ScreenshotTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    private fun dump(name: String) {
+        runCatching { device.dumpWindowHierarchy(File(dir, "$name.xml")) }
+    }
+
     /** UI objects can go stale while lists animate, so look the node up again and retry. */
     private fun tapText(text: String): Boolean {
         repeat(3) {
@@ -119,7 +123,7 @@ class ScreenshotTest {
         tab("Insights"); shot("40_insights_dark")
         swipeUp(); shot("41_insights_dark_scrolled")
         swipeUp(); shot("42_insights_dark_bottom")
-        tab("Fast"); Thread.sleep(800)
+        tab("Fast"); Thread.sleep(800); dump("d_fast")
         if (tapText("End fast")) { shot("13_end_fast_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
@@ -134,7 +138,7 @@ class ScreenshotTest {
         tab("Health"); Thread.sleep(500)
         repeat(4) { device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 20) }
         if (tapLowest("Blood pressure")) { shot("37_vital_bp", 3000); device.pressBack(); Thread.sleep(800) }
-        if (tapText("Glucose")) { shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("Glucose")) { Thread.sleep(1500); dump("d_glucose"); shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("Log a full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
         tab("Fast"); Thread.sleep(600)
         if (tapDesc("Settings")) {
