@@ -1,7 +1,8 @@
 # SANO — Your health. Your rhythm.
 
 *Sano* means **health** in Esperanto. Sano is a private, offline intermittent-fasting companion for Android that tracks
-your fasts, meals, weight and body measurements, with reminders, encrypted storage and backups.
+your fasts, meals, weight and body measurements, plus your wider health: blood pressure, blood sugar, thyroid and other
+lab tests, medicines and medical reports. Everything has reminders, encrypted storage and backups.
 
 ## Install
 
@@ -29,6 +30,21 @@ Requires Android 8.0 (API 26) or newer.
 - BMI with category, lowest weight, change since start
 - Body measurements: waist, hips, chest, arms, thighs, neck and body fat %, each with its own chart, plus waist-to-hip ratio
 
+**Health**
+- Vitals: blood pressure (with pulse), blood glucose (fasting / before / after meal / bedtime / random, mg/dL or mmol/L),
+  resting heart rate, SpO₂, blood ketones and temperature. Each has a trend chart with the normal range shaded,
+  average / lowest / highest, and a colour-coded reading (for example "High · stage 1" for blood pressure)
+- Lab results with typical reference ranges for 40+ tests: diabetes (HbA1c, fasting and post-meal glucose, insulin),
+  thyroid (TSH, free T4/T3, total T4/T3, anti-TPO), cholesterol, kidney, liver, blood count, vitamins and minerals,
+  inflammation, plus any custom test. You can enter the range printed on your own report instead
+- "When was my last test?": each area shows when it was last tested and when it's due again. That's 3 months after
+  an out-of-range result, otherwise yearly, and a yearly full-body check-up. A reminder arrives when a test is due
+- Full-body check-ups: enter a whole report at once (grouped panel form) and attach the PDF or photograph the pages
+- Reports and documents (check-ups, scans, ECGs, prescriptions, doctor's notes, vaccinations). Files are encrypted on
+  the phone, viewable in the app (PDF reader with pinch-to-zoom) and shareable with your doctor
+- Medicines: dose, purpose, instructions and times. Shows today's doses with taken / skipped tracking and 7-day
+  adherence, and sends a reminder at each dose with **Taken** and **Skip** buttons
+
 **Insights**
 - Calendar with goal / partial days and meal markers
 - Daily fasting hours (last 7 days) and 12-week averages
@@ -47,18 +63,24 @@ Requires Android 8.0 (API 26) or newer.
 - Database encrypted with SQLCipher (AES-256); the key is protected by the Android Keystore
 - Optional app lock with fingerprint, face or screen lock, and a configurable timeout
 - Optional "hide in recent apps" (blocks screenshots)
+- Medical report files are encrypted individually (AES-256-GCM, Keystore-wrapped key) and only decrypted to the
+  private cache while you view or share them
 
 **Backup**
 - Back up to any location, including Google Drive, through the system file picker
 - Optional backup password: AES-256-GCM with a PBKDF2-derived key
 - Daily automatic backups to a folder you choose, keeping the newest 10
-- Restore from a backup file, and export everything to CSV (ZIP)
+- Backups include health data and report files (up to 80 MB of attachments)
+- Restore from a backup file, and export everything to CSV (ZIP), including vitals, lab results, medicines and dose history
 
 **Extras**
 - Home-screen widget with progress ring and a start/end button
 - App shortcuts (long-press the icon): start/end fast, log weight, log meal, add water
 - Light, dark and system themes, plus optional Material You wallpaper colours
 - Metric and imperial units
+
+*Sano is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
+Always discuss results and medicines with your doctor.*
 
 ## Building
 
