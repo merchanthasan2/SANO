@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.EventAvailable
@@ -111,7 +113,7 @@ private sealed interface Dialog {
 }
 
 @Composable
-fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
+fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit, openSetup: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<Dialog?>(null) }
@@ -224,6 +226,11 @@ fun SettingsScreen(vm: SanoViewModel, s: UserSettings, onBack: () -> Unit) {
             }
             item {
                 Group("Health") {
+                    val tracked by vm.tracked.collectAsStateWithLifecycle()
+                    SettingRow(
+                        Icons.Rounded.Tune, Brand.Mint, "Health profile · ${com.sano.fasting.domain.HealthProfile.percent(tracked)}%",
+                        "Choose what Sano tracks (${tracked.size} of ${com.sano.fasting.domain.HealthArea.entries.size} areas)",
+                    ) { openSetup() }
                     SettingRow(Icons.Rounded.Bloodtype, Brand.Amber, "Glucose unit", com.sano.fasting.domain.Health.glucoseUnit(s.glucoseUnit)) { dialog = Dialog.Choice("glucoseUnit") }
                     SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
                     SwitchRow(Icons.Rounded.EventAvailable, Brand.Lilac, "Check-up reminders", "When lab tests or your yearly check-up are due again", s.remindCheckups) { v -> vm.updateSettings { it.copy(remindCheckups = v) } }

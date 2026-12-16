@@ -8,6 +8,7 @@ import com.sano.fasting.SanoApp
 import com.sano.fasting.data.durationMillis
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HealthProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,7 +69,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 AlarmScheduler.TYPE_CHECKUP -> if (s.remindCheckups) {
                     val now = System.currentTimeMillis()
-                    val due = Health.dueItems(c.repository.getLabs(), c.repository.getReports()).filter { it.dueTime <= now + 86_400_000L }
+                    val due = Health.dueItems(c.repository.getLabs(), c.repository.getReports(), s.lastTested, s.trackedAreas?.let { HealthProfile.tracked(s) }).filter { it.dueTime <= now + 86_400_000L }
                     if (due.isNotEmpty()) {
                         NotificationHelper.checkupDue(context, due.map { it.title })
                         c.settings.update { it.copy(lastCheckupReminderAt = now) }

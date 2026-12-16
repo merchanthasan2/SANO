@@ -78,6 +78,10 @@ import com.sano.fasting.domain.FastingStage
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.domain.HealthArea
+import com.sano.fasting.domain.HealthProfile
+import com.sano.fasting.ui.home.ProfileCard
+import com.sano.fasting.ui.home.TodayCard
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.GradientButton
@@ -107,7 +111,11 @@ fun rememberNow(intervalMs: Long = 1000L): State<Long> = produceState(System.cur
 private enum class Phase { FASTING, EATING, READY }
 
 @Composable
-fun FastScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, openJournal: () -> Unit, openBody: () -> Unit) {
+fun FastScreen(
+    vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, openJournal: () -> Unit, openBody: () -> Unit,
+    openHealth: () -> Unit = {}, openSetup: () -> Unit = {},
+) {
+    val tracked by vm.tracked.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val completed by vm.completed.collectAsStateWithLifecycle()
     val waterToday by vm.waterToday.collectAsStateWithLifecycle()
@@ -206,13 +214,15 @@ fun FastScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, ope
             }
         }
 
+        item(key = "today") { TodayCard(vm, s, openHealth) }
+
         if (fast != null) {
             item { StageCard(fast.durationMillis(now)) { stageDetail = it } }
         } else {
             item { EatingCard(phase, s, openJournal) }
         }
 
-        item { WaterCard(waterToday, s, onAdd = { vm.addWater() }, onUndo = { vm.undoWater() }) }
+        if (HealthArea.WATER in tracked) item { WaterCard(waterToday, s, onAdd = { vm.addWater() }, onUndo = { vm.undoWater() }) }
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -232,6 +242,9 @@ fun FastScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, ope
                 )
             }
         }
+
+        val percent = HealthProfile.percent(tracked)
+        if (percent < 100) item(key = "profile") { ProfileCard(percent, tracked.size, openSetup) }
 
         if (completed.isNotEmpty()) {
             item { SectionTitle("Recent fasts", action = "See all", onAction = openJournal) }

@@ -61,6 +61,12 @@ data class UserSettings(
     val remindMeds: Boolean = true,
     val remindCheckups: Boolean = true,
     val lastCheckupReminderAt: Long = 0L,
+    /** Keys of the [com.sano.fasting.domain.HealthArea]s the person tracks; null until they first choose. */
+    val trackedAreas: List<String>? = null,
+    /** Whether the health profile wizard has been shown (finished or dismissed). */
+    val healthSetupDone: Boolean = false,
+    /** Area key → approximate time of the last test, as answered in the wizard. */
+    val lastTested: Map<String, Long> = emptyMap(),
 ) {
     val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
 }

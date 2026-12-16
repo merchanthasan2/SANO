@@ -14,6 +14,7 @@ import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HealthProfile
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -147,7 +148,7 @@ object AlarmScheduler {
 
     /** Due date at 10:00; while something stays overdue, a gentle reminder at most once a week. */
     private fun nextCheckupReminder(s: UserSettings, health: HealthSchedule, now: Long): Long? {
-        val first = Health.dueItems(health.labResults, health.reports).firstOrNull() ?: return null
+        val first = Health.dueItems(health.labResults, health.reports, s.lastTested, s.trackedAreas?.let { HealthProfile.tracked(s) }).firstOrNull() ?: return null
         val at10 = { t: Long -> Format.localDate(t).atTime(10, 0).atZone(zone()).toInstant().toEpochMilli() }
         val due = at10(first.dueTime)
         if (due > now) return due

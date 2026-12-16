@@ -22,6 +22,11 @@ import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Stats
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HealthArea
+import com.sano.fasting.domain.HealthProfile
+import com.sano.fasting.domain.LabCatalog
+import com.sano.fasting.domain.LabGroup
+import com.sano.fasting.domain.VitalType
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedLogEntity
 import com.sano.fasting.data.MedicationEntity
@@ -73,7 +78,25 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val medLogs: StateFlow<List<MedLogEntity>> = c.fromDb { medLogs }.state(emptyList())
     val reports: StateFlow<List<ReportEntity>> = c.fromDb { reports }.state(emptyList())
     val reportFiles: StateFlow<List<ReportFileEntity>> = c.fromDb { reportFiles }.state(emptyList())
-    val dueItems: StateFlow<List<Health.DueItem>> = combine(c.fromDb { labResults }, c.fromDb { reports }) { l, r -> Health.dueItems(l, r) }.state(emptyList())
+
+    /** Areas that already hold data — kept visible for people who have not chosen their areas yet. */
+    private val areasWithData = combine(vitals, labResults, medications, reports, measurements) { v, l, m, r, me ->
+        buildSet {
+            v.mapNotNullTo(this) { VitalType.of(it.type)?.let(HealthArea::forVital) }
+            l.mapTo(this) { HealthArea.forLabGroup(LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER) }
+            if (m.isNotEmpty()) add(HealthArea.MEDICINES)
+            if (r.isNotEmpty()) add(HealthArea.CHECKUPS)
+            if (me.isNotEmpty()) add(HealthArea.MEASUREMENTS)
+        }
+    }
+
+    /** What the person tracks; drives the Health screen, the Today card and the profile score. */
+    val tracked: StateFlow<Set<HealthArea>> = combine(c.settings.settings, areasWithData) { s, data -> HealthProfile.tracked(s) { it in data } }
+        .state(HealthArea.CORE)
+
+    val dueItems: StateFlow<List<Health.DueItem>> = combine(labResults, reports, c.settings.settings, tracked) { l, r, s, t ->
+        Health.dueItems(l, r, s.lastTested, t)
+    }.state(emptyList())
 
     private val messages = Channel<String>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
@@ -144,6 +167,20 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         }
     fun deleteReport(r: ReportEntity) = viewModelScope.launch(Dispatchers.IO) {
         val ids = repo.deleteReport(r); c.reportStore.delete(ids); toast("Report deleted")
+    }
+
+    // ---- Health profile ----
+    fun setTracked(areas: Set<HealthArea>) = updateSettings { s ->
+        s.copy(trackedAreas = HealthArea.entries.filter { it in areas }.map { it.key })
+    }
+    fun setLastTested(area: HealthArea, time: Long?) = updateSettings { s ->
+        s.copy(lastTested = if (time == null) s.lastTested - area.key else s.lastTested + (area.key to time))
+    }
+    fun finishHealthSetup(areas: Set<HealthArea>?) = updateSettings { s ->
+        s.copy(
+            healthSetupDone = true,
+            trackedAreas = areas?.let { a -> HealthArea.entries.filter { it in a }.map { it.key } } ?: s.trackedAreas,
+        )
     }
 
     // ---- Settings ----

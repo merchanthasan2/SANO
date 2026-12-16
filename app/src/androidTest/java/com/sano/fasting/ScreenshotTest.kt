@@ -112,6 +112,18 @@ class ScreenshotTest {
         seed()
 
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        // The health profile wizard opens by itself the first time.
+        shot("05_setup_picker", 3500)
+        swipeUp(); shot("06_setup_picker_2")
+        tapText("Track everything · 100%"); shot("07_setup_100", 900)
+        tapText("Continue · 15 areas")
+        for (i in 1..14) {
+            if (device.wait(Until.hasObject(By.text("Let's go")), 1500)) break
+            if (i <= 3) shot("08_setup_q$i")
+            if (!tapText("Skip")) break
+        }
+        shot("09_setup_done", 1200); dump("d_setup_done")
+        tapText("Let's go")
         shot("10_fast_dark", 3000)
         swipeUp(); shot("11_fast_dark_scrolled")
         swipeUp(); shot("12_fast_dark_bottom")

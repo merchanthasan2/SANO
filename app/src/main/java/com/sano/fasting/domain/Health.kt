@@ -298,7 +298,12 @@ object Health {
      * When each tested area is due again: 3 months after an out-of-range result, otherwise 12 months.
      * A full-body check-up is due a year after the last one.
      */
-    fun dueItems(results: List<LabResultEntity>, reports: List<ReportEntity>): List<DueItem> {
+    fun dueItems(
+        results: List<LabResultEntity>,
+        reports: List<ReportEntity>,
+        lastTested: Map<String, Long> = emptyMap(),
+        tracked: Set<HealthArea>? = null,
+    ): List<DueItem> {
         val out = mutableListOf<DueItem>()
         results.groupBy { LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER }
             .filterKeys { it != LabGroup.OTHER }
@@ -312,10 +317,28 @@ object Health {
                 else names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3}" else ""
                 out += DueItem("${group.title} tests", detail, lastTime, plusMonths(lastTime, months), group)
             }
-        reports.filter { it.category == ReportCategories.CHECKUP }.maxByOrNull { it.time }?.let {
-            out += DueItem("Full body check-up", "Yearly preventive check-up", it.time, plusMonths(it.time, 12), null)
+        val lastCheckup = reports.filter { it.category == ReportCategories.CHECKUP }.maxOfOrNull { it.time }
+        val answeredCheckup = lastTested[HealthArea.CHECKUPS.key]
+        if (lastCheckup != null && (answeredCheckup == null || lastCheckup >= answeredCheckup)) {
+            out += DueItem("Full body check-up", "Yearly preventive check-up", lastCheckup, plusMonths(lastCheckup, 12), null)
+        } else if (answeredCheckup != null) {
+            out += DueItem("Full body check-up", "Yearly preventive check-up · date you gave", answeredCheckup, plusMonths(answeredCheckup, 12), null)
         }
-        return out.sortedBy { it.dueTime }
+        // Areas with only an answered "last tested" date (no results logged yet, or older ones).
+        HealthArea.entries.filter { it.group == AreaGroup.LABS || it == HealthArea.GLUCOSE }.forEach { area ->
+            val answered = lastTested[area.key] ?: return@forEach
+            val groups = area.labGroups
+            val fromResults = out.filter { it.group in groups }
+            if (fromResults.any { it.lastTime >= answered }) return@forEach
+            out.removeAll(fromResults)
+            val title = if (area == HealthArea.GLUCOSE) "Diabetes tests" else "${area.title} tests"
+            out += DueItem(title, "Yearly check · date you gave", answered, plusMonths(answered, 12), groups.first())
+        }
+        val shown = if (tracked == null) out else out.filter { item ->
+            val area = item.group?.let { HealthArea.forLabGroup(it) } ?: HealthArea.CHECKUPS
+            area in tracked
+        }
+        return shown.sortedBy { it.dueTime }
     }
 
     private fun zone() = ZoneId.systemDefault()

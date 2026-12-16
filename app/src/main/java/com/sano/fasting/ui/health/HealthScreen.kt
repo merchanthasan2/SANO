@@ -71,6 +71,12 @@ import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import java.time.LocalDate
+import com.sano.fasting.ui.home.ProfileCard
+import com.sano.fasting.ui.setup.ScoreRing
+import com.sano.fasting.domain.AreaGroup
+import com.sano.fasting.domain.HealthProfile
+import com.sano.fasting.domain.HealthArea
+import androidx.compose.ui.unit.sp
 
 /** Which add/edit sheet is open on the Health screen. */
 sealed interface HealthSheet {
@@ -93,7 +99,13 @@ fun HealthScreen(
     openReport: (Long) -> Unit,
     request: HealthSheet?,
     onRequestHandled: () -> Unit,
+    openSetup: () -> Unit = {},
 ) {
+    val tracked by vm.tracked.collectAsStateWithLifecycle()
+    val percent = HealthProfile.percent(tracked)
+    val healthAreas = tracked.filter { it.group != AreaGroup.DAILY }
+    val labAreas = tracked.filter { it.labGroups.isNotEmpty() }
+    val vitalTypes = VitalType.entries.filter { HealthArea.forVital(it) in tracked }
     val vitals by vm.vitals.collectAsStateWithLifecycle()
     val labs by vm.labResults.collectAsStateWithLifecycle()
     val meds by vm.medications.collectAsStateWithLifecycle()
@@ -120,24 +132,38 @@ fun HealthScreen(
                     Text("Health", style = MaterialTheme.typography.headlineMedium)
                     Text("Vitals, lab tests, medicines & reports", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Row(
+                    Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)).clickable(onClick = openSetup)
+                        .padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ScoreRing(percent, Modifier.size(30.dp), stroke = 3.dp, light = false)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Areas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
                 IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
             }
         }
-        item { CheckupHero(due, labs, reports) { sheet = HealthSheet.Report(checkup = true) } }
-        item {
+        if (healthAreas.isEmpty()) {
+            item { InviteCard(openSetup) }
+        }
+        if (labAreas.isNotEmpty() || HealthArea.CHECKUPS in tracked) {
+            item { CheckupHero(due, labs, reports) { sheet = HealthSheet.Report(checkup = true) } }
+        }
+        if (healthAreas.isNotEmpty()) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { QuickAdd("Blood pressure", HealthVisuals.vitalIcon(VitalType.BLOOD_PRESSURE), HealthVisuals.vitalColor(VitalType.BLOOD_PRESSURE)) { sheet = HealthSheet.Vital(VitalType.BLOOD_PRESSURE) } }
-                item { QuickAdd("Glucose", HealthVisuals.vitalIcon(VitalType.GLUCOSE), HealthVisuals.vitalColor(VitalType.GLUCOSE)) { sheet = HealthSheet.Vital(VitalType.GLUCOSE) } }
-                item { QuickAdd("Lab result", Icons.Rounded.Science, Brand.Lilac) { sheet = HealthSheet.Lab(null) } }
-                item { QuickAdd("Medicine", Icons.Rounded.Medication, Brand.Teal) { sheet = HealthSheet.Med(null) } }
-                item { QuickAdd("Report", Icons.Rounded.Description, Brand.Sky) { sheet = HealthSheet.Report(checkup = false) } }
+                if (HealthArea.BLOOD_PRESSURE in tracked) item { QuickAdd("Blood pressure", HealthVisuals.vitalIcon(VitalType.BLOOD_PRESSURE), HealthVisuals.vitalColor(VitalType.BLOOD_PRESSURE)) { sheet = HealthSheet.Vital(VitalType.BLOOD_PRESSURE) } }
+                if (HealthArea.GLUCOSE in tracked) item { QuickAdd("Glucose", HealthVisuals.vitalIcon(VitalType.GLUCOSE), HealthVisuals.vitalColor(VitalType.GLUCOSE)) { sheet = HealthSheet.Vital(VitalType.GLUCOSE) } }
+                if (labAreas.isNotEmpty()) item { QuickAdd("Lab result", Icons.Rounded.Science, Brand.Lilac) { sheet = HealthSheet.Lab(null) } }
+                if (HealthArea.MEDICINES in tracked) item { QuickAdd("Medicine", Icons.Rounded.Medication, Brand.Teal) { sheet = HealthSheet.Med(null) } }
+                if (HealthArea.CHECKUPS in tracked) item { QuickAdd("Report", Icons.Rounded.Description, Brand.Sky) { sheet = HealthSheet.Report(checkup = false) } }
             }
         }
 
-        item { SectionTitle("Vitals") }
-        item {
+        if (vitalTypes.isNotEmpty()) item { SectionTitle("Vitals") }
+        if (vitalTypes.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                VitalType.entries.chunked(2).forEach { row ->
+                vitalTypes.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { t ->
                             val list = vitals.filter { it.type == t.key }
@@ -169,30 +195,36 @@ fun HealthScreen(
                                 )
                             }
                         }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        item { SectionTitle("Today's medicines", action = "Add", onAction = { sheet = HealthSheet.Med(null) }) }
-        item { MedicineCard(vm, meds, doses, logs) { sheet = HealthSheet.Med(it) } }
+        if (HealthArea.MEDICINES in tracked) item { SectionTitle("Today's medicines", action = "Add", onAction = { sheet = HealthSheet.Med(null) }) }
+        if (HealthArea.MEDICINES in tracked) item { MedicineCard(vm, meds, doses, logs) { sheet = HealthSheet.Med(it) } }
 
-        item { SectionTitle("Lab results", action = "Add", onAction = { sheet = HealthSheet.Lab(null) }) }
-        if (labs.isEmpty()) {
+        val shownLabs = labs.filter { HealthArea.forLabGroup(LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER) in tracked }
+        if (labAreas.isNotEmpty()) item { SectionTitle("Lab results", action = "Add", onAction = { sheet = HealthSheet.Lab(null) }) }
+        if (labAreas.isEmpty()) {
+            // Lab tracking is off.
+        } else if (shownLabs.isEmpty()) {
             item {
                 SanoCard(Modifier.fillMaxWidth()) {
                     EmptyState(Icons.Rounded.Science, "No lab results yet", "Add HbA1c, thyroid, cholesterol and more — or log a full check-up to enter a whole report at once.")
                 }
             }
         } else {
-            val grouped = labs.groupBy { LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER }
+            val grouped = shownLabs.groupBy { LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER }
             LabGroup.entries.filter { it in grouped }.forEach { g ->
                 item(key = "group_${g.name}") { LabGroupCard(g, grouped.getValue(g), due.firstOrNull { it.group == g }, openLab) }
             }
         }
 
-        item { SectionTitle("Reports & documents", action = "Add", onAction = { sheet = HealthSheet.Report(checkup = false) }) }
-        if (reports.isEmpty()) {
+        if (HealthArea.CHECKUPS in tracked) item { SectionTitle("Reports & documents", action = "Add", onAction = { sheet = HealthSheet.Report(checkup = false) }) }
+        if (HealthArea.CHECKUPS !in tracked) {
+            // Reports are off.
+        } else if (reports.isEmpty()) {
             item {
                 SanoCard(Modifier.fillMaxWidth()) {
                     EmptyState(Icons.Rounded.Description, "Keep every report in one place", "Attach PDFs or photograph pages of check-ups, scans and prescriptions. Files are encrypted on this phone.")
@@ -203,6 +235,7 @@ fun HealthScreen(
                 ReportRow(r, reportFiles.count { it.reportId == r.id }, labs.count { it.reportId == r.id }) { openReport(r.id) }
             }
         }
+        if (percent < 100 && healthAreas.isNotEmpty()) item { ProfileCard(percent, tracked.size, openSetup) }
         item {
             Text(
                 Health.DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -430,5 +463,21 @@ fun ReportRow(r: ReportEntity, files: Int, results: Int, onClick: () -> Unit) {
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
+    }
+}
+
+@Composable
+private fun InviteCard(onClick: () -> Unit) {
+    HeroCard(Modifier.fillMaxWidth()) {
+        Text("🩺  ❤️  🩸  🦋  💊", fontSize = 26.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("Bring your health into one place", style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Blood pressure, blood sugar, thyroid, cholesterol, medicines and check-up reports — pick what matters to you in under a minute.",
+            style = MaterialTheme.typography.bodyMedium, color = Brand.MintSoft,
+        )
+        Spacer(Modifier.height(18.dp))
+        GradientButton("Choose what to track", onClick = onClick, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
     }
 }

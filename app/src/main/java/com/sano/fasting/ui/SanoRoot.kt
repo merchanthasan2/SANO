@@ -65,6 +65,10 @@ import com.sano.fasting.ui.lock.LockScreen
 import com.sano.fasting.ui.onboarding.OnboardingScreen
 import com.sano.fasting.ui.settings.SettingsScreen
 import com.sano.fasting.ui.theme.SanoTheme
+import com.sano.fasting.ui.setup.HealthSetupScreen
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.saveable.rememberSaveable
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -89,8 +93,9 @@ fun SanoRoot(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = settings ?: return
+    var overlay by rememberSaveable { mutableStateOf(false) }
     SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor) {
-        val dark = if (!s.onboardingDone) true else when (s.themeMode) {
+        val dark = if (!s.onboardingDone || overlay) true else when (s.themeMode) {
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
@@ -105,7 +110,7 @@ fun SanoRoot(
         }
         Box(Modifier.fillMaxSize()) {
             if (!s.onboardingDone) OnboardingScreen(vm, s)
-            else MainScaffold(vm, s, pendingAction, consumeAction)
+            else MainScaffold(vm, s, pendingAction, consumeAction, onOverlay = { overlay = it })
             AnimatedVisibility(visible = locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
                 LockScreen(onUnlock)
             }
@@ -114,7 +119,11 @@ fun SanoRoot(
 }
 
 @Composable
-private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: String?, consumeAction: () -> Unit) {
+private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: String?, consumeAction: () -> Unit, onOverlay: (Boolean) -> Unit) {
+    // The health profile wizard opens by itself once, unless the app was opened from a notification or shortcut.
+    var showSetup by rememberSaveable { mutableStateOf(!s.healthSetupDone && pendingAction == null) }
+    LaunchedEffect(showSetup) { onOverlay(showSetup) }
+    val openSetup = { showSetup = true }
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     var sheetRequest by remember { mutableStateOf<SheetRequest?>(null) }
@@ -140,6 +149,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
         if (pendingAction != null) consumeAction()
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -166,7 +176,10 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     ) { padding ->
         NavHost(nav, startDestination = "fast", modifier = Modifier.padding(padding)) {
             composable("fast") {
-                FastScreen(vm, s, openSettings = { nav.navigate("settings") }, openJournal = { go("journal") }, openBody = { go("body") })
+                FastScreen(
+                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { go("journal") }, openBody = { go("body") },
+                    openHealth = { go("health") }, openSetup = openSetup,
+                )
             }
             composable("journal") {
                 JournalScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
@@ -181,6 +194,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openLab = { nav.navigate("health/lab/${Uri.encode(it)}") },
                     openReport = { nav.navigate("health/report/$it") },
                     request = healthRequest, onRequestHandled = { healthRequest = null },
+                    openSetup = openSetup,
                 )
             }
             composable("health/vital/{type}") { entry ->
@@ -196,7 +210,15 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
             composable("insights") { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) }
-            composable("settings") { SettingsScreen(vm, s, onBack = { nav.popBackStack() }) }
+            composable("settings") { SettingsScreen(vm, s, onBack = { nav.popBackStack() }, openSetup = openSetup) }
         }
+    }
+    AnimatedVisibility(
+        visible = showSetup,
+        enter = slideInVertically { it / 4 } + fadeIn(tween(250)),
+        exit = slideOutVertically { it / 4 } + fadeOut(tween(200)),
+    ) {
+        HealthSetupScreen(vm, s, onClose = { showSetup = false })
+    }
     }
 }

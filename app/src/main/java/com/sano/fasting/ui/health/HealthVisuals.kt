@@ -34,6 +34,25 @@ import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.theme.Brand
 
 object HealthVisuals {
+    /** Accent colour for a tracked area. */
+    fun areaColor(area: com.sano.fasting.domain.HealthArea): Color = when (area) {
+        com.sano.fasting.domain.HealthArea.FASTING -> Brand.Mint
+        com.sano.fasting.domain.HealthArea.MEALS -> Brand.Amber
+        com.sano.fasting.domain.HealthArea.WATER -> Brand.Sky
+        com.sano.fasting.domain.HealthArea.WEIGHT -> Brand.Teal
+        com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Brand.Lime
+        com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Brand.Rose
+        com.sano.fasting.domain.HealthArea.GLUCOSE -> Brand.Coral
+        com.sano.fasting.domain.HealthArea.VITALS -> Color(0xFFFF7EB6)
+        com.sano.fasting.domain.HealthArea.KETONES -> Brand.Amber
+        com.sano.fasting.domain.HealthArea.THYROID -> Brand.Lilac
+        com.sano.fasting.domain.HealthArea.CHOLESTEROL -> Color(0xFFFF9E7A)
+        com.sano.fasting.domain.HealthArea.ORGANS -> Color(0xFF9AD0FF)
+        com.sano.fasting.domain.HealthArea.VITAMINS -> Color(0xFFFFD36E)
+        com.sano.fasting.domain.HealthArea.MEDICINES -> Brand.Teal
+        com.sano.fasting.domain.HealthArea.CHECKUPS -> Brand.Sky
+    }
+
     val Critical = Color(0xFFFF5D6C)
 
     fun levelColor(level: Level): Color = when (level) {
