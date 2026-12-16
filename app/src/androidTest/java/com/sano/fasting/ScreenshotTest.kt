@@ -14,6 +14,13 @@ import com.sano.fasting.data.MeasurementEntity
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.WeightEntity
+import com.sano.fasting.data.LabResultEntity
+import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReportEntity
+import com.sano.fasting.data.ReportFileEntity
+import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.domain.LabCatalog
+import com.sano.fasting.domain.ReportCategories
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +64,13 @@ class ScreenshotTest {
         o.click(); Thread.sleep(700); return true
     }
 
+    /** Taps the lowest on-screen match (e.g. a card below a chip with the same label). */
+    private fun tapLowest(text: String): Boolean {
+        device.wait(Until.hasObject(By.text(text)), 4000)
+        val o = device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.bottom } ?: return false
+        o.click(); Thread.sleep(900); return true
+    }
+
     private fun swipeUp() {
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
     }
@@ -95,6 +109,18 @@ class ScreenshotTest {
         if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
+        tab("Health"); shot("25_health_dark")
+        swipeUp(); shot("26_health_dark_2")
+        swipeUp(); shot("27_health_dark_3")
+        swipeUp(); shot("28_health_dark_4")
+        if (tapText("TSH")) { shot("29_lab_tsh"); device.pressBack(); Thread.sleep(800) }
+        swipeUp()
+        if (tapText("Annual check-up")) { shot("35_report", 3500); swipeUp(); shot("36_report_2", 2500); device.pressBack(); Thread.sleep(800) }
+        tab("Health"); Thread.sleep(500)
+        repeat(4) { device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 20) }
+        if (tapLowest("Blood pressure")) { shot("37_vital_bp"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("Glucose")) { shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("Log a full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
         tab("Fast"); Thread.sleep(600)
         if (tapDesc("Settings")) {
             shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")
@@ -107,6 +133,7 @@ class ScreenshotTest {
         tab("Journal"); shot("61_journal_light")
         tab("Body"); shot("62_body_light")
         tab("Insights"); shot("63_insights_light")
+        tab("Health"); shot("64_health_light")
         scenario.close()
     }
 
@@ -146,8 +173,88 @@ class ScreenshotTest {
                 )
             )
         }
+        seedHealth()
         c.settings.update {
             it.copy(onboardingDone = true, name = "Alex", heightCm = 178.0, startWeightKg = 84.6, goalWeightKg = 76.0, planId = "16_8")
         }
+    }
+
+    private suspend fun seedHealth() {
+        val c = app.container
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        fun at(daysAgo: Long, h: Int, m: Int = 0) = today.minusDays(daysAgo).atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        val rnd = Random(11)
+        for (d in 30L downTo 0L step 2) {
+            val f = (30 - d) / 30.0
+            c.repository.saveVital(VitalEntity(time = at(d, 7, 40), type = "bp", value = (134 - 14 * f + rnd.nextInt(-3, 4)).toInt().toDouble(),
+                value2 = (86 - 9 * f + rnd.nextInt(-2, 3)).toInt().toDouble(), value3 = (74 - 6 * f).toInt().toDouble()))
+            c.repository.saveVital(VitalEntity(time = at(d, 7, 10), type = "glucose", value = 108 - 14 * f + rnd.nextInt(-4, 5), context = "fasting"))
+            if (d % 4 == 0L) c.repository.saveVital(VitalEntity(time = at(d, 14, 30), type = "glucose", value = 152 - 22 * f + rnd.nextInt(-6, 7), context = "after_meal"))
+            if (d % 6 == 0L) c.repository.saveVital(VitalEntity(time = at(d, 8, 0), type = "ketones", value = 0.6 + f * 0.9 + rnd.nextDouble(0.0, 0.3)))
+        }
+        c.repository.saveVital(VitalEntity(time = at(1, 8, 0), type = "heart_rate", value = 64.0))
+        c.repository.saveVital(VitalEntity(time = at(1, 8, 0), type = "spo2", value = 98.0))
+        c.repository.saveVital(VitalEntity(time = at(9, 21, 0), type = "temperature", value = 36.7))
+
+        fun labs(vararg pairs: Pair<String, Double>) = pairs.map { (k, v) ->
+            val m = LabCatalog.of(k)!!
+            LabResultEntity(time = 0, marker = k, name = m.name, value = v, unit = m.unit)
+        }
+        c.repository.saveReport(
+            ReportEntity(time = at(330, 9), title = "Annual check-up 2025", category = ReportCategories.CHECKUP, provider = "City Diagnostics"),
+            emptyList(),
+            labs("hba1c" to 6.1, "fbs" to 112.0, "tsh" to 5.6, "ft4" to 0.9, "chol" to 228.0, "ldl" to 148.0, "hdl" to 41.0, "trig" to 190.0, "vit_d" to 14.0, "hb" to 13.6),
+        )
+        val pdfId = java.util.UUID.randomUUID().toString()
+        c.reportStore.write(pdfId, samplePdf())
+        c.repository.saveReport(
+            ReportEntity(time = at(150, 9), title = "Annual check-up", category = ReportCategories.CHECKUP, provider = "City Diagnostics",
+                note = "Doctor advised: continue 16:8, start vitamin D3, recheck thyroid in 3 months."),
+            listOf(ReportFileEntity(reportId = 0, fileId = pdfId, name = "annual-checkup.pdf", mime = "application/pdf", size = 48_000)),
+            labs(
+                "hba1c" to 5.8, "fbs" to 101.0, "insulin" to 11.2, "tsh" to 4.8, "ft4" to 1.1, "ft3" to 3.0,
+                "chol" to 205.0, "ldl" to 128.0, "hdl" to 46.0, "trig" to 158.0, "creatinine" to 0.92, "egfr" to 98.0, "uric_acid" to 6.1,
+                "alt" to 41.0, "ast" to 29.0, "hb" to 14.2, "wbc" to 6.4, "platelets" to 245.0, "vit_d" to 21.0, "vit_b12" to 385.0, "crp" to 2.1,
+            ),
+        )
+        c.repository.saveReport(
+            ReportEntity(time = at(35, 9), title = "Thyroid follow-up", category = "Blood test", provider = "City Diagnostics"),
+            emptyList(), labs("tsh" to 3.2, "ft4" to 1.2),
+        )
+        c.repository.saveReport(ReportEntity(time = at(200, 11), title = "Ultrasound abdomen", category = "Imaging / scan", provider = "Sunrise Hospital"), emptyList(), emptyList())
+
+        val created = at(20, 6)
+        val metformin = c.repository.saveMed(MedicationEntity(name = "Metformin", dose = "500 mg", purpose = "Diabetes", times = "480,1200", instructions = "With food", createdAt = created))
+        val levo = c.repository.saveMed(MedicationEntity(name = "Levothyroxine", dose = "50 mcg", purpose = "Thyroid", times = "390", instructions = "Empty stomach", createdAt = created))
+        c.repository.saveMed(MedicationEntity(name = "Vitamin D3", dose = "2000 IU", purpose = "Vitamin / supplement", times = "780", instructions = "With food", createdAt = created))
+        for (d in 7L downTo 1L) {
+            val day = today.minusDays(d).toEpochDay()
+            c.repository.setDose(levo, day, 390, true)
+            c.repository.setDose(metformin, day, 480, d != 3L)
+            c.repository.setDose(metformin, day, 1200, true)
+        }
+        c.repository.setDose(levo, today.toEpochDay(), 390, true)
+    }
+
+    private fun samplePdf(): ByteArray {
+        val doc = android.graphics.pdf.PdfDocument()
+        val paint = android.graphics.Paint().apply { textSize = 14f; isAntiAlias = true }
+        val bold = android.graphics.Paint(paint).apply { textSize = 22f; isFakeBoldText = true }
+        val rows = listOf("HbA1c" to "5.8 %", "Fasting glucose" to "101 mg/dL", "TSH" to "4.80 mIU/L", "Free T4" to "1.10 ng/dL",
+            "Total cholesterol" to "205 mg/dL", "LDL" to "128 mg/dL", "HDL" to "46 mg/dL", "Triglycerides" to "158 mg/dL",
+            "Creatinine" to "0.92 mg/dL", "ALT" to "41 U/L", "Haemoglobin" to "14.2 g/dL", "Vitamin D" to "21 ng/mL")
+        for (p in 1..2) {
+            val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, p).create())
+            val cv = page.canvas
+            cv.drawText("City Diagnostics — Health Check Report", 40f, 60f, bold)
+            cv.drawText("Patient: Alex · Page $p of 2", 40f, 90f, paint)
+            rows.drop((p - 1) * 6).take(6).forEachIndexed { i, (k, v) ->
+                cv.drawText(k, 40f, 140f + i * 30, paint); cv.drawText(v, 360f, 140f + i * 30, paint)
+            }
+            doc.finishPage(page)
+        }
+        val out = java.io.ByteArrayOutputStream(); doc.writeTo(out); doc.close()
+        return out.toByteArray()
     }
 }

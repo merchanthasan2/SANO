@@ -13,8 +13,16 @@ adb shell cmd statusbar expand-notifications; sleep 2
 adb exec-out screencap -p > "$OUT/70_notification_shade.png"
 adb shell cmd statusbar collapse
 
-# Release build smoke test (R8-minified)
+# Release build smoke test (R8-minified). When a previous release exists, install it first so the
+# database is created with the old schema, then upgrade in place to exercise the migrations.
 adb logcat -c
+PREV=$(ls prev/*.apk 2>/dev/null | head -1)
+if [ -n "$PREV" ]; then
+  adb install "$PREV" && echo "UPGRADE_FROM=$(basename "$PREV")" > "$OUT/upgrade.txt"
+  adb shell monkey -p com.sano.fasting -c android.intent.category.LAUNCHER 1
+  sleep 12
+  adb shell am force-stop com.sano.fasting
+fi
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell monkey -p com.sano.fasting -c android.intent.category.LAUNCHER 1
 sleep 10
