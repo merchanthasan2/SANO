@@ -5,12 +5,17 @@ import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sano.fasting.security.SecureStore
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
-    entities = [FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class],
-    version = 1,
+    entities = [
+        FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class,
+        VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class, ReportEntity::class, ReportFileEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -19,9 +24,31 @@ abstract class SanoDatabase : RoomDatabase() {
     abstract fun weightDao(): WeightDao
     abstract fun measurementDao(): MeasurementDao
     abstract fun waterDao(): WaterDao
+    abstract fun healthDao(): HealthDao
 
     companion object {
         private const val NAME = "sano.db"
+
+        /** Version 2 adds health tracking: vitals, lab results, medications, dose logs and medical reports. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `vitals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `time` INTEGER NOT NULL, `type` TEXT NOT NULL, `value` REAL NOT NULL, `value2` REAL, `value3` REAL, `context` TEXT, `note` TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vitals_time` ON `vitals` (`time`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vitals_type` ON `vitals` (`type`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lab_results` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `time` INTEGER NOT NULL, `marker` TEXT NOT NULL, `name` TEXT NOT NULL, `value` REAL NOT NULL, `unit` TEXT NOT NULL, `refLow` REAL, `refHigh` REAL, `reportId` INTEGER, `note` TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_time` ON `lab_results` (`time`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_marker` ON `lab_results` (`marker`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_reportId` ON `lab_results` (`reportId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `medications` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `dose` TEXT NOT NULL, `purpose` TEXT NOT NULL, `times` TEXT NOT NULL, `instructions` TEXT NOT NULL, `remind` INTEGER NOT NULL, `active` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `med_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `medId` INTEGER NOT NULL, `day` INTEGER NOT NULL, `slot` INTEGER NOT NULL, `time` INTEGER NOT NULL, `taken` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_med_logs_medId` ON `med_logs` (`medId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_med_logs_day` ON `med_logs` (`day`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `reports` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `time` INTEGER NOT NULL, `title` TEXT NOT NULL, `category` TEXT NOT NULL, `provider` TEXT, `note` TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reports_time` ON `reports` (`time`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `report_files` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `reportId` INTEGER NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `mime` TEXT NOT NULL, `size` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_report_files_reportId` ON `report_files` (`reportId`)")
+            }
+        }
 
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {
@@ -34,6 +61,7 @@ abstract class SanoDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(context, SanoDatabase::class.java, NAME)
                 .openHelperFactory(factory)
+                .addMigrations(MIGRATION_1_2)
                 .build()
         }
     }

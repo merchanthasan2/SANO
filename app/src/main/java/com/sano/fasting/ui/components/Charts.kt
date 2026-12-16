@@ -55,6 +55,10 @@ fun LineChart(
     height: Dp = 220.dp,
     valueLabel: (Float) -> String,
     dateLabel: (Long) -> String,
+    secondary: List<ChartPoint> = emptyList(),
+    secondaryColor: Color = MaterialTheme.colorScheme.tertiary,
+    band: Pair<Float?, Float?>? = null,
+    tooltip: ((Int) -> String)? = null,
 ) {
     if (points.isEmpty()) {
         Box(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
@@ -73,11 +77,13 @@ fun LineChart(
     val reveal = remember(points) { Animatable(0f) }
     LaunchedEffect(points) { reveal.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
 
-    val values = points.map { it.value } + listOfNotNull(goal)
+    val bandColor = MaterialTheme.colorScheme.primary
+    val values = points.map { it.value } + secondary.map { it.value } + listOfNotNull(goal, band?.first, band?.second)
     var minV = values.min(); var maxV = values.max()
     val pad = maxOf((maxV - minV) * 0.18f, 0.6f)
     minV -= pad; maxV += pad
-    val minT = points.first().time; val maxT = points.last().time
+    val minT = minOf(points.first().time, secondary.firstOrNull()?.time ?: Long.MAX_VALUE)
+    val maxT = maxOf(points.last().time, secondary.lastOrNull()?.time ?: Long.MIN_VALUE)
 
     fun geometry(w: Float, h: Float, density: Float) = LineGeometry(
         left = 40 * density, right = w - 14 * density, top = 14 * density, bottom = h - 24 * density,
@@ -116,6 +122,13 @@ fun LineChart(
             val last = measurer.measure(dateLabel(maxT), labelStyle)
             drawText(last, topLeft = Offset(g.right - last.size.width, size.height - last.size.height))
         }
+        // reference range
+        if (band != null && (band.first != null || band.second != null)) {
+            val top = g.y(band.second ?: maxV); val bottom = g.y(band.first ?: minV)
+            drawRect(bandColor.copy(alpha = 0.09f), Offset(g.left, top), Size(g.right - g.left, bottom - top))
+            val bl = measurer.measure("Normal range", labelStyle.copy(color = bandColor.copy(alpha = 0.8f)))
+            drawText(bl, topLeft = Offset(g.left + 6.dp.toPx(), top + 2.dp.toPx()))
+        }
         // goal
         if (goal != null) {
             val y = g.y(goal)
@@ -138,6 +151,21 @@ fun LineChart(
             addPath(line)
             lineTo(pts.last().x, g.bottom); lineTo(pts.first().x, g.bottom); close()
         }
+        if (secondary.isNotEmpty()) {
+            val sp = secondary.map { Offset(g.x(it.time), g.y(it.value)) }
+            val sl = Path().apply {
+                moveTo(sp[0].x, sp[0].y)
+                for (i in 1 until sp.size) {
+                    val p0 = sp[i - 1]; val p1 = sp[i]; val mx = (p0.x + p1.x) / 2
+                    cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
+                }
+            }
+            clipRect(right = clipRight) {
+                if (sp.size > 1) drawPath(sl, secondaryColor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (sp.size <= 40) sp.forEach { drawCircle(surface, 4.dp.toPx(), it); drawCircle(secondaryColor, 2.5.dp.toPx(), it) }
+            }
+            drawCircle(secondaryColor, 5.dp.toPx(), sp.last())
+        }
         clipRect(right = clipRight) {
             drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)), startY = g.top, endY = g.bottom))
             if (pts.size > 1) drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -150,7 +178,7 @@ fun LineChart(
             val p = pts[i]
             drawLine(color.copy(alpha = 0.5f), Offset(p.x, g.top), Offset(p.x, g.bottom), strokeWidth = 1.dp.toPx())
             drawCircle(Color.White, 6.dp.toPx(), p); drawCircle(color, 4.dp.toPx(), p)
-            val tip = measurer.measure("${valueLabel(points[i].value)} · ${dateLabel(points[i].time)}", tipStyle)
+            val tip = measurer.measure(tooltip?.invoke(i) ?: "${valueLabel(points[i].value)} · ${dateLabel(points[i].time)}", tipStyle)
             val w = tip.size.width + 20.dp.toPx(); val h = tip.size.height + 12.dp.toPx()
             val x = (p.x - w / 2).coerceIn(0f, size.width - w)
             val y = (p.y - h - 12.dp.toPx()).coerceAtLeast(0f)

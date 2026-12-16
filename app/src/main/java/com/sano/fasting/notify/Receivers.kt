@@ -7,6 +7,7 @@ import android.content.Intent
 import com.sano.fasting.SanoApp
 import com.sano.fasting.data.durationMillis
 import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.Health
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +59,21 @@ class ReminderReceiver : BroadcastReceiver() {
                     context, 5, "Weigh-in time ⚖️", "Step on the scale before breakfast for the most consistent results.",
                     "Log weight", FastActionReceiver.ACTION_OPEN_WEIGHT,
                 )
+                AlarmScheduler.TYPE_MEDS -> if (s.remindMeds) {
+                    val slot = intent.getIntExtra(AlarmScheduler.EXTRA_SLOT, -1)
+                    val day = intent.getLongExtra(AlarmScheduler.EXTRA_DAY, LocalDate.now().toEpochDay())
+                    val due = Health.dosesOn(LocalDate.ofEpochDay(day), c.repository.getMeds().filter { it.remind }, c.repository.medLogsFor(day))
+                        .filter { it.slot == slot && it.log == null }
+                    due.forEach { NotificationHelper.medication(context, it.med, day, slot) }
+                }
+                AlarmScheduler.TYPE_CHECKUP -> if (s.remindCheckups) {
+                    val now = System.currentTimeMillis()
+                    val due = Health.dueItems(c.repository.getLabs(), c.repository.getReports()).filter { it.dueTime <= now + 86_400_000L }
+                    if (due.isNotEmpty()) {
+                        NotificationHelper.checkupDue(context, due.map { it.title })
+                        c.settings.update { it.copy(lastCheckupReminderAt = now) }
+                    }
+                }
                 AlarmScheduler.TYPE_WATER -> {
                     val drunk = c.repository.waterTotalOn(LocalDate.now())
                     if (drunk < s.waterGoalMl) NotificationHelper.reminder(
@@ -85,6 +101,16 @@ class FastActionReceiver : BroadcastReceiver() {
                 ACTION_END -> c.controller.endFast()
                 ACTION_TOGGLE -> c.controller.toggleFast()
                 ACTION_ADD_WATER -> c.controller.addWater()
+                ACTION_MED_TAKEN, ACTION_MED_SKIPPED -> {
+                    val medId = intent.getLongExtra(EXTRA_MED, -1)
+                    val day = intent.getLongExtra(EXTRA_DAY, -1)
+                    val slot = intent.getIntExtra(EXTRA_SLOT, -1)
+                    if (medId >= 0 && day >= 0 && slot >= 0) {
+                        c.repository.setDose(medId, day, slot, action == ACTION_MED_TAKEN)
+                        NotificationHelper.cancel(context, NotificationHelper.medId(medId, slot))
+                    }
+                    return@runAsync
+                }
             }
             for (slot in 1..6) NotificationHelper.cancel(context, NotificationHelper.ID_REMINDER_BASE + slot)
             if (action == ACTION_END) NotificationHelper.cancel(context, NotificationHelper.ID_GOAL)
@@ -98,6 +124,18 @@ class FastActionReceiver : BroadcastReceiver() {
         const val ACTION_ADD_WATER = "com.sano.fasting.ADD_WATER"
         const val ACTION_OPEN_MEAL = "com.sano.fasting.OPEN_MEAL"
         const val ACTION_OPEN_WEIGHT = "com.sano.fasting.OPEN_WEIGHT"
+        const val ACTION_MED_TAKEN = "com.sano.fasting.MED_TAKEN"
+        const val ACTION_MED_SKIPPED = "com.sano.fasting.MED_SKIPPED"
+        private const val EXTRA_MED = "med"
+        private const val EXTRA_DAY = "day"
+        private const val EXTRA_SLOT = "slot"
+
+        fun medIntent(context: Context, action: String, medId: Long, day: Long, slot: Int): PendingIntent {
+            val intent = Intent(context, FastActionReceiver::class.java).setAction(action)
+                .setData(android.net.Uri.parse("sano://dose/$medId/$day/$slot"))
+                .putExtra(EXTRA_MED, medId).putExtra(EXTRA_DAY, day).putExtra(EXTRA_SLOT, slot)
+            return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
 
         fun pendingIntent(context: Context, action: String): PendingIntent {
             val intent = Intent(context, FastActionReceiver::class.java).setAction(action)

@@ -56,6 +56,11 @@ data class UserSettings(
     val backupFolderUri: String? = null,
     val lastBackupAt: Long = 0L,
     val keepBackups: Int = 10,
+    // Health
+    val glucoseUnit: com.sano.fasting.domain.GlucoseUnit = com.sano.fasting.domain.GlucoseUnit.MG_DL,
+    val remindMeds: Boolean = true,
+    val remindCheckups: Boolean = true,
+    val lastCheckupReminderAt: Long = 0L,
 ) {
     val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
 }

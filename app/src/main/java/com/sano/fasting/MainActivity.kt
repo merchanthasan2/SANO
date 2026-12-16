@@ -124,6 +124,7 @@ class MainActivity : FragmentActivity() {
         const val ACTION_LOG_WEIGHT = "com.sano.fasting.action.LOG_WEIGHT"
         const val ACTION_LOG_MEAL = "com.sano.fasting.action.LOG_MEAL"
         const val ACTION_ADD_WATER = "com.sano.fasting.action.ADD_WATER"
-        val HANDLED_ACTIONS = setOf(ACTION_TOGGLE_FAST, ACTION_LOG_WEIGHT, ACTION_LOG_MEAL, ACTION_ADD_WATER)
+        const val ACTION_OPEN_HEALTH = "com.sano.fasting.action.OPEN_HEALTH"
+        val HANDLED_ACTIONS = setOf(ACTION_TOGGLE_FAST, ACTION_LOG_WEIGHT, ACTION_LOG_MEAL, ACTION_ADD_WATER, ACTION_OPEN_HEALTH)
     }
 }

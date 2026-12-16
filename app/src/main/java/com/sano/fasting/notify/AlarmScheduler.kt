@@ -8,7 +8,12 @@ import android.os.Build
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.targetMillis
+import com.sano.fasting.data.LabResultEntity
+import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.domain.FastingStages
+import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.Health
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -16,10 +21,19 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
+/** Health data the scheduler needs for medication and check-up reminders. */
+data class HealthSchedule(
+    val medications: List<MedicationEntity> = emptyList(),
+    val labResults: List<LabResultEntity> = emptyList(),
+    val reports: List<ReportEntity> = emptyList(),
+)
+
 /** Computes and (re)schedules every alarm from the current state. Safe to call as often as needed. */
 object AlarmScheduler {
     const val EXTRA_TYPE = "type"
     const val EXTRA_STAGE = "stage"
+    const val EXTRA_SLOT = "slot"
+    const val EXTRA_DAY = "day"
 
     const val TYPE_FAST_END_SOON = "fast_end_soon"
     const val TYPE_FAST_END = "fast_end"
@@ -30,10 +44,13 @@ object AlarmScheduler {
     const val TYPE_LAST_MEAL = "last_meal"
     const val TYPE_WEIGH_IN = "weigh_in"
     const val TYPE_WATER = "water"
+    const val TYPE_MEDS = "meds"
+    const val TYPE_CHECKUP = "checkup"
 
     private val fixedCodes = mapOf(
         TYPE_FAST_END_SOON to 101, TYPE_FAST_END to 102, TYPE_EATING_CLOSING to 103, TYPE_FAST_START to 104,
         TYPE_FIRST_MEAL to 105, TYPE_LAST_MEAL to 106, TYPE_WEIGH_IN to 107, TYPE_WATER to 108,
+        TYPE_MEDS to 109, TYPE_CHECKUP to 110,
     )
     private fun stageCode(i: Int) = 120 + i
 
@@ -46,13 +63,21 @@ object AlarmScheduler {
         return context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     }
 
-    fun schedule(context: Context, s: UserSettings, active: FastEntity?, lastCompleted: FastEntity?, now: Long = System.currentTimeMillis()) {
+    fun schedule(
+        context: Context,
+        s: UserSettings,
+        active: FastEntity?,
+        lastCompleted: FastEntity?,
+        health: HealthSchedule = HealthSchedule(),
+        now: Long = System.currentTimeMillis(),
+    ) {
         val wanted = mutableMapOf<Int, Pair<Long, Intent>>()
-        fun want(type: String, code: Int, at: Long, stage: Int = -1) {
+        fun want(type: String, code: Int, at: Long, stage: Int = -1, extras: Intent.() -> Unit = {}) {
             if (at <= now) return
             val intent = Intent(context, ReminderReceiver::class.java).apply {
                 putExtra(EXTRA_TYPE, type)
                 if (stage >= 0) putExtra(EXTRA_STAGE, stage)
+                extras()
             }
             wanted[code] = at to intent
         }
@@ -84,6 +109,13 @@ object AlarmScheduler {
             want(TYPE_WEIGH_IN, fixedCodes.getValue(TYPE_WEIGH_IN), at)
         }
         if (s.remindWater) want(TYPE_WATER, fixedCodes.getValue(TYPE_WATER), nextWater(s.waterIntervalHours, now))
+        if (s.remindMeds) Health.nextDose(health.medications, now)?.let { (at, slot) ->
+            want(TYPE_MEDS, fixedCodes.getValue(TYPE_MEDS), at) {
+                putExtra(EXTRA_SLOT, slot)
+                putExtra(EXTRA_DAY, Format.localDate(at).toEpochDay())
+            }
+        }
+        if (s.remindCheckups) nextCheckupReminder(s, health, now)?.let { want(TYPE_CHECKUP, fixedCodes.getValue(TYPE_CHECKUP), it) }
 
         val am = context.getSystemService(AlarmManager::class.java)
         val allCodes = fixedCodes.values + FastingStages.all.indices.map { stageCode(it) }
@@ -112,6 +144,16 @@ object AlarmScheduler {
     }
 
     private fun zone() = ZoneId.systemDefault()
+
+    /** Due date at 10:00; while something stays overdue, a gentle reminder at most once a week. */
+    private fun nextCheckupReminder(s: UserSettings, health: HealthSchedule, now: Long): Long? {
+        val first = Health.dueItems(health.labResults, health.reports).firstOrNull() ?: return null
+        val at10 = { t: Long -> Format.localDate(t).atTime(10, 0).atZone(zone()).toInstant().toEpochMilli() }
+        val due = at10(first.dueTime)
+        if (due > now) return due
+        val weekAfterLast = at10(s.lastCheckupReminderAt + 7 * 24 * HOUR)
+        return maxOf(weekAfterLast, nextDaily(10 * 60, now))
+    }
 
     fun nextDaily(minuteOfDay: Int, now: Long): Long {
         val nowDt = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone())

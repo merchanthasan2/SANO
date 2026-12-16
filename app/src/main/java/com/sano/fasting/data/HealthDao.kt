@@ -1,0 +1,61 @@
+package com.sano.fasting.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface HealthDao {
+    // Vitals
+    @Query("SELECT * FROM vitals ORDER BY time") fun observeVitals(): Flow<List<VitalEntity>>
+    @Query("SELECT * FROM vitals ORDER BY time") suspend fun getVitals(): List<VitalEntity>
+    @Upsert suspend fun upsertVital(item: VitalEntity): Long
+    @Insert suspend fun insertVitals(items: List<VitalEntity>)
+    @Delete suspend fun deleteVital(item: VitalEntity)
+    @Query("DELETE FROM vitals") suspend fun deleteAllVitals()
+
+    // Lab results
+    @Query("SELECT * FROM lab_results ORDER BY time") fun observeLabs(): Flow<List<LabResultEntity>>
+    @Query("SELECT * FROM lab_results ORDER BY time") suspend fun getLabs(): List<LabResultEntity>
+    @Upsert suspend fun upsertLab(item: LabResultEntity): Long
+    @Insert suspend fun insertLabs(items: List<LabResultEntity>)
+    @Delete suspend fun deleteLab(item: LabResultEntity)
+    @Query("DELETE FROM lab_results WHERE reportId = :reportId") suspend fun deleteLabsForReport(reportId: Long)
+    @Query("DELETE FROM lab_results") suspend fun deleteAllLabs()
+
+    // Medications
+    @Query("SELECT * FROM medications ORDER BY name COLLATE NOCASE") fun observeMeds(): Flow<List<MedicationEntity>>
+    @Query("SELECT * FROM medications ORDER BY name COLLATE NOCASE") suspend fun getMeds(): List<MedicationEntity>
+    @Query("SELECT * FROM medications WHERE id = :id") suspend fun getMed(id: Long): MedicationEntity?
+    @Upsert suspend fun upsertMed(item: MedicationEntity): Long
+    @Insert suspend fun insertMeds(items: List<MedicationEntity>)
+    @Delete suspend fun deleteMed(item: MedicationEntity)
+    @Query("DELETE FROM medications") suspend fun deleteAllMeds()
+
+    @Query("SELECT * FROM med_logs WHERE day >= :fromDay ORDER BY time") fun observeMedLogs(fromDay: Long): Flow<List<MedLogEntity>>
+    @Query("SELECT * FROM med_logs ORDER BY time") suspend fun getMedLogs(): List<MedLogEntity>
+    @Query("SELECT * FROM med_logs WHERE medId = :medId AND day = :day AND slot = :slot LIMIT 1") suspend fun findMedLog(medId: Long, day: Long, slot: Int): MedLogEntity?
+    @Upsert suspend fun upsertMedLog(item: MedLogEntity): Long
+    @Insert suspend fun insertMedLogs(items: List<MedLogEntity>)
+    @Delete suspend fun deleteMedLog(item: MedLogEntity)
+    @Query("DELETE FROM med_logs WHERE medId = :medId") suspend fun deleteLogsForMed(medId: Long)
+    @Query("DELETE FROM med_logs") suspend fun deleteAllMedLogs()
+
+    // Reports
+    @Query("SELECT * FROM reports ORDER BY time DESC") fun observeReports(): Flow<List<ReportEntity>>
+    @Query("SELECT * FROM reports ORDER BY time") suspend fun getReports(): List<ReportEntity>
+    @Upsert suspend fun upsertReport(item: ReportEntity): Long
+    @Insert suspend fun insertReports(items: List<ReportEntity>)
+    @Delete suspend fun deleteReport(item: ReportEntity)
+    @Query("DELETE FROM reports") suspend fun deleteAllReports()
+
+    @Query("SELECT * FROM report_files ORDER BY id") fun observeReportFiles(): Flow<List<ReportFileEntity>>
+    @Query("SELECT * FROM report_files ORDER BY id") suspend fun getReportFiles(): List<ReportFileEntity>
+    @Query("SELECT * FROM report_files WHERE reportId = :reportId ORDER BY id") suspend fun getFilesForReport(reportId: Long): List<ReportFileEntity>
+    @Insert suspend fun insertReportFiles(items: List<ReportFileEntity>)
+    @Query("DELETE FROM report_files WHERE reportId = :reportId") suspend fun deleteFilesForReport(reportId: Long)
+    @Query("DELETE FROM report_files") suspend fun deleteAllReportFiles()
+}

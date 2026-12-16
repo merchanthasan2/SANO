@@ -21,6 +21,14 @@ import com.sano.fasting.domain.FastStats
 import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Stats
+import com.sano.fasting.domain.Health
+import com.sano.fasting.data.LabResultEntity
+import com.sano.fasting.data.MedLogEntity
+import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReportEntity
+import com.sano.fasting.data.ReportFileEntity
+import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.health.ReportStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +65,15 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val achievements: StateFlow<List<Achievement>> = combine(c.fromDb { completedFasts }, c.fromDb { weights }, c.fromDb { water }, c.settings.settings) { f, w, wa, s ->
         Achievements.compute(f, w, wa, s)
     }.state(emptyList())
+
+    // ---- Health ----
+    val vitals: StateFlow<List<VitalEntity>> = c.fromDb { vitals }.state(emptyList())
+    val labResults: StateFlow<List<LabResultEntity>> = c.fromDb { labResults }.state(emptyList())
+    val medications: StateFlow<List<MedicationEntity>> = c.fromDb { medications }.state(emptyList())
+    val medLogs: StateFlow<List<MedLogEntity>> = c.fromDb { medLogs }.state(emptyList())
+    val reports: StateFlow<List<ReportEntity>> = c.fromDb { reports }.state(emptyList())
+    val reportFiles: StateFlow<List<ReportFileEntity>> = c.fromDb { reportFiles }.state(emptyList())
+    val dueItems: StateFlow<List<Health.DueItem>> = combine(c.fromDb { labResults }, c.fromDb { reports }) { l, r -> Health.dueItems(l, r) }.state(emptyList())
 
     private val messages = Channel<String>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
@@ -100,6 +117,35 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMeasurement(m); toast("Measurements saved") }
     fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMeasurement(m); toast("Entry deleted") }
 
+    // ---- Health ----
+    fun saveVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveVital(v); toast("Reading saved") }
+    fun deleteVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteVital(v); toast("Reading deleted") }
+    fun saveLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveLab(r); toast("Result saved") }
+    fun deleteLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteLab(r); toast("Result deleted") }
+    fun saveMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMed(m); toast("${m.name} saved") }
+    fun deleteMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMed(m); toast("${m.name} removed") }
+    fun setDose(dose: Health.Dose, taken: Boolean?) = viewModelScope.launch(Dispatchers.IO) {
+        repo.setDose(dose.med.id, LocalDate.now().toEpochDay(), dose.slot, taken)
+        com.sano.fasting.notify.NotificationHelper.cancel(c.appContextForUi, com.sano.fasting.notify.NotificationHelper.medId(dose.med.id, dose.slot))
+    }
+
+    val reportStore get() = c.reportStore
+    suspend fun importAttachment(uri: Uri): Result<ReportStore.Imported> = runCatching { c.reportStore.import(uri) }
+    fun discardAttachments(ids: Collection<String>) = viewModelScope.launch(Dispatchers.IO) { c.reportStore.delete(ids) }
+
+    fun saveReport(report: ReportEntity, files: List<ReportFileEntity>, results: List<LabResultEntity>, removedFileIds: Collection<String>) =
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { repo.saveReport(report, files, results) }
+                .onSuccess {
+                    c.reportStore.delete(removedFileIds)
+                    toast(if (results.isEmpty()) "Report saved" else "Report saved with ${results.size} results")
+                }
+                .onFailure { toast("Could not save: ${it.message}") }
+        }
+    fun deleteReport(r: ReportEntity) = viewModelScope.launch(Dispatchers.IO) {
+        val ids = repo.deleteReport(r); c.reportStore.delete(ids); toast("Report deleted")
+    }
+
     // ---- Settings ----
     fun updateSettings(transform: (UserSettings) -> UserSettings) = viewModelScope.launch(Dispatchers.IO) { c.settings.update(transform) }
 
@@ -130,7 +176,8 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun setBackupPassword(pw: String?) { c.backups.backupPassword = pw; toast(if (pw.isNullOrEmpty()) "Backups will not be encrypted" else "Backups will be encrypted") }
 
     fun deleteAllData() = viewModelScope.launch(Dispatchers.IO) {
-        c.repository.clearAll(); c.controller.sync(); toast("All entries deleted")
+        val files = c.repository.allReportFiles().map { it.fileId }
+        c.repository.clearAll(); c.reportStore.delete(files); c.controller.sync(); toast("All entries deleted")
     }
 
     fun syncReminders() = viewModelScope.launch(Dispatchers.IO) { c.controller.sync() }

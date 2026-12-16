@@ -9,7 +9,7 @@ import java.time.LocalDate
 @Serializable
 data class BackupData(
     val format: String = "sano-backup",
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: Long = System.currentTimeMillis(),
     val appVersion: String = "",
     val settings: UserSettings? = null,
@@ -18,7 +18,18 @@ data class BackupData(
     val weights: List<WeightEntity> = emptyList(),
     val measurements: List<MeasurementEntity> = emptyList(),
     val water: List<WaterEntity> = emptyList(),
+    val vitals: List<VitalEntity> = emptyList(),
+    val labResults: List<LabResultEntity> = emptyList(),
+    val medications: List<MedicationEntity> = emptyList(),
+    val medLogs: List<MedLogEntity> = emptyList(),
+    val reports: List<ReportEntity> = emptyList(),
+    val reportFiles: List<ReportFileEntity> = emptyList(),
+    /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
+    val attachments: List<BackupAttachment> = emptyList(),
 )
+
+@Serializable
+data class BackupAttachment(val fileId: String, val data: String)
 
 class SanoRepository(private val db: SanoDatabase) {
     private val fastDao = db.fastDao()
@@ -26,6 +37,7 @@ class SanoRepository(private val db: SanoDatabase) {
     private val weightDao = db.weightDao()
     private val measurementDao = db.measurementDao()
     private val waterDao = db.waterDao()
+    private val health = db.healthDao()
 
     val activeFast: Flow<FastEntity?> = fastDao.observeActive()
     val completedFasts: Flow<List<FastEntity>> = fastDao.observeCompleted()
@@ -34,6 +46,12 @@ class SanoRepository(private val db: SanoDatabase) {
     val weights: Flow<List<WeightEntity>> = weightDao.observeAll()
     val measurements: Flow<List<MeasurementEntity>> = measurementDao.observeAll()
     val water: Flow<List<WaterEntity>> = waterDao.observeAll()
+    val vitals: Flow<List<VitalEntity>> = health.observeVitals()
+    val labResults: Flow<List<LabResultEntity>> = health.observeLabs()
+    val medications: Flow<List<MedicationEntity>> = health.observeMeds()
+    val medLogs: Flow<List<MedLogEntity>> = health.observeMedLogs(LocalDate.now().minusDays(60).toEpochDay())
+    val reports: Flow<List<ReportEntity>> = health.observeReports()
+    val reportFiles: Flow<List<ReportFileEntity>> = health.observeReportFiles()
 
     fun waterOn(date: LocalDate): Flow<Int> =
         waterDao.observeTotal(Format.startOfDay(date), Format.startOfDay(date.plusDays(1)))
@@ -67,6 +85,51 @@ class SanoRepository(private val db: SanoDatabase) {
         waterDao.delete(last); return true
     }
 
+    // ---- Health ----
+    suspend fun saveVital(v: VitalEntity) = health.upsertVital(v)
+    suspend fun deleteVital(v: VitalEntity) = health.deleteVital(v)
+    suspend fun saveLab(r: LabResultEntity) = health.upsertLab(r)
+    suspend fun deleteLab(r: LabResultEntity) = health.deleteLab(r)
+    suspend fun getLabs() = health.getLabs()
+    suspend fun saveMed(m: MedicationEntity) = health.upsertMed(m)
+    suspend fun getMeds() = health.getMeds()
+    suspend fun getMed(id: Long) = health.getMed(id)
+    suspend fun deleteMed(m: MedicationEntity) = db.withTransaction { health.deleteLogsForMed(m.id); health.deleteMed(m) }
+    suspend fun getReports() = health.getReports()
+    suspend fun medLogsFor(day: Long) = health.getMedLogs().filter { it.day == day }
+    suspend fun filesForReport(reportId: Long) = health.getFilesForReport(reportId)
+    suspend fun allReportFiles() = health.getReportFiles()
+
+    /** Records (or clears, when [taken] is null) a dose. */
+    suspend fun setDose(medId: Long, day: Long, slot: Int, taken: Boolean?) = db.withTransaction {
+        val existing = health.findMedLog(medId, day, slot)
+        when {
+            taken == null -> existing?.let { health.deleteMedLog(it) }
+            existing != null -> health.upsertMedLog(existing.copy(taken = taken, time = System.currentTimeMillis()))
+            else -> health.upsertMedLog(MedLogEntity(medId = medId, day = day, slot = slot, time = System.currentTimeMillis(), taken = taken))
+        }
+        Unit
+    }
+
+    /** Saves a report together with its files and the lab results read from it, replacing previously linked results. */
+    suspend fun saveReport(report: ReportEntity, files: List<ReportFileEntity>, results: List<LabResultEntity>): Long = db.withTransaction {
+        val id = if (report.id == 0L) health.upsertReport(report) else { health.upsertReport(report); report.id }
+        health.deleteFilesForReport(id)
+        health.insertReportFiles(files.map { it.copy(id = 0, reportId = id) })
+        health.deleteLabsForReport(id)
+        health.insertLabs(results.map { it.copy(id = 0, reportId = id, time = report.time) })
+        id
+    }
+
+    /** Deletes a report and its linked results; returns the file ids whose encrypted files can now be removed. */
+    suspend fun deleteReport(report: ReportEntity): List<String> = db.withTransaction {
+        val files = health.getFilesForReport(report.id).map { it.fileId }
+        health.deleteFilesForReport(report.id)
+        health.deleteLabsForReport(report.id)
+        health.deleteReport(report)
+        files
+    }
+
     suspend fun snapshot(settings: UserSettings?, appVersion: String) = BackupData(
         appVersion = appVersion,
         settings = settings,
@@ -75,6 +138,12 @@ class SanoRepository(private val db: SanoDatabase) {
         weights = weightDao.getAll(),
         measurements = measurementDao.getAll(),
         water = waterDao.getAll(),
+        vitals = health.getVitals(),
+        labResults = health.getLabs(),
+        medications = health.getMeds(),
+        medLogs = health.getMedLogs(),
+        reports = health.getReports(),
+        reportFiles = health.getReportFiles(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -85,11 +154,19 @@ class SanoRepository(private val db: SanoDatabase) {
         weightDao.insertAll(data.weights)
         measurementDao.insertAll(data.measurements)
         waterDao.insertAll(data.water)
+        health.insertVitals(data.vitals)
+        health.insertLabs(data.labResults)
+        health.insertMeds(data.medications)
+        health.insertMedLogs(data.medLogs)
+        health.insertReports(data.reports)
+        health.insertReportFiles(data.reportFiles)
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
 
     private suspend fun clearAllInternal() {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
+        health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
+        health.deleteAllReports(); health.deleteAllReportFiles()
     }
 }

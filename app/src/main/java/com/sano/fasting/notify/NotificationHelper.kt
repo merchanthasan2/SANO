@@ -17,6 +17,7 @@ import com.sano.fasting.R
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.durationMillis
+import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.targetMillis
 import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.FastingStages
@@ -26,11 +27,14 @@ object NotificationHelper {
     const val CHANNEL_STATUS = "fasting_status"
     const val CHANNEL_ALERTS = "fasting_alerts"
     const val CHANNEL_REMINDERS = "reminders"
+    const val CHANNEL_MEDS = "medications"
+    const val CHANNEL_HEALTH = "health_checks"
 
     const val ID_ONGOING = 1
     const val ID_GOAL = 2
     const val ID_STAGE = 3
     const val ID_REMINDER_BASE = 10
+    const val ID_HEALTH = 40
 
     private const val BRAND_COLOR = 0xFF1E4038.toInt()
 
@@ -47,6 +51,12 @@ object NotificationHelper {
                 },
                 NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Fast start, meals, weigh-ins and water reminders"
+                },
+                NotificationChannel(CHANNEL_MEDS, "Medication reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Reminders to take your medicines on time"
+                },
+                NotificationChannel(CHANNEL_HEALTH, "Health check-ups", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "When lab tests or a check-up are due again"
                 },
             )
         )
@@ -144,6 +154,36 @@ object NotificationHelper {
             .setContentTitle("${stage.startHour}h · ${stage.title}")
             .setContentText(stage.description)
             .setStyle(NotificationCompat.BigTextStyle().bigText(stage.description))
+        )
+    }
+
+    fun medId(medId: Long, slot: Int) = 5000 + ((medId * 1440 + slot) % 100_000).toInt()
+
+    fun medication(context: Context, med: MedicationEntity, day: Long, slot: Int) {
+        val id = medId(med.id, slot)
+        val text = listOf(med.dose, med.instructions).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Scheduled for ${Format.minuteOfDay(slot)}" }
+        val taken = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_TAKEN, med.id, day, slot)
+        val skipped = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_SKIPPED, med.id, day, slot)
+        post(context, id, base(context, CHANNEL_MEDS)
+            .setContentTitle("Time for ${med.name} 💊")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_HEALTH, 33))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .addAction(0, "Taken", taken)
+            .addAction(0, "Skip", skipped)
+        )
+    }
+
+    fun checkupDue(context: Context, titles: List<String>) {
+        if (titles.isEmpty()) return
+        val title = if (titles.size == 1) "${titles.first()} due" else "${titles.size} health checks are due"
+        val text = titles.joinToString(", ") + ". Book your tests and add the report to Sano when you have it."
+        post(context, ID_HEALTH, base(context, CHANNEL_HEALTH)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_HEALTH, 34))
         )
     }
 

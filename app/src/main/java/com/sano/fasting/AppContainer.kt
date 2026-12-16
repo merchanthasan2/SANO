@@ -7,6 +7,7 @@ import com.sano.fasting.data.SanoDatabase
 import com.sano.fasting.data.SanoRepository
 import com.sano.fasting.data.SettingsRepository
 import com.sano.fasting.notify.AlarmScheduler
+import com.sano.fasting.notify.HealthSchedule
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.security.SecureStore
 import com.sano.fasting.widget.FastingWidget
@@ -28,25 +29,32 @@ import java.time.LocalDate
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    val appContextForUi: Context get() = appContext
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val secureStore = SecureStore(appContext)
     val database: SanoDatabase by lazy { SanoDatabase.create(appContext, secureStore) }
     val repository: SanoRepository by lazy { SanoRepository(database) }
     val settings = SettingsRepository(appContext)
-    val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore) }
+    val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore, { reportStore }) }
 
     /** Builds a flow whose database setup (keystore + SQLCipher open) happens off the main thread. */
     fun <T> fromDb(block: SanoRepository.() -> Flow<T>): Flow<T> =
         flow { emitAll(repository.block()) }.flowOn(Dispatchers.IO)
     val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
+    val reportStore = com.sano.fasting.health.ReportStore(appContext, secureStore)
 
     /** Keeps alarms, the live notification, the widget and auto-backup in step with data and settings. */
     fun start() {
-        appScope.launch(Dispatchers.IO) { repository }
+        appScope.launch(Dispatchers.IO) {
+            repository
+            reportStore.clearViewCache()
+            runCatching { reportStore.sweep(repository.allReportFiles().map { it.fileId }.toSet()) }
+        }
         appScope.launch {
-            combine(settings.settings, repository.activeFast, repository.lastCompletedFast) { s, a, l -> Triple(s, a, l) }
-                .collectLatest { (s, a, l) -> controller.sync(s, a, l) }
+            val health = combine(repository.medications, repository.labResults, repository.reports) { m, l, r -> HealthSchedule(m, l, r) }
+            combine(settings.settings, repository.activeFast, repository.lastCompletedFast, health) { s, a, l, h -> SyncState(s, a, l, h) }
+                .collectLatest { controller.sync(it.settings, it.active, it.last, it.health) }
         }
         appScope.launch {
             settings.settings.map { it.autoBackup to it.backupFolderUri }.distinctUntilChanged().collectLatest {
@@ -55,6 +63,8 @@ class AppContainer(context: Context) {
         }
     }
 }
+
+private data class SyncState(val settings: com.sano.fasting.data.UserSettings, val active: FastEntity?, val last: FastEntity?, val health: HealthSchedule)
 
 class FastingController(
     private val context: Context,
@@ -106,10 +116,13 @@ class FastingController(
         repository.undoWater(LocalDate.now()); refreshWidget()
     }
 
-    suspend fun sync() = sync(settings.current(), repository.getActiveFast(), repository.getLastCompletedFast())
+    suspend fun sync() = sync(
+        settings.current(), repository.getActiveFast(), repository.getLastCompletedFast(),
+        HealthSchedule(repository.getMeds(), repository.getLabs(), repository.getReports()),
+    )
 
-    suspend fun sync(s: com.sano.fasting.data.UserSettings, active: FastEntity?, last: FastEntity?) {
-        runCatching { AlarmScheduler.schedule(context, s, active, last) }
+    suspend fun sync(s: com.sano.fasting.data.UserSettings, active: FastEntity?, last: FastEntity?, health: HealthSchedule) {
+        runCatching { AlarmScheduler.schedule(context, s, active, last, health) }
         runCatching { NotificationHelper.updateOngoing(context, s, active) }
         refreshWidget()
     }

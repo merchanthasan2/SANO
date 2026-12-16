@@ -75,6 +75,15 @@ class SecureStore(context: Context) {
         return rawKeySpec(fresh)
     }
 
+    /** Random 256-bit key for encrypting stored report files, itself wrapped by the Keystore master key. */
+    @Synchronized
+    fun fileKey(): ByteArray {
+        prefs.getString(FILE_KEY, null)?.let { stored -> decrypt(stored)?.let { return it } }
+        val fresh = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        prefs.edit().putString(FILE_KEY, encrypt(fresh)).commit()
+        return fresh
+    }
+
     /** SQLCipher raw-key syntax: a random 256-bit key used directly, skipping the slow PBKDF2 derivation on every open. */
     private fun rawKeySpec(key: ByteArray): ByteArray =
         ("x'" + key.joinToString("") { "%02X".format(it) } + "'").toByteArray(Charsets.US_ASCII)
@@ -86,6 +95,7 @@ class SecureStore(context: Context) {
         private const val IV_SIZE = 12
         private const val DB_PASS = "db_passphrase"
         private const val DB_RAW = "db_raw_key"
+        private const val FILE_KEY = "file_key"
         const val BACKUP_PASSWORD = "backup_password"
     }
 }

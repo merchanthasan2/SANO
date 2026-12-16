@@ -30,6 +30,8 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
+import com.sano.fasting.data.BackupAttachment
+import com.sano.fasting.health.ReportStore
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -46,7 +48,9 @@ class BackupManager(
     private val repositoryProvider: () -> SanoRepository,
     private val settings: SettingsRepository,
     private val secureStore: SecureStore,
+    private val reportStoreProvider: () -> ReportStore,
 ) {
+    private val reportStore: ReportStore get() = reportStoreProvider()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val repository: SanoRepository get() = repositoryProvider()
 
@@ -64,10 +68,23 @@ class BackupManager(
     val mimeType: String get() = if (hasPassword) "application/octet-stream" else "application/json"
 
     private suspend fun encode(): ByteArray {
-        val data = repository.snapshot(settings.current(), BuildConfig.VERSION_NAME)
+        val data = withAttachments(repository.snapshot(settings.current(), BuildConfig.VERSION_NAME))
         val text = json.encodeToString(BackupData.serializer(), data).toByteArray(Charsets.UTF_8)
         val pw = backupPassword
         return if (pw.isNullOrEmpty()) text else encrypt(text, pw)
+    }
+
+    /** Adds report files to the backup (up to [MAX_ATTACHMENT_BYTES] in total so the backup stays restorable). */
+    private fun withAttachments(data: BackupData): BackupData {
+        var total = 0L
+        val list = data.reportFiles.distinctBy { it.fileId }.mapNotNull { f ->
+            if (!reportStore.exists(f.fileId) || total + f.size > MAX_ATTACHMENT_BYTES) return@mapNotNull null
+            runCatching { reportStore.read(f.fileId) }.getOrNull()?.let { bytes ->
+                total += bytes.size
+                BackupAttachment(f.fileId, android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+            }
+        }
+        return data.copy(attachments = list)
     }
 
     suspend fun exportTo(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
@@ -94,7 +111,11 @@ class BackupManager(
     }.getOrNull()
 
     suspend fun restore(data: BackupData) = withContext(Dispatchers.IO) {
-        repository.restore(data)
+        data.attachments.forEach { a ->
+            runCatching { reportStore.write(a.fileId, android.util.Base64.decode(a.data, android.util.Base64.NO_WRAP)) }
+        }
+        repository.restore(data.copy(attachments = emptyList()))
+        runCatching { reportStore.sweep(data.reportFiles.map { it.fileId }.toSet(), olderThanMs = 0) }
         data.settings?.let { restored ->
             settings.update { current ->
                 restored.copy(
@@ -172,6 +193,34 @@ class BackupManager(
                     appendLine("time,ml")
                     d.water.forEach { appendLine("${t(it.time)},${it.ml}") }
                 },
+                "vitals.csv" to buildString {
+                    appendLine("time,type,value,value2,value3,context,note")
+                    appendLine("# blood pressure: value=systolic value2=diastolic value3=pulse; glucose in mg/dL; temperature in °C")
+                    d.vitals.forEach { appendLine("${t(it.time)},${it.type},${n(it.value)},${n(it.value2)},${n(it.value3)},${it.context ?: ""},${q(it.note)}") }
+                },
+                "lab_results.csv" to buildString {
+                    appendLine("date,marker,name,value,unit,ref_low,ref_high,report,note")
+                    val titles = d.reports.associate { it.id to it.title }
+                    d.labResults.forEach { appendLine("${t(it.time)},${it.marker},${q(it.name)},${n(it.value)},${q(it.unit)},${n(it.refLow)},${n(it.refHigh)},${q(it.reportId?.let(titles::get))},${q(it.note)}") }
+                },
+                "medications.csv" to buildString {
+                    appendLine("name,dose,purpose,times,instructions,active,reminders")
+                    d.medications.forEach { m ->
+                        val times = com.sano.fasting.domain.Health.parseTimes(m.times).joinToString(" ") { "%02d:%02d".format(it / 60, it % 60) }
+                        appendLine("${q(m.name)},${q(m.dose)},${q(m.purpose)},$times,${q(m.instructions)},${m.active},${m.remind}")
+                    }
+                },
+                "medication_log.csv" to buildString {
+                    appendLine("date,scheduled,medication,status,recorded_at")
+                    val names = d.medications.associate { it.id to it.name }
+                    d.medLogs.forEach { l ->
+                        appendLine("${java.time.LocalDate.ofEpochDay(l.day)},${"%02d:%02d".format(l.slot / 60, l.slot % 60)},${q(names[l.medId])},${if (l.taken) "taken" else "skipped"},${t(l.time)}")
+                    }
+                },
+                "reports.csv" to buildString {
+                    appendLine("date,title,category,provider,files,note")
+                    d.reports.forEach { r -> appendLine("${t(r.time)},${q(r.title)},${q(r.category)},${q(r.provider)},${d.reportFiles.count { it.reportId == r.id }},${q(r.note)}") }
+                },
             )
             val out = ByteArrayOutputStream()
             ZipOutputStream(out).use { zip ->
@@ -215,6 +264,7 @@ class BackupManager(
         private val MAGIC = "SANOENC1".toByteArray(Charsets.US_ASCII)
         private const val ITERATIONS = 120_000
         const val WORK_NAME = "sano_auto_backup"
+        private const val MAX_ATTACHMENT_BYTES = 80L * 1024 * 1024
     }
 }
 
