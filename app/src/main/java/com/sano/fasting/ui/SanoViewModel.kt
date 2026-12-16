@@ -81,7 +81,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Areas that already hold data — kept visible for people who have not chosen their areas yet. */
     private val areasWithData = combine(vitals, labResults, medications, reports, measurements) { v, l, m, r, me ->
-        buildSet {
+        buildSet<HealthArea> {
             v.mapNotNullTo(this) { VitalType.of(it.type)?.let(HealthArea::forVital) }
             l.mapTo(this) { HealthArea.forLabGroup(LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER) }
             if (m.isNotEmpty()) add(HealthArea.MEDICINES)

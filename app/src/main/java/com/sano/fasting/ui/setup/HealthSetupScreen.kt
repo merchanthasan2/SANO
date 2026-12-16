@@ -219,6 +219,7 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
                         selectedKeys = HealthArea.entries.map { it.key }
                         vm.setTracked(HealthArea.entries.toSet())
                         stepKeys = emptyList()
+                        page = 1
                     })
                 }
             }
@@ -319,6 +320,29 @@ private fun Picker(selected: Set<HealthArea>, percent: Int, onToggle: (HealthAre
 
 @Composable
 fun ScoreRing(percent: Int, modifier: Modifier = Modifier, stroke: androidx.compose.ui.unit.Dp = 13.dp, light: Boolean = true) {
+    if (stroke <= 8.dp) {
+        // Small rings: a plain gradient arc, no tick marks.
+        val p by animateFloatAsState(percent / 100f, androidx.compose.animation.core.tween(900), label = "score")
+        val track = if (light) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest
+        Box(modifier, contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val w = stroke.toPx()
+                val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
+                val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+                drawArc(track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                if (p > 0f) drawArc(
+                    Brush.sweepGradient(listOf(Brand.Teal, Brand.Mint, Brand.Lime, Brand.Teal)), -90f, 360f * p, false, tl, sz,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
+            Text(
+                if (stroke <= 4.dp) "$percent" else "$percent%", fontWeight = FontWeight.Bold,
+                style = if (stroke <= 4.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleSmall,
+                color = if (light) Color.White else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        return
+    }
     ProgressRing(
         percent / 100f, listOf(Brand.Teal, Brand.Mint, Brand.Lime), modifier, strokeWidth = stroke,
         trackColor = if (light) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainerHighest,
