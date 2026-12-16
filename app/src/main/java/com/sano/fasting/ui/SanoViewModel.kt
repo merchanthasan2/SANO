@@ -33,11 +33,18 @@ import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.health.HealthConnectSync
+import com.sano.fasting.health.HealthSyncCategory
+import com.sano.fasting.health.HealthSyncReport
 import com.sano.fasting.health.ReportStore
+import com.sano.fasting.health.SamsungHealthImporter
+import com.sano.fasting.health.SamsungParsedData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -102,6 +109,11 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val events = messages.receiveAsFlow()
     fun toast(text: String) { messages.trySend(text) }
 
+    private val _healthSyncing = MutableStateFlow(false)
+    val healthSyncing: StateFlow<Boolean> = _healthSyncing.asStateFlow()
+    private val _lastSyncReport = MutableStateFlow<HealthSyncReport?>(null)
+    val lastSyncReport: StateFlow<HealthSyncReport?> = _lastSyncReport.asStateFlow()
+
     // ---- Fasting ----
     fun startFast(at: Long = System.currentTimeMillis()) = viewModelScope.launch(Dispatchers.IO) { c.controller.startFast(at) }
     fun endFast(at: Long, mood: Int?, note: String?) = viewModelScope.launch(Dispatchers.IO) {
@@ -125,24 +137,53 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun deleteFast(f: FastEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteFast(f); c.controller.sync(); toast("Fast deleted") }
 
     // ---- Meals / water ----
-    fun saveMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMeal(m); toast("Meal saved") }
-    fun deleteMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMeal(m); toast("Meal deleted") }
+    fun saveMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) {
+        val saved = repo.saveMeal(m)
+        val id = if (m.id > 0L) m.id else saved
+        toast("Meal saved")
+        HealthConnectSync.pushMeal(c.appContextForUi, c.settings, m.copy(id = id))
+    }
+    fun deleteMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteMeal(m); toast("Meal deleted")
+        HealthConnectSync.deleteMeal(c.appContextForUi, c.settings, m.id)
+    }
     fun addWater(ml: Int? = null) = viewModelScope.launch(Dispatchers.IO) { c.controller.addWater(ml) }
     fun undoWater() = viewModelScope.launch(Dispatchers.IO) { c.controller.undoWater() }
 
     // ---- Body ----
     fun saveWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
-        repo.saveWeight(w)
+        val saved = repo.saveWeight(w)
+        val id = if (w.id > 0L) w.id else saved
         c.settings.update { s -> if (s.startWeightKg == null) s.copy(startWeightKg = w.kg) else s }
         toast("Weight saved")
+        HealthConnectSync.pushWeight(c.appContextForUi, c.settings, w.copy(id = id))
     }
-    fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteWeight(w); toast("Entry deleted") }
-    fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMeasurement(m); toast("Measurements saved") }
-    fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMeasurement(m); toast("Entry deleted") }
+    fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteWeight(w); toast("Entry deleted")
+        HealthConnectSync.deleteWeight(c.appContextForUi, c.settings, w.id)
+    }
+    fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
+        val saved = repo.saveMeasurement(m)
+        val id = if (m.id > 0L) m.id else saved
+        toast("Measurements saved")
+        HealthConnectSync.pushMeasurement(c.appContextForUi, c.settings, m.copy(id = id))
+    }
+    fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteMeasurement(m); toast("Entry deleted")
+        HealthConnectSync.deleteMeasurement(c.appContextForUi, c.settings, m.id)
+    }
 
     // ---- Health ----
-    fun saveVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveVital(v); toast("Reading saved") }
-    fun deleteVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteVital(v); toast("Reading deleted") }
+    fun saveVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
+        val saved = repo.saveVital(v)
+        val id = if (v.id > 0L) v.id else saved
+        toast("Reading saved")
+        HealthConnectSync.pushVital(c.appContextForUi, c.settings, v.copy(id = id))
+    }
+    fun deleteVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteVital(v); toast("Reading deleted")
+        HealthConnectSync.deleteVital(c.appContextForUi, c.settings, v)
+    }
     fun saveLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveLab(r); toast("Result saved") }
     fun deleteLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteLab(r); toast("Result deleted") }
     fun saveMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMed(m); toast("${m.name} saved") }
@@ -212,9 +253,58 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun setBackupPassword(pw: String?) { c.backups.backupPassword = pw; toast(if (pw.isNullOrEmpty()) "Backups will not be encrypted" else "Backups will be encrypted") }
 
+    // ---- Connected Health (Health Connect & Samsung Health) ----
+    val appContext get() = c.appContextForUi
+
+    fun syncHealthConnectNow(silent: Boolean = false) {
+        if (_healthSyncing.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _healthSyncing.value = true
+            try {
+                HealthConnectSync.syncNow(c.appContextForUi, repo, c.settings, c.healthSyncStore)
+                    .onSuccess { report ->
+                        _lastSyncReport.value = report
+                        if (!silent) toast(report.summaryText())
+                    }
+                    .onFailure { err ->
+                        if (!silent) toast("Sync failed: ${err.message ?: "unknown error"}")
+                    }
+            } finally {
+                _healthSyncing.value = false
+            }
+        }
+    }
+
+    fun autoSyncOnResumeIfNeeded() {
+        val s = settings.value ?: return
+        if (!s.healthConnectEnabled || !s.healthConnectAutoSync) return
+        if (System.currentTimeMillis() - s.lastHealthSyncAt < 60_000L) return
+        syncHealthConnectNow(silent = true)
+    }
+
+    fun toggleHealthSyncCategory(category: HealthSyncCategory) = updateSettings { s ->
+        val set = HealthSyncCategory.fromKeys(s.healthConnectTypes).toMutableSet()
+        if (!set.add(category)) set.remove(category)
+        s.copy(healthConnectTypes = HealthSyncCategory.entries.filter { it in set }.map { it.key })
+    }
+
+    suspend fun parseSamsungExport(uri: Uri): Result<SamsungParsedData> =
+        SamsungHealthImporter.parseUri(c.appContextForUi, uri)
+
+    fun commitSamsungImport(data: SamsungParsedData) = viewModelScope.launch(Dispatchers.IO) {
+        SamsungHealthImporter.commit(data, repo, c.settings)
+            .onSuccess { report ->
+                _lastSyncReport.value = report
+                toast(report.summaryText())
+            }
+            .onFailure { err ->
+                toast("Import failed: ${err.message ?: "unknown error"}")
+            }
+    }
+
     fun deleteAllData() = viewModelScope.launch(Dispatchers.IO) {
         val files = c.repository.allReportFiles().map { it.fileId }
-        c.repository.clearAll(); c.reportStore.delete(files); c.controller.sync(); toast("All entries deleted")
+        c.repository.clearAll(); c.reportStore.delete(files); c.healthSyncStore.clear(); c.controller.sync(); toast("All entries deleted")
     }
 
     fun syncReminders() = viewModelScope.launch(Dispatchers.IO) { c.controller.sync() }

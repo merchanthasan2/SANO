@@ -67,6 +67,14 @@ data class UserSettings(
     val healthSetupDone: Boolean = false,
     /** Area key → approximate time of the last test, as answered in the wizard. */
     val lastTested: Map<String, Long> = emptyMap(),
+    // Connected Health (Health Connect + Samsung Health)
+    val healthConnectEnabled: Boolean = false,
+    val healthConnectAutoSync: Boolean = true,
+    val healthConnectImport: Boolean = true,
+    val healthConnectExport: Boolean = true,
+    val healthConnectTypes: List<String> = com.sano.fasting.health.HealthSyncCategory.DEFAULT_KEYS,
+    val lastHealthSyncAt: Long = 0L,
+    val lastSamsungImportAt: Long = 0L,
 ) {
     val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
 }

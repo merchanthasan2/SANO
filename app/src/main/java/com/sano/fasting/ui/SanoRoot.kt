@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -53,6 +54,7 @@ import com.sano.fasting.data.UserSettings
 import android.net.Uri
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.body.BodyScreen
+import com.sano.fasting.ui.health.ConnectedHealthScreen
 import com.sano.fasting.ui.health.HealthScreen
 import com.sano.fasting.ui.health.HealthSheet
 import com.sano.fasting.ui.health.LabDetailScreen
@@ -138,6 +140,10 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     }
 
     LaunchedEffect(Unit) { vm.events.collect { snackbar.showSnackbar(it) } }
+    LifecycleResumeEffect(Unit) {
+        vm.autoSyncOnResumeIfNeeded()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
             MainActivity.ACTION_LOG_MEAL -> { go("journal"); sheetRequest = SheetRequest.MEAL }
@@ -145,6 +151,8 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
             MainActivity.ACTION_TOGGLE_FAST -> { go("fast"); vm.toggleFast() }
             MainActivity.ACTION_ADD_WATER -> { vm.addWater(); vm.toast("Water added 💧") }
             MainActivity.ACTION_OPEN_HEALTH -> go("health")
+            MainActivity.ACTION_HEALTH_RATIONALE,
+            MainActivity.ACTION_VIEW_HEALTH_USAGE -> nav.navigate("connected_health") { launchSingleTop = true }
         }
         if (pendingAction != null) consumeAction()
     }
@@ -195,7 +203,11 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openReport = { nav.navigate("health/report/$it") },
                     request = healthRequest, onRequestHandled = { healthRequest = null },
                     openSetup = openSetup,
+                    openConnectedHealth = { nav.navigate("connected_health") },
                 )
+            }
+            composable("connected_health") {
+                ConnectedHealthScreen(vm, s, onBack = { nav.popBackStack() })
             }
             composable("health/vital/{type}") { entry ->
                 val type = VitalType.of(entry.arguments?.getString("type"))
@@ -210,7 +222,14 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
             composable("insights") { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) }
-            composable("settings") { SettingsScreen(vm, s, onBack = { nav.popBackStack() }, openSetup = openSetup) }
+            composable("settings") {
+                SettingsScreen(
+                    vm, s,
+                    onBack = { nav.popBackStack() },
+                    openSetup = openSetup,
+                    openConnectedHealth = { nav.navigate("connected_health") },
+                )
+            }
         }
     }
     AnimatedVisibility(

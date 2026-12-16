@@ -73,6 +73,10 @@ Requires Android 8.0 (API 26) or newer.
 - Backups include health data and report files (up to 80 MB of attachments)
 - Restore from a backup file, and export everything to CSV (ZIP), including vitals, lab results, medicines and dose history
 
+**Connected health**
+- Google Health Connect (on-device two-way sync for weight, body fat, height, water, meals, blood pressure, blood glucose, resting heart rate, SpO₂ and body temperature — works with Google Health / Fit and Samsung Health without internet access)
+- Direct Samsung Health export importer: import `.zip` or `.csv` files from Samsung Health (*Download personal data*) with duplicate detection
+
 **Extras**
 - Home-screen widget with progress ring and a start/end button
 - App shortcuts (long-press the icon): start/end fast, log weight, log meal, add water
@@ -98,7 +102,7 @@ from the environment, and falls back to the debug key when they're absent.
 ## Tech
 
 Kotlin · Jetpack Compose (Material 3) · Room + SQLCipher · DataStore · WorkManager · AlarmManager · Glance widgets ·
-AndroidX Biometric · kotlinx.serialization
+AndroidX Biometric · Health Connect · kotlinx.serialization
 
 ## Disclaimer
 

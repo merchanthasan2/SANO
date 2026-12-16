@@ -47,7 +47,7 @@ jobs:
           SANO_KEYSTORE_PASSWORD: ${{ secrets.SANO_KEYSTORE_PASSWORD }}
           SANO_KEY_ALIAS: ${{ secrets.SANO_KEY_ALIAS }}
           SANO_KEY_PASSWORD: ${{ secrets.SANO_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace assembleRelease assembleDebug assembleDebugAndroidTest
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
 
       - name: Collect APKs
         run: |

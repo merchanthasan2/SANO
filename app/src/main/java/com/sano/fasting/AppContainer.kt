@@ -43,6 +43,7 @@ class AppContainer(context: Context) {
         flow { emitAll(repository.block()) }.flowOn(Dispatchers.IO)
     val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
     val reportStore = com.sano.fasting.health.ReportStore(appContext, secureStore)
+    val healthSyncStore = com.sano.fasting.health.HealthSyncStore(appContext)
 
     /** Keeps alarms, the live notification, the widget and auto-backup in step with data and settings. */
     fun start() {
@@ -59,6 +60,12 @@ class AppContainer(context: Context) {
         appScope.launch {
             settings.settings.map { it.autoBackup to it.backupFolderUri }.distinctUntilChanged().collectLatest {
                 backups.scheduleAutoBackup(settings.current())
+            }
+        }
+        appScope.launch(Dispatchers.IO) {
+            val s = settings.current()
+            if (s.healthConnectEnabled && s.healthConnectAutoSync) {
+                com.sano.fasting.health.HealthConnectSync.syncNow(appContext, repository, settings, healthSyncStore)
             }
         }
     }
@@ -108,12 +115,21 @@ class FastingController(
     }
 
     suspend fun addWater(ml: Int? = null) {
-        repository.addWater(ml ?: settings.current().glassSizeMl)
+        val amount = ml ?: settings.current().glassSizeMl
+        val now = System.currentTimeMillis()
+        val id = repository.addWater(amount, now)
         refreshWidget()
+        com.sano.fasting.health.HealthConnectSync.pushWater(
+            context, settings, com.sano.fasting.data.WaterEntity(id = id, time = now, ml = amount),
+        )
     }
 
     suspend fun undoWater() {
-        repository.undoWater(LocalDate.now()); refreshWidget()
+        val deleted = repository.undoWaterEntity(LocalDate.now())
+        refreshWidget()
+        if (deleted != null) {
+            com.sano.fasting.health.HealthConnectSync.deleteWater(context, settings, deleted.id)
+        }
     }
 
     suspend fun sync() = sync(

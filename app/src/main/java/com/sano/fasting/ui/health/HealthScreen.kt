@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +101,7 @@ fun HealthScreen(
     request: HealthSheet?,
     onRequestHandled: () -> Unit,
     openSetup: () -> Unit = {},
+    openConnectedHealth: () -> Unit = {},
 ) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     val percent = HealthProfile.percent(tracked)
@@ -141,6 +143,7 @@ fun HealthScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Areas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
+                IconButton(onClick = openConnectedHealth) { Icon(Icons.Rounded.Sync, "Connected health") }
                 IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
             }
         }

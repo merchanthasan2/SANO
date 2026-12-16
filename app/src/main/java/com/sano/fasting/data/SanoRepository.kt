@@ -62,6 +62,11 @@ class SanoRepository(private val db: SanoDatabase) {
     suspend fun getActiveFast() = fastDao.getActive()
     suspend fun getLastCompletedFast() = fastDao.getLastCompleted()
     suspend fun latestWeight() = weightDao.getLatest()
+    suspend fun getWeights() = weightDao.getAll()
+    suspend fun getMeasurements() = measurementDao.getAll()
+    suspend fun getWater() = waterDao.getAll()
+    suspend fun getMeals() = mealDao.getAll()
+    suspend fun getVitals() = health.getVitals()
 
     suspend fun startFast(start: Long, targetMinutes: Int, planId: String): Long =
         fastDao.upsert(FastEntity(startTime = start, targetMinutes = targetMinutes, planId = planId))
@@ -80,9 +85,11 @@ class SanoRepository(private val db: SanoDatabase) {
 
     suspend fun addWater(ml: Int, time: Long = System.currentTimeMillis()) = waterDao.insert(WaterEntity(time = time, ml = ml))
 
-    suspend fun undoWater(date: LocalDate): Boolean {
-        val last = waterDao.lastBetween(Format.startOfDay(date), Format.startOfDay(date.plusDays(1))) ?: return false
-        waterDao.delete(last); return true
+    suspend fun undoWater(date: LocalDate): Boolean = undoWaterEntity(date) != null
+
+    suspend fun undoWaterEntity(date: LocalDate): WaterEntity? {
+        val last = waterDao.lastBetween(Format.startOfDay(date), Format.startOfDay(date.plusDays(1))) ?: return null
+        waterDao.delete(last); return last
     }
 
     // ---- Health ----
@@ -163,6 +170,21 @@ class SanoRepository(private val db: SanoDatabase) {
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
+
+    /** Inserts externally synced or imported entries in a single transaction. */
+    suspend fun importHealthBatch(
+        weights: List<WeightEntity>,
+        measurements: List<MeasurementEntity>,
+        water: List<WaterEntity>,
+        meals: List<MealEntity>,
+        vitals: List<VitalEntity>,
+    ) = db.withTransaction {
+        if (weights.isNotEmpty()) weightDao.insertAll(weights)
+        if (measurements.isNotEmpty()) measurementDao.insertAll(measurements)
+        if (water.isNotEmpty()) waterDao.insertAll(water)
+        if (meals.isNotEmpty()) mealDao.insertAll(meals)
+        if (vitals.isNotEmpty()) health.insertVitals(vitals)
+    }
 
     private suspend fun clearAllInternal() {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
