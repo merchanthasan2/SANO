@@ -500,12 +500,12 @@ object HealthConnectSync {
         deleteByClientId(context, settings, kClass, "$prefix-${v.id}")
     }
 
-    private suspend fun <T : Record> pushSingle(
+    private suspend fun pushSingle(
         context: Context,
         settings: SettingsRepository,
         category: HealthSyncCategory,
-        kClass: KClass<T>,
-        build: () -> T?,
+        kClass: KClass<out Record>,
+        build: () -> Record?,
     ) = withContext(Dispatchers.IO) {
         runCatching {
             val s = settings.current()
@@ -550,8 +550,8 @@ object HealthConnectSync {
                 ReadRecordsRequest(recordType = type, timeRangeFilter = range, pageToken = pageToken)
             )
             out += response.records
-            pageToken = response.nextPageToken
-        } while (pageToken != null)
+            pageToken = response.pageToken
+        } while (!pageToken.isNullOrEmpty())
         return out
     }
 
