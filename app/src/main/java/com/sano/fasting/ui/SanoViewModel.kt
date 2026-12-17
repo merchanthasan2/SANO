@@ -217,11 +217,20 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun saveLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveLab(r); toast("Result saved") }
     fun deleteLab(r: LabResultEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteLab(r); toast("Result deleted") }
-    fun saveMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveMed(m); toast("${m.name} saved") }
-    fun deleteMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMed(m); toast("${m.name} removed") }
+    fun saveMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.saveMed(m)
+        c.controller.refreshWidget()
+        toast("${m.name} saved")
+    }
+    fun deleteMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteMed(m)
+        c.controller.refreshWidget()
+        toast("${m.name} removed")
+    }
     fun setDose(dose: Health.Dose, taken: Boolean?) = viewModelScope.launch(Dispatchers.IO) {
         repo.setDose(dose.med.id, LocalDate.now().toEpochDay(), dose.slot, taken)
         NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(dose.med.id, dose.slot))
+        c.controller.refreshWidget()
     }
     fun takeAllDueMeds(doses: List<Health.Dose>) = viewModelScope.launch(Dispatchers.IO) {
         val day = LocalDate.now().toEpochDay()
@@ -229,6 +238,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             repo.setDose(d.med.id, day, d.slot, true)
             NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(d.med.id, d.slot))
         }
+        c.controller.refreshWidget()
         if (doses.isNotEmpty()) toast("Marked ${doses.count { !it.taken && !it.skipped }} doses taken")
     }
     fun testMedicationReminder(med: MedicationEntity, slot: Int) {
@@ -409,6 +419,21 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- In-app updates ----
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+    @Volatile private var pendingInstallOnResume = false
+
+    private fun setUpdateState(state: UpdateState) {
+        if (state !is UpdateState.ReadyToInstall) {
+            pendingInstallOnResume = false
+        }
+        _updateState.value = state
+    }
+
+    private fun launchReadyInstaller(st: UpdateState.ReadyToInstall) {
+        pendingInstallOnResume = false
+        if (!AppUpdater.launchInstaller(c.appContextForUi, st.apkFile)) {
+            AppUpdater.openExternalUrl(c.appContextForUi, st.info.pageUrl)
+        }
+    }
 
     fun checkForUpdates(manual: Boolean = true) {
         val current = _updateState.value
@@ -419,24 +444,22 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
                 if (!s.autoCheckUpdates) return@launch
                 if (System.currentTimeMillis() - s.lastUpdateCheckAt < 12 * 3_600_000L) return@launch
             }
-            _updateState.value = UpdateState.Checking
+            setUpdateState(UpdateState.Checking)
             when (val res = AppUpdater.checkForUpdate(s.updateSourceUrl, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
                 is UpdateCheckResult.UpdateFound -> {
-                    _updateState.value = UpdateState.Available(res.info)
+                    setUpdateState(UpdateState.Available(res.info))
                     updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
                     if (manual) toast("Kairo ${res.info.version} is available")
                 }
                 is UpdateCheckResult.UpToDate -> {
-                    _updateState.value = UpdateState.UpToDate(res.version)
+                    setUpdateState(UpdateState.UpToDate(res.version))
                     updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
                     if (manual) toast("Kairo ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)} is up to date")
                 }
                 is UpdateCheckResult.Failed -> {
-                    _updateState.value = if (manual) {
-                        UpdateState.Error(res.message, res.fallbackUrl)
-                    } else {
-                        UpdateState.Idle
-                    }
+                    setUpdateState(
+                        if (manual) UpdateState.Error(res.message, res.fallbackUrl) else UpdateState.Idle,
+                    )
                     if (manual) toast("Update check failed: ${res.message}")
                 }
             }
@@ -452,23 +475,25 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _updateState.value = UpdateState.Downloading(info, 0f, 0L, info.sizeBytes ?: -1L)
+            setUpdateState(UpdateState.Downloading(info, 0f, 0L, info.sizeBytes ?: -1L))
             AppUpdater.downloadApk(
                 context = c.appContextForUi,
                 info = info,
                 currentVersion = BuildConfig.VERSION_NAME,
                 onProgress = { frac, read, total ->
-                    _updateState.value = UpdateState.Downloading(info, frac, read, total)
+                    setUpdateState(UpdateState.Downloading(info, frac, read, total))
                 },
             ).onSuccess { file ->
-                _updateState.value = UpdateState.ReadyToInstall(info, file)
+                val ready = UpdateState.ReadyToInstall(info, file)
+                setUpdateState(ready)
                 if (AppUpdater.canRequestPackageInstalls(c.appContextForUi)) {
-                    AppUpdater.launchInstaller(c.appContextForUi, file)
+                    launchReadyInstaller(ready)
                 } else {
+                    pendingInstallOnResume = true
                     toast("Allow Kairo to install app updates in Android settings")
                 }
             }.onFailure { err ->
-                _updateState.value = UpdateState.Error(err.message ?: "Download failed", info.pageUrl)
+                setUpdateState(UpdateState.Error(err.message ?: "Download failed", info.pageUrl))
                 toast("Download failed: ${err.message ?: "error"}")
             }
         }
@@ -477,10 +502,18 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun installDownloadedUpdate() {
         val st = _updateState.value as? UpdateState.ReadyToInstall ?: return
         if (!AppUpdater.canRequestPackageInstalls(c.appContextForUi)) {
+            pendingInstallOnResume = true
             AppUpdater.openInstallPermissionSettings(c.appContextForUi)
-        } else if (!AppUpdater.launchInstaller(c.appContextForUi, st.apkFile)) {
-            AppUpdater.openExternalUrl(c.appContextForUi, st.info.pageUrl)
+        } else {
+            launchReadyInstaller(st)
         }
+    }
+
+    fun resumeUpdateInstallIfPermitted() {
+        if (!pendingInstallOnResume) return
+        val st = _updateState.value as? UpdateState.ReadyToInstall ?: return
+        if (!AppUpdater.canRequestPackageInstalls(c.appContextForUi)) return
+        launchReadyInstaller(st)
     }
 
     fun dismissUpdateBanner(version: String) = updateSettings { it.copy(dismissedUpdateTag = version) }
@@ -488,7 +521,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun setUpdateSourceUrl(rawUrl: String) {
         val clean = rawUrl.trim().ifBlank { AppUpdater.DEFAULT_SOURCE_URL }
         updateSettings { it.copy(updateSourceUrl = clean, dismissedUpdateTag = null) }
-        _updateState.value = UpdateState.Idle
+        setUpdateState(UpdateState.Idle)
         checkForUpdates(manual = true)
     }
 

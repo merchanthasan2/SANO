@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.sano.fasting.data.FastEntity
@@ -97,6 +98,8 @@ class ScreenshotTest {
 
     @Test
     fun captureScreens() {
+        Configurator.getInstance().waitForIdleTimeout = 350L
+        Configurator.getInstance().waitForSelectorTimeout = 2500L
         val c = app.container
         runBlocking {
             c.repository.clearAll()

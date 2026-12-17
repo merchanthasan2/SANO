@@ -276,6 +276,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     LaunchedEffect(Unit) { vm.events.collect { snackbar.showSnackbar(it) } }
     LifecycleResumeEffect(Unit) {
         vm.autoSyncOnResumeIfNeeded()
+        vm.resumeUpdateInstallIfPermitted()
         onPauseOrDispose { }
     }
     LaunchedEffect(pendingAction) {
