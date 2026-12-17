@@ -43,10 +43,10 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.ReminderKind
 import com.sano.fasting.domain.ReminderPresets
-import com.sano.fasting.ui.body.DeleteButton
-import com.sano.fasting.ui.body.SheetScaffold
 import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.TimeOfDayDialog
+import com.sano.fasting.ui.health.DeleteButton
+import com.sano.fasting.ui.journal.SheetScaffold
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month

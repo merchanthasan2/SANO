@@ -86,7 +86,7 @@ fun AssessmentPill(a: Assessment?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DeleteButton(label: String, onClick: () -> Unit) {
+fun DeleteButton(label: String, onClick: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     TextButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error)

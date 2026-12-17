@@ -380,9 +380,9 @@ fun HomeScreen(
     }
 
     when (val sh = sheet) {
-        is HomeQuickSheet.Vital -> VitalSheet(sh.type, s.unitSystem, s.glucoseUnit, null, onDismiss = { sheet = null }) {
+        is HomeQuickSheet.Vital -> VitalSheet(sh.type, s.unitSystem, s.glucoseUnit, null, onDismiss = { sheet = null }, onSave = {
             vm.saveVital(it); sheet = null
-        }
+        })
         is HomeQuickSheet.Med -> MedicationSheet(
             initial = sh.med,
             onDismiss = { sheet = null },
