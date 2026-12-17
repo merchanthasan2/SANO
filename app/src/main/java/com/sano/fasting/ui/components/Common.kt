@@ -1016,7 +1016,8 @@ fun ProgressRing(
                     val tickOuter = radius - stroke / 2 - 7.dp.toPx()
                     val baseTrackStroke = Stroke(stroke)
                     val roundArcStroke = Stroke(stroke, cap = StrokeCap.Round)
-                    val sweepBrush = if (ringColors.size >= 2) Brush.sweepGradient(ringColors, center) else null
+                    val sweepCenter = Offset(size.width / 2f, size.height / 2f)
+                    val sweepBrush = if (ringColors.size >= 2) Brush.sweepGradient(ringColors, sweepCenter) else null
                     val majorLen = 7.dp.toPx()
                     val minorLen = 3.dp.toPx()
                     val tickW = 1.25.dp.toPx()
