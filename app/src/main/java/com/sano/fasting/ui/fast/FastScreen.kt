@@ -84,15 +84,24 @@ import com.sano.fasting.ui.home.ProfileCard
 import com.sano.fasting.ui.home.TodayCard
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
-import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.HeroCard
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoCelebrationBurst
+import com.sano.fasting.ui.components.KairoChronographOrb
+import com.sano.fasting.ui.components.KairoRollingText
+import com.sano.fasting.ui.components.KairoWaterWave
 import com.sano.fasting.ui.components.LinearMeter
+import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.ProgressRing
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSplitButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.StatTile
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import kotlinx.coroutines.delay
@@ -155,12 +164,13 @@ fun FastScreen(
                     )
                 }
                 if (stats.currentStreak > 0) Pill("${stats.currentStreak}", Brand.Coral, icon = Icons.Rounded.LocalFireDepartment)
-                IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+                Spacer(Modifier.width(4.dp))
+                SanoIconWell(icon = Icons.Rounded.Settings, contentDescription = "Settings", onClick = openSettings)
             }
         }
 
         item {
-            HeroCard(Modifier.fillMaxWidth()) {
+            HeroCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (label, color) = when (phase) {
                         Phase.FASTING -> (if (fast!!.reachedGoal(now)) "GOAL REACHED" else "FASTING") to Brand.Mint
@@ -201,15 +211,25 @@ fun FastScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 if (fast != null) {
-                    GradientButton(
+                    SanoPrimaryButton(
                         "End fast", onClick = { showEnd = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Stop,
                         colors = if (fast.reachedGoal(now)) Sano.extras.fastColors else listOf(Color(0xFFE9F5F0), Color.White),
                     )
                 } else {
-                    GradientButton("Start fasting", onClick = { vm.startFast() }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
-                    TextButton(onClick = { startEarlier = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("Started earlier? Set start time", color = Brand.MintSoft)
-                    }
+                    SanoSplitButton(
+                        text = "Start fasting",
+                        onPrimaryClick = { vm.startFast() },
+                        onSecondaryClick = { startEarlier = true },
+                        icon = Icons.Rounded.PlayArrow,
+                        secondaryDesc = "Started earlier? Set start time",
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Tap arrow to log an earlier start time",
+                        color = Brand.MintSoft.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
             }
         }
@@ -301,15 +321,25 @@ private fun FastRing(phase: Phase, fast: FastEntity?, last: FastEntity?, eatEnd:
         Phase.READY -> 0f to extras.fastColors
     }
     val markers = if (fast != null) FastingStages.all.drop(1).map { it.startHour * 60f / fast.targetMinutes } else emptyList()
-    ProgressRing(
-        progress = progress,
-        colors = colors,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-        strokeWidth = 20.dp,
-        markers = markers,
-        trackColor = Color.White.copy(alpha = 0.10f),
-        tickColor = Color.White.copy(alpha = 0.22f),
+    val reached = phase == Phase.FASTING && fast?.reachedGoal(now) == true
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        if (reached) {
+            KairoCelebrationBurst(trigger = true, modifier = Modifier.size(280.dp))
+        }
+        KairoChronographOrb(
+            progress = progress,
+            active = phase == Phase.FASTING,
+            reached = reached,
+            colors = colors,
+            stageFractions = markers,
+            modifier = Modifier.fillMaxWidth().size(250.dp),
+            stroke = 19.dp,
+            trackColor = Color.White.copy(alpha = 0.10f),
+            tickColor = Color.White.copy(alpha = 0.22f),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             when (phase) {
                 Phase.FASTING -> {
@@ -318,27 +348,27 @@ private fun FastRing(phase: Phase, fast: FastEntity?, last: FastEntity?, eatEnd:
                     IconBadge(Visuals.stageIcon(stage.kind), Visuals.stageColor(stage.kind), size = 40.dp)
                     Spacer(Modifier.height(10.dp))
                     Text("Elapsed", color = Brand.MintSoft, style = MaterialTheme.typography.labelLarge)
-                    Text(Format.clock(elapsed), color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp))
+                    Text(Format.clock(elapsed), color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp))
                     val remaining = fast.targetMillis - elapsed
                     val pct = (elapsed * 100 / fast.targetMillis.coerceAtLeast(1)).toInt()
                     Text(
-                        if (remaining > 0) "$pct% · ${Format.duration(remaining)} left" else "+${Format.duration(-remaining)} beyond goal 🎉",
-                        color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium,
+                        if (remaining > 0) "$pct% · ${Format.duration(remaining)} left" else "+${Format.duration(-remaining)} beyond goal",
+                        color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 Phase.EATING -> {
                     IconBadge(Icons.Rounded.Restaurant, Brand.Amber, size = 40.dp)
                     Spacer(Modifier.height(10.dp))
                     Text("Eating window ends in", color = Brand.MintSoft, style = MaterialTheme.typography.labelLarge)
-                    Text(Format.clock(eatEnd!! - now), color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp))
-                    Text("Next fast at ${Format.time(eatEnd)}", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
+                    Text(Format.clock(eatEnd!! - now), color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp))
+                    Text("Next fast at ${Format.time(eatEnd)}", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium)
                 }
                 Phase.READY -> {
                     IconBadge(Icons.Rounded.Schedule, Brand.Mint, size = 40.dp)
                     Spacer(Modifier.height(10.dp))
                     Text("Your plan", color = Brand.MintSoft, style = MaterialTheme.typography.labelLarge)
-                    Text(s.plan.title, color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 50.sp))
-                    Text("${s.plan.name} · ${s.plan.fastHours}h goal", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
+                    Text(s.plan.title, color = Color.White, style = MaterialTheme.typography.displayMedium.copy(fontSize = 48.sp))
+                    Text("${s.plan.name} · ${s.plan.fastHours}h goal", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -433,38 +463,39 @@ private fun EatingCard(phase: Phase, s: UserSettings, openJournal: () -> Unit) {
 @Composable
 private fun WaterCard(ml: Int, s: UserSettings, onAdd: () -> Unit, onUndo: () -> Unit) {
     val water = Sano.extras.water
-    SanoCard(Modifier.fillMaxWidth()) {
+    val pct = (ml.toFloat() / s.waterGoalMl.coerceAtLeast(1)).coerceIn(0f, 1f)
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(2), accent = water) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.WaterDrop, water, size = 48.dp)
-            Spacer(Modifier.width(14.dp))
+            IconBadge(Icons.Rounded.WaterDrop, water, size = 44.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Hydration", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${Format.water(ml, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                KairoRollingText(
+                    text = "${Format.water(ml, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalIconButton(onClick = onUndo, enabled = ml > 0) { Icon(Icons.Rounded.Remove, "Remove glass") }
-            Spacer(Modifier.width(6.dp))
-            FilledIconButton(onClick = onAdd, colors = IconButtonDefaults.filledIconButtonColors(containerColor = water, contentColor = Color(0xFF06223A))) {
-                Icon(Icons.Rounded.Add, "Add glass")
-            }
+            SanoIconWell(Icons.Rounded.Remove, "Remove glass", onClick = onUndo, enabled = ml > 0, tint = water)
+            SanoIconWell(
+                Icons.Rounded.Add,
+                "Add glass",
+                onClick = onAdd,
+                tint = Color.White,
+                containerColor = water,
+                borderColor = water,
+            )
         }
-        Spacer(Modifier.height(14.dp))
-        val glasses = (s.waterGoalMl / s.glassSizeMl.coerceAtLeast(1)).coerceIn(1, 12)
-        val filled = ml / s.glassSizeMl.coerceAtLeast(1)
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            repeat(glasses) { i ->
-                Icon(
-                    Icons.Rounded.WaterDrop, null,
-                    tint = if (i < filled) water else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        if (ml >= s.waterGoalMl) {
-            Spacer(Modifier.height(8.dp))
-            Text("Goal reached — great hydration today!", style = MaterialTheme.typography.labelMedium, color = water, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(26.dp)) {
+            KairoWaterWave(progress = pct, color = water, modifier = Modifier.matchParentSize(), cornerRadius = 13.dp, showBubbles = true)
+            Text(
+                text = if (ml >= s.waterGoalMl) "Goal reached" else "${(pct * 100).toInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (pct > 0.52f) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Center),
+            )
         }
     }
 }
@@ -489,7 +520,7 @@ private fun RecentFastRow(f: FastEntity) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            f.mood?.let { Text(Visuals.moods.getOrElse(it) { "" }, fontSize = 22.sp) }
+            f.mood?.let { MoodVectorMark(index = it, accent = Visuals.moodColor(it), size = 26.dp, selected = true) }
         }
     }
 }

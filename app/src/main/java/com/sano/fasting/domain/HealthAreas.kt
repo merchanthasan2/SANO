@@ -11,32 +11,32 @@ enum class AreaGroup(val title: String, val subtitle: String) {
 }
 
 /**
- * Everything Sano can track. The health profile score is the share of these that are switched on:
+ * Everything Kairo can track. The health profile score is the share of these that are switched on:
  * tracking all of them is 100 %.
  */
 enum class HealthArea(
     val key: String,
     val title: String,
-    val emoji: String,
+    val iconName: String,
     val blurb: String,
     val group: AreaGroup,
 ) {
-    FASTING("fasting", "Fasting", "⏱️", "Timer, stages & streaks", AreaGroup.DAILY),
-    MEALS("meals", "Meal times", "🍽️", "Meals & eating window", AreaGroup.DAILY),
-    WATER("water", "Hydration", "💧", "Daily water goal", AreaGroup.DAILY),
-    WEIGHT("weight", "Weight", "⚖️", "Weight, BMI & goal", AreaGroup.DAILY),
-    MEASUREMENTS("measurements", "Measurements", "📏", "Waist, hips & body fat", AreaGroup.DAILY),
-    BLOOD_PRESSURE("bp", "Blood pressure", "❤️", "Rated by standard ranges", AreaGroup.HEART),
-    GLUCOSE("glucose", "Blood sugar", "🩸", "Glucose, HbA1c & diabetes", AreaGroup.HEART),
-    VITALS("vitals", "Pulse & oxygen", "💓", "Heart rate, SpO₂ & temperature", AreaGroup.HEART),
-    KETONES("ketones", "Ketones", "🔥", "See ketosis while fasting", AreaGroup.HEART),
-    THYROID("thyroid", "Thyroid", "🦋", "TSH, T3 & T4", AreaGroup.LABS),
-    CHOLESTEROL("lipids", "Cholesterol", "🫀", "LDL, HDL & triglycerides", AreaGroup.LABS),
-    ORGANS("organs", "Kidney & liver", "🧪", "Creatinine, eGFR, ALT…", AreaGroup.LABS),
-    VITAMINS("vitamins", "Vitamins & blood", "☀️", "Vitamin D, B12, iron, Hb", AreaGroup.LABS),
-    CYCLE("cycle", "Period & cycle", "🌸", "Period calendar, symptoms & predictions", AreaGroup.CARE),
-    MEDICINES("meds", "Medicines", "💊", "Schedules & reminders", AreaGroup.CARE),
-    CHECKUPS("checkups", "Check-ups & reports", "📋", "Full body check-up files", AreaGroup.CARE);
+    FASTING("fasting", "Fasting", "timer", "Timer, stages & streaks", AreaGroup.DAILY),
+    MEALS("meals", "Meal times", "meals", "Meals & eating window", AreaGroup.DAILY),
+    WATER("water", "Hydration", "water", "Daily water goal", AreaGroup.DAILY),
+    WEIGHT("weight", "Weight", "weight", "Weight, BMI & goal", AreaGroup.DAILY),
+    MEASUREMENTS("measurements", "Measurements", "ruler", "Waist, hips & body fat", AreaGroup.DAILY),
+    BLOOD_PRESSURE("bp", "Blood pressure", "heart", "Rated by standard ranges", AreaGroup.HEART),
+    GLUCOSE("glucose", "Blood sugar", "glucose", "Glucose, HbA1c & diabetes", AreaGroup.HEART),
+    VITALS("vitals", "Pulse & oxygen", "pulse", "Heart rate, SpO₂ & temperature", AreaGroup.HEART),
+    KETONES("ketones", "Ketones", "ketones", "See ketosis while fasting", AreaGroup.HEART),
+    THYROID("thyroid", "Thyroid", "thyroid", "TSH, T3 & T4", AreaGroup.LABS),
+    CHOLESTEROL("lipids", "Cholesterol", "lipids", "LDL, HDL & triglycerides", AreaGroup.LABS),
+    ORGANS("organs", "Kidney & liver", "organs", "Creatinine, eGFR, ALT…", AreaGroup.LABS),
+    VITAMINS("vitamins", "Vitamins & blood", "vitamins", "Vitamin D, B12, iron, Hb", AreaGroup.LABS),
+    CYCLE("cycle", "Period & cycle", "cycle", "Period calendar, symptoms & predictions", AreaGroup.CARE),
+    MEDICINES("meds", "Medicines", "meds", "Schedules & reminders", AreaGroup.CARE),
+    CHECKUPS("checkups", "Check-ups & reports", "checkups", "Full body check-up files", AreaGroup.CARE);
 
     /** Lab groups whose results belong to this area. */
     val labGroups: Set<LabGroup>
@@ -88,11 +88,11 @@ object HealthProfile {
 
     /** A cheerful line for the current score. */
     fun cheer(percent: Int): String = when {
-        percent >= 100 -> "Fully loaded! Every area is on your radar 🎉"
-        percent >= 75 -> "So close — a few more and you're at 100%"
-        percent >= 50 -> "Halfway there — nice momentum"
+        percent >= 100 -> "Complete coverage — every health area is active"
+        percent >= 75 -> "Almost there — just a few more to reach 100%"
+        percent >= 50 -> "Halfway there — steady momentum"
         percent >= 25 -> "Good start — keep adding what matters to you"
-        else -> "Tap the areas you'd like Sano to look after"
+        else -> "Tap the areas you'd like Kairo to look after"
     }
 
     /** Answers for "When was your last … test?" and the date each one stands for (months ago). */

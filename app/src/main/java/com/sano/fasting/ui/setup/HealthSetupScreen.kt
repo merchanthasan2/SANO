@@ -85,6 +85,7 @@ import com.sano.fasting.domain.ReportCategories
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.body.MeasurementSheet
+import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.Confetti
 import com.sano.fasting.ui.components.DecimalField
 import com.sano.fasting.ui.components.GradientButton
@@ -269,7 +270,7 @@ private fun Picker(selected: Set<HealthArea>, percent: Int, onToggle: (HealthAre
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("What should Sano look after?", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
+        Text("What should Kairo look after?", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
             "Tap everything you'd like to track. Each area you add fills your health profile.",
@@ -370,11 +371,9 @@ private fun AreaTile(area: HealthArea, selected: Boolean, modifier: Modifier, on
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(bg).border(1.5.dp, edge, shape)
             .clickable(onClick = onClick).padding(14.dp),
     ) {
-        // No emoji characters: render clean vector badge
+        // Clean bespoke vector badge
         Column {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = if (selected) 0.25f else 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(HealthVisuals.areaIcon(area), null, tint = color, modifier = Modifier.size(22.dp))
-            }
+            ClinicalPanelMark(areaKey = area.key, accent = color, size = 40.dp, animated = selected)
             Spacer(Modifier.height(10.dp))
             Text(area.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -405,9 +404,7 @@ private fun Question(step: Step, s: UserSettings, vm: SanoViewModel, onAnswered:
     ) {
         Spacer(Modifier.height(28.dp))
         Box(Modifier.size(104.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(78.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                Icon(HealthVisuals.areaIcon(area), null, tint = color, modifier = Modifier.size(38.dp))
-            }
+            ClinicalPanelMark(areaKey = area.key, accent = color, size = 66.dp, animated = true)
         }
         Spacer(Modifier.height(20.dp))
         Text(area.title.uppercase(), style = MaterialTheme.typography.labelLarge, color = color)
@@ -467,7 +464,7 @@ private fun copyFor(step: Step): Pair<String, String> = when (step.ask) {
         else -> "When was your last ${step.area.title.lowercase()} test?"
     } to "A rough answer is fine. We'll remind you when it's due again."
     Ask.ADD_ENTRY -> when (step.area) {
-        HealthArea.BLOOD_PRESSURE -> "Add your latest reading" to "Know your numbers? Add them now and Sano will rate them and chart the trend."
+        HealthArea.BLOOD_PRESSURE -> "Add your latest reading" to "Know your numbers? Add them now and Kairo will rate them and chart the trend."
         HealthArea.MEDICINES -> "What do you take?" to "Add a medicine or supplement and get a reminder with Taken and Skip buttons."
         else -> "Add your measurements" to "Waist, hips and more — see inches and centimetres drop over time."
     }
@@ -523,7 +520,7 @@ private fun Done(selected: Set<HealthArea>, percent: Int, onTrackAll: () -> Unit
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Sano now tracks ${selected.size} of ${HealthArea.entries.size} areas. Your daily checklist on the home screen " +
+            "Kairo now tracks ${selected.size} of ${HealthArea.entries.size} areas. Your daily checklist on the home screen " +
                 "logs any of them in one tap.",
             style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
         )

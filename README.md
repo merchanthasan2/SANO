@@ -1,6 +1,6 @@
-# SANO — Your health. Your rhythm.
+# KAIRO — Your health. Your rhythm.
 
-*Sano* means **health** in Esperanto. Sano is a private, offline personal health companion for Android that tracks
+**Kairo** (from *kairos* — the opportune, balanced moment in rhythm) is a private, offline personal health companion for Android that tracks
 your medications, daily-to-yearly reminders, vitals (blood pressure, blood glucose, heart rate, SpO₂, temperature),
 lab results, medical reports, body measurements, hydration and meals (plus optional intermittent fasting). Everything has
 reminders, encrypted storage, Google Health Connect / Samsung Health integration and backups.
@@ -8,8 +8,8 @@ reminders, encrypted storage, Google Health Connect / Samsung Health integration
 ## Install
 
 1. Open the latest release in this repository's **Releases** page.
-2. Download `Sano-1.0.x.apk` onto your phone and open it. You may need to allow "Install unknown apps" for your browser or file manager.
-3. Updates install over the top and keep all your data.
+2. Download `Kairo-1.0.x.apk` onto your phone and open it. You may need to allow "Install unknown apps" for your browser or file manager.
+3. Updates install over previous Kairo / Sano builds and keep all your data.
 
 Requires Android 8.0 (API 26) or newer.
 
@@ -88,7 +88,7 @@ Requires Android 8.0 (API 26) or newer.
 - Light, dark and system themes, plus optional Material You wallpaper colours
 - Metric and imperial units
 
-*Sano is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
+*Kairo is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
 Always discuss results and medicines with your doctor.*
 
 ## Building

@@ -95,7 +95,7 @@ class MainActivity : FragmentActivity() {
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             // No screen lock is set up on the device any more, so there is nothing to verify against.
             locked = false
-            vm.toast("Set up a screen lock on your phone to keep Sano protected")
+            vm.toast("Set up a screen lock on your phone to keep Kairo protected")
             return
         }
         authInProgress = true
@@ -111,7 +111,7 @@ class MainActivity : FragmentActivity() {
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Sano")
+                .setTitle("Unlock Kairo")
                 .setSubtitle("Your health data is protected")
                 .setAllowedAuthenticators(authenticators)
                 .build()

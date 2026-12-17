@@ -1,4 +1,4 @@
-# Sano for iPhone (iOS Roadmap)
+# Kairo for iPhone (iOS Roadmap)
 
 Status: **Planned for a later milestone** (after Android v2 redesign and health trackers).
 
@@ -15,5 +15,5 @@ Status: **Planned for a later milestone** (after Android v2 redesign and health 
 
 ## Build & Distribution Plan
 - Add `.github/workflows/ios.yml` running on `macos-latest` using `xcodegen` + `xcodebuild`.
-- Publish both XCTest verification and installable build artifacts (`Sano-iOS-unsigned.ipa` for AltStore/SideStore/Sideloadly, or signed TestFlight build when an Apple Developer certificate is configured).
+- Publish both XCTest verification and installable build artifacts (`Kairo-iOS-unsigned.ipa` for AltStore/SideStore/Sideloadly, or signed TestFlight build when an Apple Developer certificate is configured).
 - Note for sideloaders: Free Apple ID signing strips `com.apple.developer.healthkit`, so live HealthKit requires TestFlight or a paid Apple Developer Team profile; `export.xml` and `.csv` offline import work on all builds.

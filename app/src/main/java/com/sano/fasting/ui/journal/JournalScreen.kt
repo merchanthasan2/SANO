@@ -64,6 +64,8 @@ import com.sano.fasting.domain.Stats
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.SheetRequest
 import com.sano.fasting.ui.Visuals
+import com.sano.fasting.ui.components.MealQualityVectorMark
+import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.SanoCard
@@ -336,7 +338,7 @@ private fun FastEntryCard(f: FastEntity, onClick: () -> Unit) {
                 )
                 f.note?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
             }
-            f.mood?.let { Text(Visuals.moods.getOrElse(it) { "" }, fontSize = 22.sp) }
+            f.mood?.let { MoodVectorMark(index = it, accent = Visuals.moodColor(it), size = 26.dp, selected = true) }
         }
     }
 }
@@ -355,7 +357,7 @@ private fun MealEntryCard(m: MealEntity, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            m.quality?.let { q -> Text(Visuals.qualityEmoji.getOrElse(q - 1) { "" }, fontSize = 22.sp) }
+            m.quality?.let { q -> MealQualityVectorMark(index = q - 1, accent = Visuals.qualityColor(q), size = 24.dp) }
         }
     }
 }

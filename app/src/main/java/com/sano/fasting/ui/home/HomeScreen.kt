@@ -1,13 +1,14 @@
 package com.sano.fasting.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,14 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -40,15 +38,8 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +66,6 @@ import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.durationMillis
-import com.sano.fasting.data.reachedGoal
 import com.sano.fasting.data.targetMillis
 import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.CycleSummary
@@ -85,12 +79,23 @@ import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.body.WeightSheet
+import com.sano.fasting.ui.components.ClinicalPanelMark
+import com.sano.fasting.ui.components.DaypartHorizonBadge
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoCelebrationBurst
+import com.sano.fasting.ui.components.KairoRollingText
+import com.sano.fasting.ui.components.KairoWaterWave
 import com.sano.fasting.ui.components.LinearMeter
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
-import com.sano.fasting.ui.components.StatTile
+import com.sano.fasting.ui.components.VitalSparkCard
+import com.sano.fasting.ui.components.kairoEntrance
+import com.sano.fasting.ui.components.rememberKairoPulse
 import com.sano.fasting.ui.fast.rememberNow
 import com.sano.fasting.ui.health.HealthVisuals
 import com.sano.fasting.ui.health.MedicationSheet
@@ -177,107 +182,107 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today).uppercase(),
+                        DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today).uppercase() + " · KAIRO",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         Format.greeting() + if (s.name.isNotBlank()) ", ${s.name.trim()}" else "",
                         style = MaterialTheme.typography.headlineMedium,
                     )
                 }
-                IconButton(onClick = openFasting) { Icon(Icons.Rounded.Timer, "Fasting timer") }
-                IconButton(onClick = openJournal) { Icon(Icons.Rounded.CalendarMonth, "Journal") }
-                IconButton(onClick = openConnectedHealth) { Icon(Icons.Rounded.Sync, "Connected health") }
-                IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                SanoIconWell(Icons.Rounded.CalendarMonth, "Journal", onClick = openJournal)
+                SanoIconWell(Icons.Rounded.Sync, "Connected health", onClick = openConnectedHealth)
+                SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
             }
         }
 
-        // Architectural Daily Summary Card
+        // Compact Daily Focus Card
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.HealthAndSafety, MaterialTheme.colorScheme.primary, size = 36.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "TODAY'S FOCUS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val allDosesDone = doses.isNotEmpty() && takenDoses == doses.size
+            Box(Modifier.kairoEntrance(1)) {
+                SanoCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CompactBiometricRing(
+                            progress = dailyProgress,
+                            color = MaterialTheme.colorScheme.primary,
+                            centerText = "${(dailyProgress * 100).toInt()}%",
+                            active = dueOrOverdue.isNotEmpty(),
                         )
-                        val headline = when {
-                            dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} dose${if (dueOrOverdue.size == 1) "" else "s"} due now"
-                            doses.isNotEmpty() && takenDoses == doses.size -> "All doses completed"
-                            nextDose != null -> "Next: ${nextDose.first.name}"
-                            upcomingReminders.isNotEmpty() -> upcomingReminders.first().first.title
-                            else -> "Personal Health Hub"
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "TODAY'S FOCUS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val headline = when {
+                                dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} dose${if (dueOrOverdue.size == 1) "" else "s"} due now"
+                                allDosesDone -> "All doses completed"
+                                nextDose != null -> "Next: ${nextDose.first.name}"
+                                upcomingReminders.isNotEmpty() -> upcomingReminders.first().first.title
+                                else -> "Personal Health Hub"
+                            }
+                            KairoRollingText(headline, style = MaterialTheme.typography.titleLarge)
+                            val subline = when {
+                                dueOrOverdue.isNotEmpty() -> dueOrOverdue.take(2).joinToString(", ") { it.med.name } +
+                                    if (dueOrOverdue.size > 2) " +${dueOrOverdue.size - 2} more" else ""
+                                nextDose != null -> CadenceSchedule.nextBadge(nextDose.second, nowMs)
+                                upcomingReminders.isNotEmpty() -> "Reminder · ${CadenceSchedule.nextBadge(upcomingReminders.first().second, nowMs)}"
+                                else -> "Track medications, fasting, cycle, vitals and labs"
+                            }
+                            Text(subline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(headline, style = MaterialTheme.typography.titleLarge)
                     }
-                    Pill(
-                        "${(dailyProgress * 100).toInt()}%",
-                        MaterialTheme.colorScheme.primary,
-                    )
-                }
 
-                val subline = when {
-                    dueOrOverdue.isNotEmpty() -> dueOrOverdue.take(2).joinToString(", ") { it.med.name } +
-                        if (dueOrOverdue.size > 2) " +${dueOrOverdue.size - 2} more" else ""
-                    nextDose != null -> CadenceSchedule.nextBadge(nextDose.second, nowMs)
-                    upcomingReminders.isNotEmpty() -> "Reminder · ${CadenceSchedule.nextBadge(upcomingReminders.first().second, nowMs)}"
-                    else -> "Track medications, fasting, cycle, vitals and labs"
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(subline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
-                LinearMeter(dailyProgress, MaterialTheme.colorScheme.primary, height = 6.dp)
-
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SummaryStatPill(
-                        label = "Medicines",
-                        value = if (doses.isEmpty()) "${meds.count { it.active }} active" else "$takenDoses/${doses.size} taken",
-                        modifier = Modifier.weight(1f),
-                    ) { openMeds(0) }
-                    val nextRem = upcomingReminders.firstOrNull()
-                    val nextLab = dueItems.firstOrNull()
-                    SummaryStatPill(
-                        label = "Reminders",
-                        value = when {
-                            nextRem != null -> CadenceSchedule.nextBadge(nextRem.second, nowMs)
-                            nextLab != null -> Health.dueLabel(nextLab.dueTime, nowMs)
-                            else -> "Set up"
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) { openMeds(1) }
-                    if (HealthArea.CYCLE in tracked || cycleSummary.spans.isNotEmpty()) {
-                        SummaryStatPill(
-                            label = "Cycle",
-                            value = cycleSummary.currentCycleDay?.let { "Day $it" } ?: "Log",
-                            modifier = Modifier.weight(1f),
-                        ) { openCycle() }
-                    }
-                }
-
-                if (dueOrOverdue.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = { vm.takeAllDueMeds(dueOrOverdue) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Rounded.Check, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Mark ${dueOrOverdue.size} due dose${if (dueOrOverdue.size == 1) "" else "s"} taken")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SummaryStatPill(
+                            label = "Medicines",
+                            value = if (doses.isEmpty()) "${meds.count { it.active }} active" else "$takenDoses/${doses.size} taken",
+                            modifier = Modifier.weight(1f),
+                        ) { openMeds(0) }
+                        val nextRem = upcomingReminders.firstOrNull()
+                        val nextLab = dueItems.firstOrNull()
+                        SummaryStatPill(
+                            label = "Reminders",
+                            value = when {
+                                nextRem != null -> CadenceSchedule.nextBadge(nextRem.second, nowMs)
+                                nextLab != null -> Health.dueLabel(nextLab.dueTime, nowMs)
+                                else -> "Set up"
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { openMeds(1) }
+                        if (HealthArea.CYCLE in tracked || cycleSummary.spans.isNotEmpty()) {
+                            SummaryStatPill(
+                                label = "Cycle",
+                                value = cycleSummary.currentCycleDay?.let { "Day $it" } ?: "Log",
+                                modifier = Modifier.weight(1f),
+                            ) { openCycle() }
+                        }
                     }
+
+                    if (dueOrOverdue.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        SanoPrimaryButton(
+                            text = "Mark ${dueOrOverdue.size} due dose${if (dueOrOverdue.size == 1) "" else "s"} taken",
+                            onClick = { vm.takeAllDueMeds(dueOrOverdue) },
+                            icon = Icons.Rounded.Check,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 46.dp,
+                        )
+                    }
+                }
+                if (allDosesDone) {
+                    KairoCelebrationBurst(trigger = takenDoses, modifier = Modifier.matchParentSize())
                 }
             }
         }
 
-        // Dual Biometric Dial Card (Hybrid: Iteration A clinical cards + Iteration B Fasting & Cycle rings)
+        // Equal-height Biometric Split Grid (Fasting Orb + Cycle/Meds Orb)
         val showFastingDial = HealthArea.FASTING in tracked || activeFast != null
         val showCycleDial = HealthArea.CYCLE in tracked || cycleSummary.spans.isNotEmpty()
         if (showFastingDial || showCycleDial) {
@@ -302,7 +307,7 @@ fun HomeScreen(
             }
         }
 
-        // Quick actions strip
+        // Tactile Choice Pill quick actions strip
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { QuickChip(if (activeFast != null) "Fasting timer" else "Start fast", Icons.Rounded.Timer, Brand.Teal, openFasting) }
@@ -332,11 +337,6 @@ fun HomeScreen(
             }
         }
 
-        if (HealthArea.CYCLE in tracked || cycleSummary.spans.isNotEmpty()) {
-            item { SectionTitle("Period & Cycle", action = "Calendar") { openCycle() } }
-            item { HomeCycleCard(cycleSummary, onClick = openCycle) }
-        }
-
         item { SectionTitle("Reminders & upcoming tests", action = "Manage") { openMeds(1) } }
         item {
             UpcomingRemindersCard(
@@ -353,44 +353,57 @@ fun HomeScreen(
 
         item { SectionTitle("Vitals & body", action = "All trackers") { openHealth() } }
         item {
-            val latestBp = vitals.lastOrNull { it.type == VitalType.BLOOD_PRESSURE.key }
-            val latestGlucose = vitals.lastOrNull { it.type == VitalType.GLUCOSE.key }
-            val latestHr = vitals.lastOrNull { it.type == VitalType.HEART_RATE.key }
-            val latestWeight = weights.lastOrNull()
+            val bpList = vitals.filter { it.type == VitalType.BLOOD_PRESSURE.key }.takeLast(10)
+            val latestBp = bpList.lastOrNull()
+            val glucList = vitals.filter { it.type == VitalType.GLUCOSE.key }.takeLast(10)
+            val latestGlucose = glucList.lastOrNull()
+            val hrList = vitals.filter { it.type == VitalType.HEART_RATE.key }.takeLast(10)
+            val latestHr = hrList.lastOrNull()
+            val wtList = weights.takeLast(10)
+            val latestWeight = wtList.lastOrNull()
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(
-                        Icons.Rounded.MonitorHeart,
-                        latestBp?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: "—",
-                        latestBp?.let { (HealthVisuals.assess(it)?.label ?: "BP") + " · " + Health.ago(it.time) } ?: "Log blood pressure",
-                        Brand.Rose,
-                        Modifier.weight(1f),
+                    VitalSparkCard(
+                        title = "Blood pressure",
+                        value = latestBp?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: "—",
+                        unit = if (latestBp != null) "mmHg" else "",
+                        series = bpList.map { it.value.toFloat() },
+                        accent = Brand.Rose,
+                        statusLabel = latestBp?.let { (HealthVisuals.assess(it)?.label ?: "Normal") + " · " + Health.ago(it.time) } ?: "Tap to log",
+                        modifier = Modifier.weight(1f).kairoEntrance(3),
                         onClick = { if (latestBp != null) openVital(VitalType.BLOOD_PRESSURE) else sheet = HomeQuickSheet.Vital(VitalType.BLOOD_PRESSURE) },
                     )
-                    StatTile(
-                        Icons.Rounded.Bloodtype,
-                        latestGlucose?.let { "${HealthVisuals.value(it, s.unitSystem, s.glucoseUnit)} ${HealthVisuals.unit(VitalType.GLUCOSE, s.unitSystem, s.glucoseUnit)}" } ?: "—",
-                        latestGlucose?.let { (HealthVisuals.assess(it)?.label ?: "Glucose") + " · " + Health.ago(it.time) } ?: "Log blood sugar",
-                        Brand.Coral,
-                        Modifier.weight(1f),
+                    VitalSparkCard(
+                        title = "Blood sugar",
+                        value = latestGlucose?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: "—",
+                        unit = if (latestGlucose != null) HealthVisuals.unit(VitalType.GLUCOSE, s.unitSystem, s.glucoseUnit) else "",
+                        series = glucList.map { it.value.toFloat() },
+                        accent = Brand.Coral,
+                        statusLabel = latestGlucose?.let { (HealthVisuals.assess(it)?.label ?: "Normal") + " · " + Health.ago(it.time) } ?: "Tap to log",
+                        modifier = Modifier.weight(1f).kairoEntrance(4),
                         onClick = { if (latestGlucose != null) openVital(VitalType.GLUCOSE) else sheet = HomeQuickSheet.Vital(VitalType.GLUCOSE) },
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(
-                        Icons.Rounded.Favorite,
-                        latestHr?.let { "${it.value.toInt()} bpm" } ?: "—",
-                        latestHr?.let { (HealthVisuals.assess(it)?.label ?: "Pulse") + " · " + Health.ago(it.time) } ?: "Log heart rate",
-                        Brand.Teal,
-                        Modifier.weight(1f),
+                    VitalSparkCard(
+                        title = "Resting pulse",
+                        value = latestHr?.let { "${it.value.toInt()}" } ?: "—",
+                        unit = if (latestHr != null) "bpm" else "",
+                        series = hrList.map { it.value.toFloat() },
+                        accent = Brand.Teal,
+                        statusLabel = latestHr?.let { (HealthVisuals.assess(it)?.label ?: "Normal") + " · " + Health.ago(it.time) } ?: "Tap to log",
+                        modifier = Modifier.weight(1f).kairoEntrance(5),
                         onClick = { if (latestHr != null) openVital(VitalType.HEART_RATE) else sheet = HomeQuickSheet.Vital(VitalType.HEART_RATE) },
                     )
-                    StatTile(
-                        Icons.Rounded.MonitorWeight,
-                        latestWeight?.let { Format.weight(it.kg, s.unitSystem) } ?: "—",
-                        latestWeight?.let { "Logged ${Health.ago(it.time)}" } ?: "Log weight",
-                        Brand.Mint,
-                        Modifier.weight(1f),
+                    VitalSparkCard(
+                        title = "Weight",
+                        value = latestWeight?.let { Format.weight(it.kg, s.unitSystem).substringBefore(" ") } ?: "—",
+                        unit = if (latestWeight != null) Format.weightUnit(s.unitSystem) else "",
+                        series = wtList.map { it.kg.toFloat() },
+                        accent = Brand.Mint,
+                        statusLabel = latestWeight?.let { "Logged ${Health.ago(it.time)}" } ?: "Tap to log",
+                        modifier = Modifier.weight(1f).kairoEntrance(6),
                         onClick = openBody,
                     )
                 }
@@ -474,73 +487,85 @@ private fun BiometricRhythmCard(
     onOpenCycle: () -> Unit,
     onOpenMeds: () -> Unit,
 ) {
-    SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showFasting) {
-                val eatEnd = lastCompleted?.endTime?.plus(s.plan.eatHours * 3_600_000L)
-                val inEatWindow = fast == null && eatEnd != null && nowMs < eatEnd
-                val ringPct = when {
-                    fast != null -> (fast.durationMillis(nowMs).toFloat() / fast.targetMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    inEatWindow -> {
-                        val eatTotal = (s.plan.eatHours * 3_600_000L).coerceAtLeast(1L)
-                        (1f - (eatEnd!! - nowMs).toFloat() / eatTotal).coerceIn(0f, 1f)
-                    }
-                    else -> 0f
+    Row(
+        Modifier.fillMaxWidth().kairoEntrance(2),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (showFasting) {
+            val eatEnd = lastCompleted?.endTime?.plus(s.plan.eatHours * 3_600_000L)
+            val inEatWindow = fast == null && eatEnd != null && nowMs < eatEnd
+            val ringPct = when {
+                fast != null -> (fast.durationMillis(nowMs).toFloat() / fast.targetMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
+                inEatWindow -> {
+                    val eatTotal = (s.plan.eatHours * 3_600_000L).coerceAtLeast(1L)
+                    (1f - (eatEnd!! - nowMs).toFloat() / eatTotal).coerceIn(0f, 1f)
                 }
-                val centerLabel = when {
-                    fast != null -> "${fast.durationMillis(nowMs) / 3_600_000L}h"
-                    inEatWindow -> "Eat"
-                    else -> s.plan.title
-                }
-                val ringColor = if (fast != null) MaterialTheme.colorScheme.primary else Brand.Amber
-                Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenFasting).padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompactBiometricRing(progress = ringPct, color = ringColor, centerText = centerLabel)
+                else -> 0f
+            }
+            val centerLabel = when {
+                fast != null -> "${fast.durationMillis(nowMs) / 3_600_000L}h"
+                inEatWindow -> "Eat"
+                else -> s.plan.title
+            }
+            val ringColor = if (fast != null) MaterialTheme.colorScheme.primary else Brand.Amber
+            SanoCard(
+                modifier = Modifier.weight(1f),
+                onClick = onOpenFasting,
+                contentPadding = PaddingValues(14.dp),
+                accent = ringColor,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CompactBiometricRing(progress = ringPct, color = ringColor, centerText = centerLabel, active = fast != null)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Fasting", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            when {
+                        KairoRollingText(
+                            text = when {
                                 fast != null -> Format.duration(fast.durationMillis(nowMs))
                                 inEatWindow -> "Eating window"
                                 else -> "Ready (${s.plan.title})"
                             },
                             style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             when {
                                 fast != null -> FastingStages.current(fast.durationMillis(nowMs)).title
                                 inEatWindow -> "Fast in ${Format.duration(eatEnd!! - nowMs)}"
-                                else -> "Tap to start"
+                                else -> "Tap timer"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (fast != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = ringColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                SanoTonalButton(
+                    text = if (fast != null) "End fast" else "Start fast",
+                    onClick = onToggleFast,
+                    icon = if (fast != null) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    accent = ringColor,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 40.dp,
+                )
             }
+        }
 
-            if (showCycle) {
-                val cycleColor = Sano.extras.cycle
-                val len = cycleSummary.averageCycleLength.coerceAtLeast(1)
-                val day = cycleSummary.currentCycleDay
-                val pct = if (day != null) (day.toFloat() / len).coerceIn(0f, 1f) else 0f
-                val centerLabel = day?.let { "D$it" } ?: "Cycle"
-                Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenCycle).padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompactBiometricRing(progress = pct, color = cycleColor, centerText = centerLabel)
+        if (showCycle) {
+            val cycleColor = Sano.extras.cycle
+            val len = cycleSummary.averageCycleLength.coerceAtLeast(1)
+            val day = cycleSummary.currentCycleDay
+            val pct = if (day != null) (day.toFloat() / len).coerceIn(0f, 1f) else 0f
+            val centerLabel = day?.let { "D$it" } ?: "Cycle"
+            SanoCard(
+                modifier = Modifier.weight(1f),
+                onClick = onOpenCycle,
+                contentPadding = PaddingValues(14.dp),
+                accent = cycleColor,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CompactBiometricRing(progress = pct, color = cycleColor, centerText = centerLabel, active = cycleSummary.isOnPeriodToday)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Period & Cycle", style = MaterialTheme.typography.labelSmall, color = cycleColor)
@@ -570,15 +595,29 @@ private fun BiometricRhythmCard(
                         )
                     }
                 }
-            } else {
-                Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenMeds).padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Spacer(Modifier.height(10.dp))
+                SanoTonalButton(
+                    text = "Cycle log",
+                    onClick = onOpenCycle,
+                    icon = Icons.Rounded.CalendarMonth,
+                    accent = cycleColor,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 40.dp,
+                )
+            }
+        } else if (showFasting) {
+            SanoCard(
+                modifier = Modifier.weight(1f),
+                onClick = onOpenMeds,
+                contentPadding = PaddingValues(14.dp),
+                accent = MaterialTheme.colorScheme.primary,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     CompactBiometricRing(
                         progress = if (medsTotal > 0) medsProgress else 0f,
                         color = MaterialTheme.colorScheme.primary,
                         centerText = if (medsTotal > 0) "${(medsProgress * 100).toInt()}%" else "Meds",
+                        active = medsTotal > 0 && medsTaken < medsTotal,
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -588,64 +627,45 @@ private fun BiometricRhythmCard(
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                         )
-                        Text("Tap schedule", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Daily schedule", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
-            }
-        }
-
-        if (showFasting) {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (fast == null) {
-                    Button(
-                        onClick = onToggleFast,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Start ${s.plan.title} fast")
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onOpenFasting,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Rounded.Timer, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Open fasting timer")
-                    }
-                    Button(
-                        onClick = onToggleFast,
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Rounded.Stop, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("End")
-                    }
-                }
+                Spacer(Modifier.height(10.dp))
+                SanoTonalButton(
+                    text = "Open schedule",
+                    onClick = onOpenMeds,
+                    icon = Icons.Rounded.Medication,
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 40.dp,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CompactBiometricRing(progress: Float, color: Color, centerText: String) {
+private fun CompactBiometricRing(progress: Float, color: Color, centerText: String, active: Boolean = false) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(56.dp)) {
+    val animPct by animateFloatAsState(progress.coerceIn(0f, 1f), tween(750, easing = FastOutSlowInEasing), label = "cRing")
+    val pulse by rememberKairoPulse(periodMs = 2400, min = 0.85f, max = 1.15f, label = "cRingGlow")
+
+    Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(58.dp)) {
             val stroke = 5.5.dp.toPx()
             val inset = stroke / 2f
-            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(inset, inset)
+            if (active) {
+                drawCircle(
+                    color = color.copy(alpha = 0.14f * pulse),
+                    radius = (size.minDimension / 2f) * pulse,
+                    center = Offset(size.width / 2f, size.height / 2f),
+                )
+            }
             drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-            if (progress > 0f) {
-                drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (animPct > 0.005f) {
+                drawArc(color, -90f, 360f * animPct, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
         Text(
@@ -658,48 +678,15 @@ private fun CompactBiometricRing(progress: Float, color: Color, centerText: Stri
 }
 
 @Composable
-private fun HomeCycleCard(summary: CycleSummary, onClick: () -> Unit) {
-    val cycleColor = Sano.extras.cycle
-    SanoCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.CalendarMonth, cycleColor, size = 36.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when {
-                        summary.isOnPeriodToday -> "Period active · Day ${summary.currentCycleDay ?: 1}"
-                        summary.currentCycleDay != null -> "Cycle day ${summary.currentCycleDay} · ${summary.currentPhase?.label ?: ""}"
-                        else -> "Period & cycle calendar"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    summary.daysUntilNextPeriod?.let { d ->
-                        when {
-                            d == 0 -> "Next period expected today"
-                            d == 1 -> "Next period expected tomorrow"
-                            d < 0 -> "Late by ${-d} days · tap to log"
-                            else -> "Next period expected in $d days"
-                        }
-                    } ?: "Tap to log period dates, flow and symptoms",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
-        }
-    }
-}
-
-@Composable
 private fun QuickChip(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = tint.copy(alpha = 0.11f)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+    SanoChoicePill(
+        text = label,
+        selected = false,
+        icon = icon,
+        accent = tint,
+        leadingDot = tint,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -751,12 +738,24 @@ private fun TodayMedsTimelineCard(
         Spacer(Modifier.height(6.dp))
         DayBucket.entries.filter { it in byBucket }.forEach { bucket ->
             val list = byBucket.getValue(bucket)
-            Text(
-                "${bucket.title.uppercase()} (${list.count { it.taken }}/${list.size})",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp),
-            )
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DaypartHorizonBadge(partIndex = bucket.ordinal, size = 28.dp, animated = true)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    bucket.title.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${list.count { it.taken }}/${list.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             list.forEach { d ->
                 val status = Health.doseStatus(d, nowMinute)
                 val statusColor = when (status) {
@@ -780,7 +779,7 @@ private fun TodayMedsTimelineCard(
                             Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    DoseCircleButton(d) { next -> onToggle(d, next) }
+                    DoseCircleButton(d, nowMinute) { next -> onToggle(d, next) }
                 }
             }
         }
@@ -850,22 +849,32 @@ private fun UpcomingRemindersCard(
 @Composable
 private fun HomeWaterCard(ml: Int, s: UserSettings, onAdd: () -> Unit, onUndo: () -> Unit) {
     val pct = (ml.toFloat() / s.waterGoalMl.coerceAtLeast(1)).coerceIn(0f, 1f)
-    SanoCard(Modifier.fillMaxWidth()) {
+    val water = Sano.extras.water
+    SanoCard(Modifier.fillMaxWidth(), accent = water) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.WaterDrop, Sano.extras.water)
+            ClinicalPanelMark("water", water, size = 38.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Hydration", style = MaterialTheme.typography.titleMedium)
-                Text("${Format.water(ml, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                KairoRollingText(
+                    text = "${Format.water(ml, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            FilledTonalIconButton(onClick = onUndo, enabled = ml > 0) { Icon(Icons.Rounded.Remove, "Undo water") }
-            Spacer(Modifier.width(4.dp))
-            FilledIconButton(
-                onClick = onAdd,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Sano.extras.water, contentColor = Color.White),
-            ) { Icon(Icons.Rounded.Add, "Add water") }
+            SanoIconWell(Icons.Rounded.Remove, "Undo water", onClick = onUndo, enabled = ml > 0, tint = water)
+            SanoIconWell(Icons.Rounded.Add, "Add water", onClick = onAdd, tint = Color.White, containerColor = water, borderColor = water)
         }
         Spacer(Modifier.height(10.dp))
-        LinearMeter(pct, Sano.extras.water, height = 6.dp)
+        Box(Modifier.fillMaxWidth().height(24.dp)) {
+            KairoWaterWave(progress = pct, color = water, modifier = Modifier.matchParentSize(), cornerRadius = 12.dp, showBubbles = true)
+            Text(
+                text = if (ml >= s.waterGoalMl) "Goal reached" else "${(pct * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (pct > 0.52f) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }

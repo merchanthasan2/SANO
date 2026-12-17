@@ -78,7 +78,7 @@ class FastingWidget : GlanceAppWidget() {
                 fasting = true,
                 progress = (elapsed.toFloat() / target).coerceIn(0f, 1f),
                 headline = Format.duration(elapsed),
-                title = if (reached) "Goal reached 🎉" else "Fasting · ${plan.title}",
+                title = if (reached) "Goal reached" else "Fasting · ${plan.title}",
                 subtitle = if (reached) FastingStages.current(elapsed).title else "${Format.duration(target - elapsed)} to go",
                 button = "End fast",
             )

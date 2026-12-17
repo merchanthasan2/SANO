@@ -53,16 +53,23 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.SheetRequest
 import com.sano.fasting.ui.components.ChartPoint
+import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.EmptyState
-import com.sano.fasting.ui.components.GradientButton
-import com.sano.fasting.ui.components.HeroCard
+import com.sano.fasting.ui.components.KairoEmptyScene
+import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.LineChart
 import com.sano.fasting.ui.components.LinearMeter
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.TextInputDialog
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.KairoMetrics
 import com.sano.fasting.ui.theme.Sano
 import java.util.Locale
 import kotlin.math.abs
@@ -106,19 +113,27 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
                 Column(Modifier.weight(1f)) {
                     Text("Body", style = MaterialTheme.typography.headlineMedium)
                     Text("Weight, BMI and measurements", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
             }
         }
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
-                Text("CURRENT WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), accent = MaterialTheme.colorScheme.primary) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ClinicalPanelMark("weight", MaterialTheme.colorScheme.primary, size = 34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("CURRENT WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(latest?.let { Format.weight(it.kg, units, withUnit = false) } ?: "—", style = MaterialTheme.typography.displayMedium)
+                    KairoRollingText(
+                        text = latest?.let { Format.weight(it.kg, units, withUnit = false) } ?: "—",
+                        style = MaterialTheme.typography.displayMedium,
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(Format.weightUnit(units), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     Spacer(Modifier.weight(1f))
@@ -174,22 +189,22 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradientButton("Log weight", onClick = { logWeight = true }, icon = Icons.Rounded.MonitorWeight, modifier = Modifier.weight(1f))
-                FilledTonalButton(onClick = { logMeasure = true }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Rounded.Straighten, null); Spacer(Modifier.width(6.dp)); Text("Measure", style = MaterialTheme.typography.titleSmall)
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.kairoEntrance(2)) {
+                SanoPrimaryButton("Log weight", onClick = { logWeight = true }, icon = Icons.Rounded.MonitorWeight, modifier = Modifier.weight(1f))
+                SanoTonalButton("Measure", onClick = { logMeasure = true }, icon = Icons.Rounded.Straighten, accent = Brand.Lilac, modifier = Modifier.weight(1f), height = 50.dp)
             }
         }
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(3)) {
                 Text("Trend", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Metric.entries.forEach { m ->
-                        FilterChip(
-                            selected = metric == m, onClick = { metric = m }, label = { Text(m.label) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                        SanoChoicePill(
+                            text = m.label,
+                            selected = metric == m,
+                            accent = if (m.isWeight) MaterialTheme.colorScheme.primary else Brand.Lilac,
+                            onClick = { metric = m },
                         )
                     }
                 }
@@ -210,9 +225,9 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                     dateLabel = { Format.shortDate(it) },
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Range.entries.forEach { r ->
-                        FilterChip(selected = range == r, onClick = { range = r }, label = { Text(r.label) })
+                        SanoChoicePill(text = r.label, selected = range == r, onClick = { range = r })
                     }
                 }
                 if (points.size >= 2) {
@@ -319,7 +334,7 @@ private fun MeasurementGrid(list: List<MeasurementEntity>, units: com.sano.fasti
     val metrics = Metric.entries.filter { !it.isWeight }
     if (list.isEmpty()) {
         SanoCard(Modifier.fillMaxWidth()) {
-            EmptyState(Icons.Rounded.Straighten, "No measurements yet", "Track waist, hips, chest and more — often a better signal than the scale.")
+            EmptyState(Icons.Rounded.Straighten, "No measurements yet", "Track waist, hips, chest and more — often a better signal than the scale.", scene = KairoEmptyScene.NO_LABS)
         }
         return
     }

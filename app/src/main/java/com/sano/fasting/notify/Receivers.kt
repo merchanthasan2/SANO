@@ -46,19 +46,19 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
                 AlarmScheduler.TYPE_FAST_START -> if (active == null) NotificationHelper.reminder(
                     context, 2, "Time to start your fast",
-                    "Your ${s.plan.title} fast is scheduled for now. Tap Start and Sano will handle the rest.",
+                    "Your ${s.plan.title} fast is scheduled for now. Tap Start and Kairo will handle the rest.",
                     "Start fast", FastActionReceiver.ACTION_START,
                 )
                 AlarmScheduler.TYPE_FIRST_MEAL -> NotificationHelper.reminder(
-                    context, 3, "Meal & nutrition log 🍽️", "Log your meal to keep your daily health journal up to date.",
+                    context, 3, "Meal & nutrition log", "Log your meal to keep your daily health journal up to date.",
                     "Log meal", FastActionReceiver.ACTION_OPEN_MEAL,
                 )
                 AlarmScheduler.TYPE_LAST_MEAL -> NotificationHelper.reminder(
-                    context, 4, "Evening meal check-in 🍽️", "Record your evening meal or nutrition notes for today.",
+                    context, 4, "Evening meal check-in", "Record your evening meal or nutrition notes for today.",
                     "Log meal", FastActionReceiver.ACTION_OPEN_MEAL,
                 )
                 AlarmScheduler.TYPE_WEIGH_IN -> NotificationHelper.reminder(
-                    context, 5, "Weigh-in time ⚖️", "Step on the scale for consistent weight tracking.",
+                    context, 5, "Weigh-in reminder", "Step on the scale for consistent weight tracking.",
                     "Log weight", FastActionReceiver.ACTION_OPEN_WEIGHT,
                 )
                 AlarmScheduler.TYPE_MEDS -> if (s.remindMeds) {
@@ -100,7 +100,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         c.repository.getCycleEntries(), s.cycleLengthDays, s.periodLengthDays,
                     )
                     val msg = when (val days = summary.daysUntilNextPeriod) {
-                        null -> "Log your cycle status in Sano."
+                        null -> "Log your cycle status in Kairo."
                         0 -> "Your next period is expected to start today."
                         1 -> "Your next period is expected tomorrow."
                         else -> if (days < 0) "Your period is ${-days} day${if (days == -1) "" else "s"} later than average."
@@ -111,7 +111,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 AlarmScheduler.TYPE_WATER -> {
                     val drunk = c.repository.waterTotalOn(LocalDate.now())
                     if (drunk < s.waterGoalMl || s.waterCadence != "daily") NotificationHelper.reminder(
-                        context, 6, "Stay hydrated 💧",
+                        context, 6, "Hydration check-in",
                         "${Format.water(drunk, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)} so far today.",
                         "+${Format.water(s.glassSizeMl, s.unitSystem)}", FastActionReceiver.ACTION_ADD_WATER,
                     )

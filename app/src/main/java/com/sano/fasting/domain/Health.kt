@@ -425,6 +425,6 @@ object Health {
     }
 
     const val DISCLAIMER = "Ranges shown are typical adult reference ranges and differ by lab, age, sex and condition. " +
-        "Sano is not a diagnostic tool — always discuss your results and medication with your doctor."
+        "Kairo is not a diagnostic tool — always discuss your results and medication with your doctor."
 
 }

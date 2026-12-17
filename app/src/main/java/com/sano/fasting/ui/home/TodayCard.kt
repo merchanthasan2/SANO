@@ -61,9 +61,13 @@ import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.body.MeasurementSheet
 import com.sano.fasting.ui.body.WeightSheet
+import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.Confetti
+import com.sano.fasting.ui.components.KairoCelebrationBurst
+import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.LinearMeter
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.health.HealthVisuals
 import com.sano.fasting.ui.health.VitalSheet
 import com.sano.fasting.ui.journal.MealSheet
@@ -142,25 +146,28 @@ fun TodayCard(vm: SanoViewModel, s: UserSettings, openHealth: () -> Unit) {
     val allDone = doneCount == checks.size
     var celebrate by remember { mutableStateOf<Int?>(null) }
 
-    Box {
+    Box(Modifier.kairoEntrance(0)) {
         SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 18.dp, bottom = 16.dp)) {
             Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Today", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        if (allDone) "All daily targets completed" else "$doneCount of ${checks.size} done · tap to log",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text("Today's focus", style = MaterialTheme.typography.titleLarge)
+                    KairoRollingText(
+                        text = if (allDone) "All daily targets completed" else "$doneCount of ${checks.size} done · tap to log",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    "${(doneCount * 100) / checks.size}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                KairoRollingText(
+                    text = "${(doneCount * 100) / checks.size}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = if (allDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
             Spacer(Modifier.height(10.dp))
             LinearMeter(doneCount.toFloat() / checks.size, MaterialTheme.colorScheme.primary, Modifier.padding(horizontal = 18.dp), height = 6.dp)
             Spacer(Modifier.height(14.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(checks, key = { it.area.key }) { c ->
                     Bubble(c) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -180,6 +187,7 @@ fun TodayCard(vm: SanoViewModel, s: UserSettings, openHealth: () -> Unit) {
                 }
             }
         }
+        KairoCelebrationBurst(celebrate, Modifier.matchParentSize())
         Confetti(celebrate, Modifier.matchParentSize(), count = 50)
     }
 
@@ -224,11 +232,11 @@ private fun Bubble(c: Check, onClick: () -> Unit) {
                 drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
                 if (p > 0f) drawArc(color, -90f, 360f * p, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            Icon(
-                HealthVisuals.areaIcon(c.area),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(22.dp),
+            ClinicalPanelMark(
+                areaKey = c.area.key,
+                accent = color,
+                size = 34.dp,
+                animated = !c.done,
             )
             if (c.done) {
                 Box(

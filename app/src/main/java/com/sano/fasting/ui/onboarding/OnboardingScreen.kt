@@ -87,10 +87,18 @@ import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.domain.HealthProfile
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.DecimalField
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoAtmosphereBackdrop
+import com.sano.fasting.ui.components.KairoBrandCrest
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SegmentedChoice
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.health.HealthVisuals
 import com.sano.fasting.ui.theme.Brand
@@ -197,6 +205,11 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        KairoAtmosphereBackdrop(
+            accentPrimary = Sano.extras.auraPrimary,
+            accentSecondary = Sano.extras.auraAccent,
+            intensity = if (Sano.extras.isDark) 0.95f else 0.75f,
+        )
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             // Clean Top Navigation Bar
             Row(
@@ -204,9 +217,7 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (pager.currentPage > 0) {
-                    IconButton(onClick = { go(pager.currentPage - 1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                    }
+                    SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { go(pager.currentPage - 1) })
                 } else {
                     Spacer(Modifier.width(48.dp))
                 }
@@ -301,7 +312,7 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -321,26 +332,16 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
                     }
                 }
                 val isLast = pager.currentPage == PAGES - 1
-                Button(
+                SanoPrimaryButton(
+                    text = when (pager.currentPage) {
+                        0 -> "Get started"
+                        PAGES - 1 -> "Finish setup"
+                        else -> "Continue"
+                    },
                     onClick = { if (isLast) finish() else go(pager.currentPage + 1) },
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
-                ) {
-                    Text(
-                        when (pager.currentPage) {
-                            0 -> "Get started"
-                            PAGES - 1 -> "Finish setup"
-                            else -> "Continue"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        if (isLast) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    icon = if (isLast) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
+                    height = 48.dp,
+                )
             }
         }
     }
@@ -349,11 +350,11 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
 @Composable
 private fun WelcomeStep() {
     Spacer(Modifier.height(10.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(Icons.Rounded.HealthAndSafety, MaterialTheme.colorScheme.primary, size = 48.dp)
-        Spacer(Modifier.width(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
+        KairoBrandCrest(size = 64.dp, animated = true)
+        Spacer(Modifier.width(14.dp))
         Column {
-            Text("Sano", style = MaterialTheme.typography.headlineLarge)
+            Text("Kairo", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Personal Health, Cycle, Fasting & Medication Companion",
                 style = MaterialTheme.typography.bodySmall,
@@ -362,7 +363,7 @@ private fun WelcomeStep() {
         }
     }
     Spacer(Modifier.height(20.dp))
-    Text("Everything important, cleanly organized.", style = MaterialTheme.typography.headlineSmall)
+    Text("Your health rhythm, cleanly organized.", style = MaterialTheme.typography.headlineSmall)
     Spacer(Modifier.height(6.dp))
     Text(
         "Set up the health trackers you actually use. Everything is stored privately and encrypted on your phone.",
@@ -372,18 +373,18 @@ private fun WelcomeStep() {
     Spacer(Modifier.height(18.dp))
 
     val features = listOf(
-        Triple(Icons.Rounded.Medication, Brand.Teal, "Medications & Schedules" to "Morning to night doses with flexible daily, weekly, monthly or yearly reminders."),
-        Triple(Icons.Rounded.CalendarMonth, Sano.extras.cycle, "Period & Hormone Trackers" to "Cycle calendar, symptoms, fertile window, thyroid TSH/T3/T4 & hormone labs."),
-        Triple(Icons.Rounded.Timer, Brand.Amber, "Intermittent Fasting & Body" to "Live fasting stage timer, weight/BMI charts, hydration and meal logs."),
-        Triple(Icons.Rounded.MonitorHeart, Brand.Rose, "Vitals & Lab Panels" to "Blood pressure, blood sugar, cholesterol, kidney, liver & annual check-up reports."),
-        Triple(Icons.Rounded.Sync, Brand.Sky, "Health Connect & Samsung Import" to "Sync with Android Health Connect or import exported health files offline."),
+        Triple("meds", Brand.Teal, "Medications & Schedules" to "Morning to night doses with flexible daily, weekly, monthly or yearly reminders."),
+        Triple("cycle", Sano.extras.cycle, "Period & Hormone Trackers" to "Cycle calendar, symptoms, fertile window, thyroid TSH/T3/T4 & hormone labs."),
+        Triple("fasting", Brand.Amber, "Intermittent Fasting & Body" to "Live fasting stage timer, weight/BMI charts, hydration and meal logs."),
+        Triple("bp", Brand.Rose, "Vitals & Lab Panels" to "Blood pressure, blood sugar, cholesterol, kidney, liver & annual check-up reports."),
+        Triple("checkups", Brand.Sky, "Health Connect & Samsung Import" to "Sync with Android Health Connect or import exported health files offline."),
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        features.forEach { (icon, tint, copy) ->
-            SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        features.forEachIndexed { idx, (areaKey, tint, copy) ->
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(idx + 1), contentPadding = PaddingValues(14.dp), accent = tint) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(icon, tint, size = 38.dp)
+                    ClinicalPanelMark(areaKey, tint, size = 40.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(copy.first, style = MaterialTheme.typography.titleSmall)
@@ -411,9 +412,11 @@ private fun TrackersStep(
     )
     Spacer(Modifier.height(12.dp))
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SanoChoicePill(
+            text = "Health + Fasting",
             selected = false,
+            accent = Brand.Teal,
             onClick = {
                 onSetFocus(
                     listOf(
@@ -427,10 +430,11 @@ private fun TrackersStep(
                     )
                 )
             },
-            label = { Text("Health + Fasting") },
         )
-        FilterChip(
+        SanoChoicePill(
+            text = "Cycle & Thyroid",
             selected = false,
+            accent = Sano.extras.cycle,
             onClick = {
                 onSetFocus(
                     listOf(
@@ -443,12 +447,12 @@ private fun TrackersStep(
                     )
                 )
             },
-            label = { Text("Cycle & Thyroid") },
         )
-        FilterChip(
+        SanoChoicePill(
+            text = "Select All (${HealthArea.entries.size})",
             selected = selectedFocus.size == HealthArea.entries.size,
+            accent = MaterialTheme.colorScheme.primary,
             onClick = { onSetFocus(HealthArea.entries.map { it.key }) },
-            label = { Text("Select All (${HealthArea.entries.size})") },
         )
     }
 
@@ -500,7 +504,7 @@ private fun OnboardingAreaTile(
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(HealthVisuals.areaIcon(area), color, size = 30.dp)
+                ClinicalPanelMark(area.key, color, size = 32.dp, animated = selected)
                 Spacer(Modifier.weight(1f))
                 if (selected) {
                     Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -598,13 +602,13 @@ private fun BaselinesStep(
             Spacer(Modifier.height(4.dp))
             Text("Choose your preferred fasting rhythm (optional, editable anytime).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FastingPlans.presets.filter { it.id in listOf("14_10", "16_8", "18_6", "20_4") }.forEach { p ->
-                    FilterChip(
+                    SanoChoicePill(
+                        text = "${p.title} (${p.fastHours}h)",
                         selected = planId == p.id,
+                        accent = Brand.Amber,
                         onClick = { onPlanChange(p.id) },
-                        label = { Text("${p.title} (${p.fastHours}h)") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer),
                     )
                 }
             }
@@ -626,12 +630,13 @@ private fun BaselinesStep(
             Spacer(Modifier.height(10.dp))
             Text("When did your last period start?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Today" to 0, "1 week ago" to 7, "2 weeks ago" to 14, "3 weeks ago" to 21, "Skip" to null).forEach { (label, days) ->
-                    FilterChip(
+                    SanoChoicePill(
+                        text = label,
                         selected = lastPeriodDaysAgo == days,
+                        accent = Sano.extras.cycle,
                         onClick = { onLastPeriodDaysAgoChange(days) },
-                        label = { Text(label) },
                     )
                 }
             }
@@ -645,12 +650,13 @@ private fun BaselinesStep(
             Spacer(Modifier.height(4.dp))
             Text("Optional — sets initial recheck due reminders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 HealthProfile.lastTestChoices.forEach { (label, months) ->
-                    FilterChip(
+                    SanoChoicePill(
+                        text = label,
                         selected = lastCheckupMonthsAgo == months && months != null,
+                        accent = Brand.Lilac,
                         onClick = { onLastCheckupChange(months) },
-                        label = { Text(label) },
                     )
                 }
             }
@@ -663,13 +669,9 @@ private fun BaselinesStep(
 private fun StepperRow(label: String, value: String, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Rounded.Remove, "Decrease")
-        }
-        Text(value, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 12.dp))
-        FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Rounded.Add, "Increase")
-        }
+        SanoIconWell(Icons.Rounded.Remove, "Decrease", onClick = { onStep(-1) })
+        Text(value, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 8.dp))
+        SanoIconWell(Icons.Rounded.Add, "Increase", onClick = { onStep(1) })
     }
 }
 
@@ -713,15 +715,13 @@ private fun AlertsStep(
 
     Spacer(Modifier.height(14.dp))
     if (!notifGranted && Build.VERSION.SDK_INT >= 33) {
-        FilledTonalButton(
+        SanoTonalButton(
+            text = "Allow notifications on this phone",
             onClick = onRequestPermission,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Icon(Icons.Rounded.Notifications, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Allow notifications on this phone")
-        }
+            icon = Icons.Rounded.Notifications,
+            modifier = Modifier.fillMaxWidth(),
+            height = 50.dp,
+        )
     } else {
         SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -79,12 +79,20 @@ import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.Level
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.ClinicalPanelMark
+import com.sano.fasting.ui.components.ClinicalRangeGauge
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.LabRangeBar
+import com.sano.fasting.ui.components.KairoEmptyScene
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
+import com.sano.fasting.ui.components.VitalSparkCard
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.fast.rememberNow
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
@@ -162,7 +170,7 @@ fun HealthScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
                 Column(Modifier.weight(1f)) {
                     Text("Trackers & Health", style = MaterialTheme.typography.headlineMedium)
                     Text(
@@ -171,9 +179,9 @@ fun HealthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = openSetup) { Icon(Icons.Rounded.Tune, "Customize trackers") }
-                IconButton(onClick = openConnectedHealth) { Icon(Icons.Rounded.Sync, "Connected health") }
-                IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                SanoIconWell(Icons.Rounded.Tune, "Customize trackers", onClick = openSetup)
+                SanoIconWell(Icons.Rounded.Sync, "Connected health", onClick = openConnectedHealth)
+                SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
             }
         }
 
@@ -181,14 +189,10 @@ fun HealthScreen(
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthCategory.entries.forEach { cat ->
-                    FilterChip(
+                    SanoChoicePill(
+                        text = cat.label,
                         selected = category == cat,
                         onClick = { category = cat },
-                        label = { Text(cat.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
                     )
                 }
             }
@@ -251,36 +255,20 @@ fun HealthScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     shownVitals.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { t ->
-                                val list = vitals.filter { it.type == t.key }
+                            row.forEachIndexed { idx, t ->
+                                val list = vitals.filter { it.type == t.key }.takeLast(10)
                                 val last = list.lastOrNull()
-                                SanoCard(
-                                    Modifier.weight(1f),
+                                val tint = HealthVisuals.vitalColor(t)
+                                VitalSparkCard(
+                                    title = t.short,
+                                    value = last?.let { HealthVisuals.value(it, units, gu) } ?: "—",
+                                    unit = if (last != null) HealthVisuals.unit(t, units, gu) else "",
+                                    series = list.map { it.value.toFloat() },
+                                    accent = tint,
+                                    statusLabel = last?.let { (HealthVisuals.assess(it)?.label ?: "") + " · " + Health.ago(it.time) } ?: "Tap to log",
+                                    modifier = Modifier.weight(1f).kairoEntrance(idx + 1),
                                     onClick = { if (last != null) openVital(t) else sheet = HealthSheet.Vital(t) },
-                                    contentPadding = PaddingValues(14.dp),
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconBadge(HealthVisuals.vitalIcon(t), HealthVisuals.vitalColor(t), size = 32.dp)
-                                        Spacer(Modifier.weight(1f))
-                                        if (last != null) AssessmentDot(HealthVisuals.assess(last)?.level?.let(HealthVisuals::levelColor))
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(t.short, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(verticalAlignment = Alignment.Bottom) {
-                                        Text(last?.let { HealthVisuals.value(it, units, gu) } ?: "—", style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                                        if (last != null) {
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(HealthVisuals.unit(t, units, gu), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
-                                        }
-                                    }
-                                    Text(
-                                        last?.let { (HealthVisuals.assess(it)?.label ?: "") + " · " + Health.ago(it.time) } ?: "Tap to log",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = last?.let { HealthVisuals.assess(it)?.level?.let(HealthVisuals::levelColor) } ?: MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                )
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
@@ -345,6 +333,7 @@ fun HealthScreen(
                             Icons.Rounded.Description,
                             "Store medical reports offline",
                             "Attach lab PDFs, scan summaries or prescriptions. Encrypted on your device.",
+                            scene = KairoEmptyScene.NO_REPORTS,
                         )
                     }
                 }
@@ -386,9 +375,9 @@ private fun PeriodTrackerSummaryCard(
     onEnable: () -> Unit,
 ) {
     val cycleColor = Sano.extras.cycle
-    SanoCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(16.dp)) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp), accent = cycleColor) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.CalendarMonth, cycleColor, size = 40.dp)
+            ClinicalPanelMark("cycle", cycleColor, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -430,9 +419,9 @@ private fun FastingTrackerSummaryCard(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    SanoCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(16.dp)) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp), accent = Brand.Teal) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.Timer, Brand.Teal, size = 40.dp)
+            ClinicalPanelMark("fasting", Brand.Teal, size = 40.dp, animated = activeFast != null)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -450,15 +439,13 @@ private fun FastingTrackerSummaryCard(
             }
             Spacer(Modifier.width(8.dp))
             if (activeFast == null) {
-                OutlinedButton(
+                SanoTonalButton(
+                    text = "Start",
                     onClick = onToggle,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Start")
-                }
+                    icon = Icons.Rounded.PlayArrow,
+                    accent = Brand.Teal,
+                    height = 38.dp,
+                )
             } else {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
             }
@@ -483,9 +470,10 @@ private fun PanelOverviewCard(
     val flagged = ordered.count { Health.lab(it).level != Level.NORMAL }
     val markerNames = subtitleOverride ?: LabCatalog.inGroup(group).take(4).joinToString(" · ") { it.name }
 
-    SanoCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(15.dp)) {
+    val areaKey = HealthArea.forLabGroup(group).key
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(2), onClick = onClick, contentPadding = PaddingValues(15.dp), accent = color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(HealthVisuals.groupIcon(group), color, size = 38.dp)
+            ClinicalPanelMark(areaKey, color, size = 38.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,7 +491,7 @@ private fun PanelOverviewCard(
                     Text(markerNames, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            IconButton(onClick = onQuickAdd) { Icon(Icons.Rounded.Add, "Log ${group.title}") }
+            SanoIconWell(Icons.Rounded.Add, "Log ${group.title}", onClick = onQuickAdd, tint = color)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
 
@@ -529,7 +517,7 @@ private fun PanelOverviewCard(
                     }
                     if (lo != null || hi != null) {
                         Spacer(Modifier.height(4.dp))
-                        LabRangeBar(
+                        ClinicalRangeGauge(
                             value = r.value,
                             low = lo,
                             high = hi,
@@ -598,31 +586,26 @@ private fun CheckupSummaryBanner(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Button(
+        SanoPrimaryButton(
+            text = "Log full check-up",
             onClick = onLogCheckup,
+            icon = Icons.Rounded.Add,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Log full check-up")
-        }
+            height = 46.dp,
+        )
     }
 }
 
 @Composable
 private fun QuickAdd(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
-    Surface(
+    SanoChoicePill(
+        text = label,
+        selected = false,
+        icon = icon,
+        accent = tint,
+        leadingDot = tint,
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = tint.copy(alpha = 0.11f),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+    )
 }
 
 @Composable

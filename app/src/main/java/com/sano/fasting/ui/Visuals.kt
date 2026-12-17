@@ -92,8 +92,20 @@ object Visuals {
         else -> Brand.Rose
     }
 
-    val moods = listOf("😫", "😕", "😐", "🙂", "🤩")
     val moodLabels = listOf("Tough", "Meh", "Okay", "Good", "Amazing")
     val qualityLabels = listOf("Nourishing", "Balanced", "Indulgent")
-    val qualityEmoji = listOf("🥗", "🍽️", "🍰")
+
+    fun moodColor(index: Int): Color = when (index.coerceIn(0, 4)) {
+        0 -> Brand.Coral
+        1 -> Brand.Amber
+        2 -> Brand.Sky
+        3 -> Brand.Teal
+        else -> Brand.Mint
+    }
+
+    fun qualityColor(quality: Int): Color = when (quality.coerceIn(1, 3)) {
+        1 -> Brand.Mint
+        2 -> Brand.Sky
+        else -> Brand.Amber
+    }
 }

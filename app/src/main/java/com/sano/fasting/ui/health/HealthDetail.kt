@@ -66,15 +66,21 @@ import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.VitalType
+import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChartPoint
+import com.sano.fasting.ui.components.ClinicalPanelMark
+import com.sano.fasting.ui.components.ClinicalRangeGauge
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.LabRangeBar
+import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.LineChart
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.StatTile
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.theme.Brand
 import kotlinx.coroutines.launch
 
@@ -89,14 +95,14 @@ private fun DetailScaffold(
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = { actions.forEach { (icon, label, onClick) -> IconButton(onClick = onClick) { Icon(icon, label) } } },
+                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
+                actions = { actions.forEach { (icon, label, onClick) -> SanoIconWell(icon, label, onClick = onClick) } },
                 windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
     ) { padding ->
@@ -112,7 +118,7 @@ private fun DetailScaffold(
 @Composable
 private fun SpanChips(span: Span, onChange: (Span) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Span.entries.forEach { r -> FilterChip(selected = span == r, onClick = { onChange(r) }, label = { Text(r.label) }) }
+        Span.entries.forEach { r -> SanoChoicePill(text = r.label, selected = span == r, onClick = { onChange(r) }) }
     }
 }
 
@@ -147,14 +153,14 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     DetailScaffold(type.title, onBack, listOf(Triple(Icons.Rounded.Add, "Add reading") { adding = true })) {
         val last = list.lastOrNull()
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = color) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(HealthVisuals.vitalIcon(type), color, size = 44.dp)
+                    ClinicalPanelMark(HealthArea.forVital(type).key, color, size = 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("LATEST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(last?.let { HealthVisuals.value(it, units, gu) } ?: "—", style = MaterialTheme.typography.displaySmall)
+                            KairoRollingText(last?.let { HealthVisuals.value(it, units, gu) } ?: "—", style = MaterialTheme.typography.displaySmall)
                             Spacer(Modifier.width(6.dp))
                             Text(unit, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                         }
@@ -172,13 +178,10 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                 Text("Trend", style = MaterialTheme.typography.titleLarge)
                 if (type == VitalType.GLUCOSE) {
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = ctx == null, onClick = { ctx = null }, label = { Text("All") })
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SanoChoicePill(text = "All", selected = ctx == null, onClick = { ctx = null })
                         GlucoseContext.entries.forEach { c ->
-                            FilterChip(
-                                selected = ctx == c.key, onClick = { ctx = c.key }, label = { Text(c.label) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                            )
+                            SanoChoicePill(text = c.label, selected = ctx == c.key, accent = color, onClick = { ctx = c.key })
                         }
                     }
                 }
@@ -314,9 +317,9 @@ fun PanelDetailScreen(
         item {
             val recordedCount = groupMarkers.count { m -> groupResults.any { it.marker == m.key } }
             val latestTime = groupResults.maxOfOrNull { it.time }
-            SanoCard(Modifier.fillMaxWidth()) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = color) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(HealthVisuals.groupIcon(group), color, size = 44.dp)
+                    ClinicalPanelMark(HealthArea.forLabGroup(group).key, color, size = 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -398,15 +401,13 @@ fun PanelDetailScreen(
                     if (latest != null) {
                         AssessmentPill(Health.lab(latest))
                     }
-                    IconButton(onClick = { logMarkerKey = marker.key }) {
-                        Icon(Icons.Rounded.Add, "Log ${marker.name}")
-                    }
+                    SanoIconWell(Icons.Rounded.Add, "Log ${marker.name}", onClick = { logMarkerKey = marker.key }, tint = color)
                 }
                 if (latest != null) {
                     val (lo, hi) = Health.rangeOf(latest)
                     if (lo != null || hi != null) {
                         Spacer(Modifier.height(6.dp))
-                        LabRangeBar(
+                        ClinicalRangeGauge(
                             value = latest.value,
                             low = lo,
                             high = hi,
@@ -474,9 +475,9 @@ fun LabDetailScreen(vm: SanoViewModel, key: String, onBack: () -> Unit, openRepo
     DetailScaffold(name, onBack, listOf(Triple(Icons.Rounded.Add, "Add result") { adding = true })) {
         val last = list.lastOrNull()
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = color) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(HealthVisuals.groupIcon(group), color, size = 44.dp)
+                    ClinicalPanelMark(HealthArea.forLabGroup(group).key, color, size = 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(group.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

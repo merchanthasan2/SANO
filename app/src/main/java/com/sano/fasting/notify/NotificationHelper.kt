@@ -137,7 +137,7 @@ object NotificationHelper {
     fun goalReached(context: Context, fast: FastEntity) {
         val plan = FastingPlans.resolve(fast.planId, fast.targetMinutes / 60)
         post(context, ID_GOAL, base(context, CHANNEL_ALERTS)
-            .setContentTitle("You did it! ${plan.title} goal reached 🎉")
+            .setContentTitle("${plan.title} goal reached")
             .setContentText("Fantastic work. End your fast now or keep going.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .addAction(0, "End fast", FastActionReceiver.pendingIntent(context, FastActionReceiver.ACTION_END))
@@ -146,7 +146,7 @@ object NotificationHelper {
 
     fun goalSoon(context: Context, fast: FastEntity) {
         post(context, ID_GOAL, base(context, CHANNEL_ALERTS)
-            .setContentTitle("30 minutes to go 💪")
+            .setContentTitle("30 minutes remaining")
             .setContentText("Your fasting goal is at ${Format.time(fast.startTime + fast.targetMillis)}. Almost there!")
         )
     }
@@ -168,7 +168,7 @@ object NotificationHelper {
         val taken = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_TAKEN, med.id, day, slot)
         val skipped = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_SKIPPED, med.id, day, slot)
         post(context, id, base(context, CHANNEL_MEDS)
-            .setContentTitle("Time for ${med.name} 💊")
+            .setContentTitle("Time for ${med.name}")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_HEALTH, 33))
@@ -181,7 +181,7 @@ object NotificationHelper {
     fun checkupDue(context: Context, titles: List<String>) {
         if (titles.isEmpty()) return
         val title = if (titles.size == 1) "${titles.first()} due" else "${titles.size} health checks are due"
-        val text = titles.joinToString(", ") + ". Book your tests and add the report to Sano when you have it."
+        val text = titles.joinToString(", ") + ". Book your tests and add the report to Kairo when you have it."
         post(context, ID_HEALTH, base(context, CHANNEL_HEALTH)
             .setContentTitle(title)
             .setContentText(text)
@@ -221,7 +221,7 @@ object NotificationHelper {
             context,
             4998,
             base(context, CHANNEL_REMINDERS)
-                .setContentTitle("Sano reminders are working ✓")
+                .setContentTitle("Kairo reminders are working")
                 .setContentText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this.")
                 .setStyle(NotificationCompat.BigTextStyle().bigText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this."))
                 .setPriority(NotificationCompat.PRIORITY_HIGH),

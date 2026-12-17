@@ -57,6 +57,15 @@ data class SanoExtras(
     val warning: Color,
     val cycle: Color,
     val isDark: Boolean,
+    val morningAmber: Color = Color(0xFFE09F4B),
+    val afternoonMint: Color = Color(0xFF47B396),
+    val eveningIndigo: Color = Color(0xFF6B5BB2),
+    val nightSlate: Color = Color(0xFF5C7FA8),
+    val cardGlass: Color = Color(0xCC141B19),
+    val cardRimTop: Color = Color(0x33FFFFFF),
+    val cardRimBottom: Color = Color(0x14FFFFFF),
+    val auraPrimary: Color = Color(0x285AD0AE),
+    val auraAccent: Color = Color(0x1EE09F4B),
 )
 
 val LocalSanoExtras = staticCompositionLocalOf {
@@ -159,12 +168,12 @@ val SanoTypography = Typography(
     displayLarge = style(48, FontWeight.Bold, 54, -1.0, tnum = true),
     displayMedium = style(40, FontWeight.Bold, 46, -0.5, tnum = true),
     displaySmall = style(32, FontWeight.SemiBold, 38, -0.25, tnum = true),
-    headlineLarge = style(28, FontWeight.SemiBold, 34, -0.2),
-    headlineMedium = style(25, FontWeight.SemiBold, 31, -0.15),
-    headlineSmall = style(21, FontWeight.SemiBold, 27),
-    titleLarge = style(18, FontWeight.SemiBold, 24),
-    titleMedium = style(16, FontWeight.SemiBold, 22, 0.05),
-    titleSmall = style(14, FontWeight.SemiBold, 20, 0.05),
+    headlineLarge = style(28, FontWeight.SemiBold, 34, -0.2, tnum = true),
+    headlineMedium = style(25, FontWeight.SemiBold, 31, -0.15, tnum = true),
+    headlineSmall = style(21, FontWeight.SemiBold, 27, tnum = true),
+    titleLarge = style(18, FontWeight.SemiBold, 24, tnum = true),
+    titleMedium = style(16, FontWeight.SemiBold, 22, 0.05, tnum = true),
+    titleSmall = style(14, FontWeight.SemiBold, 20, 0.05, tnum = true),
     bodyLarge = style(15, FontWeight.Normal, 22, 0.1),
     bodyMedium = style(14, FontWeight.Normal, 20, 0.15),
     bodySmall = style(12, FontWeight.Normal, 16, 0.2),
@@ -172,6 +181,14 @@ val SanoTypography = Typography(
     labelMedium = style(12, FontWeight.Medium, 16, 0.3, tnum = true),
     labelSmall = style(11, FontWeight.Medium, 14, 0.5, tnum = true),
 )
+
+/** Calibrated optical typography tokens for biometric focal values and chart callouts. */
+object KairoMetrics {
+    val metricHero = style(32, FontWeight.Bold, 36, -0.6, tnum = true)
+    val metricCard = style(26, FontWeight.Bold, 30, -0.4, tnum = true)
+    val metricCompact = style(20, FontWeight.SemiBold, 24, -0.2, tnum = true)
+    val metricUnit = style(12, FontWeight.Medium, 16, 0.2)
+}
 
 val SanoShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -206,6 +223,15 @@ fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, cont
         warning = if (dark) Color(0xFFE59B3E) else Brand.Amber,
         cycle = if (dark) Color(0xFFE06E90) else Brand.Rose,
         isDark = dark,
+        morningAmber = if (dark) Color(0xFFE59B3E) else Brand.Amber,
+        afternoonMint = if (dark) Brand.Mint else Brand.Teal,
+        eveningIndigo = if (dark) Color(0xFF9387E0) else Brand.Lilac,
+        nightSlate = if (dark) Color(0xFF7CA4CE) else Color(0xFF47698E),
+        cardGlass = if (dark) Color(0xD8141B19) else Color(0xF2FFFFFF),
+        cardRimTop = if (dark) Color(0x2EFFFFFF) else Color(0xFFFFFFFF),
+        cardRimBottom = if (dark) Color(0x10FFFFFF) else Color(0xFFD5DFDB),
+        auraPrimary = if (dark) Color(0x2E5AD0AE) else Color(0x180F6B57),
+        auraAccent = if (dark) Color(0x1EE09F4B) else Color(0x14C87D1E),
     )
     CompositionLocalProvider(LocalSanoExtras provides extras) {
         MaterialTheme(colorScheme = colors, typography = SanoTypography, shapes = SanoShapes, content = content)

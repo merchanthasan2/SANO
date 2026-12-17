@@ -98,7 +98,9 @@ import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoBrandCrest
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.TextInputDialog
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
@@ -174,15 +176,15 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             LargeTopAppBar(
                 title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
                 windowInsets = WindowInsets(0),
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
             )
@@ -214,7 +216,7 @@ fun SettingsScreen(
             }
             item {
                 Group("Reminders & tests") {
-                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so Sano can remind you", "Allow") {
+                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so Kairo can remind you", "Allow") {
                         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openAppNotificationSettings(context)
                     }
@@ -342,14 +344,14 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.Brightness6, Brand.Amber, "Theme", when (s.themeMode) {
                         ThemeMode.SYSTEM -> "Match system"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"
                     }) { dialog = Dialog.Choice("theme") }
-                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of Sano green", s.dynamicColor) { v ->
+                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of Kairo emerald", s.dynamicColor) { v ->
                         vm.updateSettings { it.copy(dynamicColor = v) }
                     }
                 }
             }
             item {
                 Group("Privacy & security") {
-                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open Sano", s.appLock) { v ->
+                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open Kairo", s.appLock) { v ->
                         if (v && !canUseDeviceAuth(context)) vm.toast("Set up a screen lock on your phone first")
                         else vm.updateSettings { it.copy(appLock = v) }
                     }
@@ -358,7 +360,7 @@ fun SettingsScreen(
                         vm.updateSettings { it.copy(secureScreen = v) }
                     }
                     SettingRow(Icons.Rounded.Shield, Brand.Teal, "Your data stays yours",
-                        "Encrypted on this device (AES-256 / SQLCipher, key in Android Keystore). Sano has no internet permission — nothing is ever uploaded.", null)
+                        "Encrypted on this device (AES-256 / SQLCipher, key in Android Keystore). Kairo has no internet permission — nothing is ever uploaded.", null)
                 }
             }
             item {
@@ -378,13 +380,18 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.Key, Brand.Rose, "Backup password",
                         if (hasBackupPassword) "On — backups are encrypted with AES-256" else "Off — set one to encrypt your backup files") { dialog = Dialog.Text("backupPassword") }
                     SettingRow(Icons.Rounded.Description, Brand.Lilac, "Export spreadsheet (CSV)", "Fasts, meals, weight, measurements and water as a ZIP of CSV files") {
-                        exportCsv.launch("sano-export-${java.time.LocalDate.now()}.zip")
+                        exportCsv.launch("kairo-export-${java.time.LocalDate.now()}.zip")
                     }
                 }
             }
             item {
                 Group("About") {
-                    SettingRow(Icons.Rounded.Info, Brand.Mint, "Sano ${BuildConfig.VERSION_NAME}", "Your health. Your rhythm.", null)
+                    ListItem(
+                        leadingContent = { KairoBrandCrest(size = 38.dp, animated = true) },
+                        headlineContent = { Text("Kairo ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
+                        supportingContent = { Text("Your health rhythm. 100% offline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
                     SettingRow(Icons.Rounded.Info, Brand.Amber, "Health disclaimer", FastingStages.DISCLAIMER, null)
                     SettingRow(Icons.Rounded.DeleteForever, MaterialTheme.colorScheme.error, "Delete all entries", "Permanently remove fasts, meals, weights and measurements") { dialog = Dialog.DeleteAll }
                 }

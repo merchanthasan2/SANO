@@ -55,7 +55,10 @@ import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoCelebrationBurst
+import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.ProgressRing
+import com.sano.fasting.ui.components.sanoPress
 import com.sano.fasting.ui.theme.Sano
 import kotlin.math.roundToInt
 
@@ -143,14 +146,19 @@ fun EndFastSheet(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ProgressRing(pct, if (reached) Sano.extras.fastColors else Sano.extras.eatColors, Modifier.size(150.dp), strokeWidth = 12.dp, tickColor = Color.Transparent) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(Format.duration(duration), style = MaterialTheme.typography.headlineSmall)
-                    Text("${(pct * 100).roundToInt()}% of goal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(contentAlignment = Alignment.Center) {
+                if (reached) {
+                    KairoCelebrationBurst(trigger = true, modifier = Modifier.size(200.dp))
+                }
+                ProgressRing(pct, if (reached) Sano.extras.fastColors else Sano.extras.eatColors, Modifier.size(150.dp), strokeWidth = 12.dp, tickColor = Color.Transparent) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(Format.duration(duration), style = MaterialTheme.typography.headlineSmall)
+                        Text("${(pct * 100).roundToInt()}% of goal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text(if (reached) "Amazing work! 🎉" else "Ending early?", style = MaterialTheme.typography.headlineSmall)
+            Text(if (reached) "Goal complete" else "Ending early?", style = MaterialTheme.typography.headlineSmall)
             Text(
                 if (reached) "You reached your ${fast.targetMinutes / 60}h goal and made it to ${stage.title.lowercase()}."
                 else "Every fast counts. You made it to ${stage.title.lowercase()} — listen to your body.",
@@ -176,16 +184,23 @@ fun EndFastSheet(
             Text("How do you feel?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Visuals.moods.forEachIndexed { i, e ->
+                Visuals.moodLabels.forEachIndexed { i, label ->
                     val sel = mood == i
+                    val tone = Visuals.moodColor(i)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
-                            onClick = { mood = if (sel) null else i }, shape = CircleShape,
-                            color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (sel) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier.size(54.dp),
-                        ) { Box(contentAlignment = Alignment.Center) { Text(e, fontSize = 26.sp) } }
-                        Text(Visuals.moodLabels[i], style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            onClick = { mood = if (sel) null else i },
+                            shape = CircleShape,
+                            color = if (sel) tone.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (sel) BorderStroke(1.8.dp, tone) else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.size(54.dp).sanoPress(sel, scaleDown = 0.96f),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                MoodVectorMark(index = i, accent = if (sel) tone else MaterialTheme.colorScheme.onSurfaceVariant, size = 30.dp, selected = sel)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) tone else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

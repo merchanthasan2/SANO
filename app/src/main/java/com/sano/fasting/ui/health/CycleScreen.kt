@@ -71,12 +71,21 @@ import com.sano.fasting.domain.FlowLevel
 import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.OvulationResult
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.EmptyState
-import com.sano.fasting.ui.components.GradientButton
-import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoEmptyScene
+import com.sano.fasting.ui.components.KairoHormoneWave
+import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
+import com.sano.fasting.ui.components.kairoEntrance
+import com.sano.fasting.ui.components.rememberKairoPulse
+import com.sano.fasting.ui.components.sanoPress
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
@@ -107,7 +116,7 @@ fun CycleScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -121,17 +130,13 @@ fun CycleScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                    }
+                    SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
                 },
                 actions = {
-                    IconButton(onClick = { showCycleSettings = true }) {
-                        Icon(Icons.Rounded.Tune, "Cycle settings")
-                    }
+                    SanoIconWell(Icons.Rounded.Tune, "Cycle settings", onClick = { showCycleSettings = true }, tint = cycleColor)
                 },
                 windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { padding ->
@@ -141,9 +146,9 @@ fun CycleScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                SanoCard(Modifier.fillMaxWidth()) {
+                SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = cycleColor) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.CalendarMonth, cycleColor, size = 40.dp)
+                        ClinicalPanelMark("cycle", cycleColor, size = 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -164,8 +169,35 @@ fun CycleScreen(
                                 summary.daysUntilNextPeriod!! < 0 -> "Late by ${-summary.daysUntilNextPeriod!!} days"
                                 else -> "Next period in ${summary.daysUntilNextPeriod} days"
                             }
-                            Text(headline, style = MaterialTheme.typography.headlineSmall)
+                            KairoRollingText(headline, style = MaterialTheme.typography.headlineSmall)
                         }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    // Animated 28-day endocrine phase curve & horizontal phase ribbon
+                    val avgLen = summary.averageCycleLength.coerceIn(21, 45)
+                    val curDay = summary.currentCycleDay ?: 1
+                    KairoHormoneWave(
+                        cycleDay = curDay,
+                        cycleLength = avgLen,
+                        accent = cycleColor,
+                        ovulationColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val pFrac = (summary.averagePeriodLength.toFloat() / avgLen).coerceIn(0.10f, 0.35f)
+                    val ovuFrac = ((avgLen - 14f) / avgLen).coerceIn(pFrac + 0.1f, 0.72f)
+                    Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.weight(pFrac).height(6.dp).background(cycleColor))
+                        Box(Modifier.weight((ovuFrac - pFrac - 0.08f).coerceAtLeast(0.05f)).height(6.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
+                        Box(Modifier.weight(0.12f).height(6.dp).background(MaterialTheme.colorScheme.primary))
+                        Box(Modifier.weight((1f - ovuFrac - 0.04f).coerceAtLeast(0.10f)).height(6.dp).background(Brand.Lilac.copy(alpha = 0.35f)))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Period", style = MaterialTheme.typography.labelSmall, color = cycleColor)
+                        Text("Follicular", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Ovulation", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text("Luteal", style = MaterialTheme.typography.labelSmall, color = Brand.Lilac)
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -193,16 +225,17 @@ fun CycleScreen(
 
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        SanoPrimaryButton(
+                            text = if (byDay[today] != null) "Edit today" else "Log today",
                             onClick = { editingDay = today },
+                            colors = listOf(cycleColor, cycleColor),
+                            contentColor = Color.White,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = cycleColor, contentColor = Color.White),
-                        ) {
-                            Text(if (byDay[today] != null) "Edit today" else "Log today")
-                        }
+                            height = 46.dp,
+                        )
                         if (!summary.isOnPeriodToday) {
-                            OutlinedButton(
+                            SanoTonalButton(
+                                text = "Period started",
                                 onClick = {
                                     val cur = byDay[today]
                                     vm.saveCycleEntry(
@@ -210,11 +243,10 @@ fun CycleScreen(
                                             .copy(flow = FlowLevel.MEDIUM.key)
                                     )
                                 },
+                                accent = cycleColor,
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Text("Period started")
-                            }
+                                height = 46.dp,
+                            )
                         }
                     }
                 }
@@ -281,6 +313,14 @@ fun CycleScreen(
                                                 !entry.note.isNullOrBlank()
                                             )
 
+                                        val prevDate = date.minusDays(1)
+                                        val nextDate = date.plusDays(1)
+                                        val isPeriod = flow != null
+                                        val prevPeriod = FlowLevel.of(byDay[prevDate]?.flow) != null
+                                        val nextPeriod = FlowLevel.of(byDay[nextDate]?.flow) != null
+                                        val prevFertile = (prevDate in summary.fertileDays) && FlowLevel.of(byDay[prevDate]?.flow) == null && !(prevDate in summary.predictedPeriodDays)
+                                        val nextFertile = (nextDate in summary.fertileDays) && FlowLevel.of(byDay[nextDate]?.flow) == null && !(nextDate in summary.predictedPeriodDays)
+
                                         CycleCalendarCell(
                                             dayNum = dayNum,
                                             flow = flow,
@@ -289,6 +329,8 @@ fun CycleScreen(
                                             isOvulation = isOvulation,
                                             isToday = isToday,
                                             hasDetails = hasNotes,
+                                            leftBridged = if (isPeriod) (prevPeriod && col > 0) else if (isFertile) (prevFertile && col > 0) else false,
+                                            rightBridged = if (isPeriod) (nextPeriod && col < 6) else if (isFertile) (nextFertile && col < 6) else false,
                                             cycleColor = cycleColor,
                                             modifier = Modifier.weight(1f),
                                             onClick = { if (!date.isAfter(today)) editingDay = date },
@@ -449,22 +491,32 @@ private fun CycleCalendarCell(
     isOvulation: Boolean,
     isToday: Boolean,
     hasDetails: Boolean,
+    leftBridged: Boolean,
+    rightBridged: Boolean,
     cycleColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val ovulationPulse = if (isOvulation) rememberKairoPulse(periodMs = 2400, min = 0.88f, max = 1.12f, label = "ovu").value else 1f
+    val cellShape = RoundedCornerShape(
+        topStart = if (leftBridged) 3.dp else 14.dp,
+        bottomStart = if (leftBridged) 3.dp else 14.dp,
+        topEnd = if (rightBridged) 3.dp else 14.dp,
+        bottomEnd = if (rightBridged) 3.dp else 14.dp,
+    )
     val bg = when {
-        flow != null -> cycleColor.copy(alpha = if (flow == FlowLevel.SPOTTING) 0.45f else 0.92f)
-        isPredicted -> cycleColor.copy(alpha = 0.12f)
-        isFertile -> MaterialTheme.colorScheme.primary.copy(alpha = if (isOvulation) 0.22f else 0.11f)
+        flow != null -> cycleColor.copy(alpha = if (flow == FlowLevel.SPOTTING) 0.48f else 0.90f)
+        isPredicted -> cycleColor.copy(alpha = 0.13f)
+        isFertile -> MaterialTheme.colorScheme.primary.copy(alpha = if (isOvulation) 0.24f * ovulationPulse else 0.13f)
         else -> Color.Transparent
     }
     val textColor = when {
         flow != null -> Color.White
-        isToday -> MaterialTheme.colorScheme.primary
+        isToday || isOvulation -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurface
     }
     val border = when {
+        isOvulation -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.78f))
         isToday -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         isPredicted -> BorderStroke(1.dp, cycleColor.copy(alpha = 0.55f))
         else -> null
@@ -472,9 +524,9 @@ private fun CycleCalendarCell(
     Box(
         modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(cellShape)
             .background(bg)
-            .then(if (border != null) Modifier.border(border, RoundedCornerShape(10.dp)) else Modifier)
+            .then(if (border != null) Modifier.border(border, cellShape) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -483,15 +535,22 @@ private fun CycleCalendarCell(
                 dayNum.toString(),
                 style = MaterialTheme.typography.labelLarge,
                 color = textColor,
-                fontWeight = if (isToday || flow != null) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isToday || isOvulation || flow != null) FontWeight.Bold else FontWeight.Medium,
             )
-            if (hasDetails) {
-                Box(
-                    Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(if (flow != null) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                )
+            if (hasDetails || isOvulation) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (isOvulation) {
+                        Box(Modifier.size(4.5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    }
+                    if (hasDetails) {
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(if (flow != null) Color.White else MaterialTheme.colorScheme.onSurfaceVariant),
+                        )
+                    }
+                }
             }
         }
     }
@@ -541,46 +600,51 @@ private fun CycleDaySheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text("Flow", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = flow == null, onClick = { flow = null }, label = { Text("None") })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SanoChoicePill(text = "None", selected = flow == null, accent = cycleColor, onClick = { flow = null })
             FlowLevel.entries.forEach { level ->
-                FilterChip(
+                SanoChoicePill(
+                    text = level.label,
                     selected = flow == level,
+                    accent = cycleColor,
+                    leadingDot = cycleColor.copy(alpha = 0.45f + level.ordinal * 0.18f),
                     onClick = { flow = if (flow == level) null else level },
-                    label = { Text(level.label) },
                 )
             }
         }
 
         Text("Symptoms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CycleSymptom.entries.forEach { s ->
-                FilterChip(
+                SanoChoicePill(
+                    text = s.label,
                     selected = s in symptoms,
+                    accent = cycleColor,
                     onClick = { symptoms = if (s in symptoms) symptoms - s else symptoms + s },
-                    label = { Text(s.label) },
                 )
             }
         }
 
         Text("Mood", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CycleMood.entries.forEach { m ->
-                FilterChip(
+                SanoChoicePill(
+                    text = m.label,
                     selected = mood == m,
+                    accent = Brand.Lilac,
                     onClick = { mood = if (mood == m) null else m },
-                    label = { Text(m.label) },
                 )
             }
         }
 
         Text("Ovulation test (optional)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OvulationResult.entries.forEach { o ->
-                FilterChip(
+                SanoChoicePill(
+                    text = o.label,
                     selected = ovulation == o,
+                    accent = MaterialTheme.colorScheme.primary,
                     onClick = { ovulation = if (ovulation == o) null else o },
-                    label = { Text(o.label) },
                 )
             }
         }
@@ -594,7 +658,7 @@ private fun CycleDaySheet(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        GradientButton(
+        SanoPrimaryButton(
             text = "Save day",
             icon = Icons.Rounded.Check,
             colors = listOf(cycleColor, cycleColor),

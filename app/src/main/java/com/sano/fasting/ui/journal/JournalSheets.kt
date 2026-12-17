@@ -43,6 +43,9 @@ import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
+import com.sano.fasting.ui.components.MealQualityVectorMark
+import com.sano.fasting.ui.components.MoodVectorMark
+import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.DecimalField
 import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.SegmentedChoice
@@ -97,9 +100,14 @@ fun MealSheet(initial: MealEntity?, defaultTime: Long, onDismiss: () -> Unit, on
         Text("How nourishing was it?", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Visuals.qualityLabels.forEachIndexed { i, l ->
-                FilterChip(
-                    selected = quality == i + 1, onClick = { quality = if (quality == i + 1) null else i + 1 },
-                    label = { Text("${Visuals.qualityEmoji[i]}  $l") },
+                val sel = quality == i + 1
+                val tone = Visuals.qualityColor(i + 1)
+                SanoChoicePill(
+                    text = l,
+                    selected = sel,
+                    accent = tone,
+                    leadingDot = tone,
+                    onClick = { quality = if (sel) null else i + 1 },
                 )
             }
         }
@@ -166,9 +174,16 @@ fun FastEditSheet(
         Text("Goal: ${goal.roundToInt()} hours", style = MaterialTheme.typography.titleSmall)
         Slider(value = goal, onValueChange = { goal = it }, valueRange = 12f..72f, steps = 59)
         Text("Mood", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Visuals.moods.forEachIndexed { i, e ->
-                FilterChip(selected = mood == i, onClick = { mood = if (mood == i) null else i }, label = { Text(e) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Visuals.moodLabels.forEachIndexed { i, label ->
+                val sel = mood == i
+                SanoChoicePill(
+                    text = label,
+                    selected = sel,
+                    accent = Visuals.moodColor(i),
+                    leadingDot = Visuals.moodColor(i),
+                    onClick = { mood = if (sel) null else i },
+                )
             }
         }
         OutlinedTextField(

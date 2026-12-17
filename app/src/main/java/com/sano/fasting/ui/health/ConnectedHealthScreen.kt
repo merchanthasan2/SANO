@@ -78,11 +78,15 @@ import com.sano.fasting.health.HealthSyncCategory
 import com.sano.fasting.health.SamsungParsedData
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
-import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.HeroCard
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.KairoBrandCrest
+import com.sano.fasting.ui.components.KairoSyncConduit
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.theme.Brand
 import kotlinx.coroutines.launch
 
@@ -162,15 +166,15 @@ fun ConnectedHealthScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             LargeTopAppBar(
                 title = { Text("Connected health") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
                 windowInsets = WindowInsets(0),
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
             )
@@ -182,19 +186,23 @@ fun ConnectedHealthScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item {
-                HeroCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                HeroCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        KairoBrandCrest(size = 44.dp, animated = true)
+                        KairoSyncConduit(
+                            syncing = syncing || hasAnyGranted,
+                            accent = Brand.Mint,
+                            modifier = Modifier.weight(1f).height(20.dp).padding(horizontal = 10.dp),
+                        )
                         IconBadge(Icons.Rounded.HealthAndSafety, Brand.Mint, size = 44.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Google Health & Samsung Health", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text(
-                                "Private on-device sync · zero internet access",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Brand.MintSoft,
-                            )
-                        }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Google Health & Samsung Health", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(
+                        "Private on-device sync · zero internet access",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Brand.MintSoft,
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "Connect through Android Health Connect to exchange weight, hydration, meals and vitals with Google Health / Fit and Samsung Health — or import a Samsung Health export archive directly.",
@@ -213,7 +221,7 @@ fun ConnectedHealthScreen(
                             Pill(badgeText, Brand.Mint)
                             Spacer(Modifier.height(14.dp))
                             if (!s.healthConnectEnabled || !hasAnyGranted) {
-                                GradientButton(
+                                SanoPrimaryButton(
                                     text = if (syncing) "Syncing…" else "Connect Health Connect",
                                     onClick = {
                                         if (neededPermissions.isEmpty()) vm.toast("Enable at least one data category below")
@@ -224,7 +232,7 @@ fun ConnectedHealthScreen(
                                     enabled = !syncing,
                                 )
                             } else {
-                                GradientButton(
+                                SanoPrimaryButton(
                                     text = if (syncing) "Syncing…" else "Sync now",
                                     onClick = { vm.syncHealthConnectNow() },
                                     modifier = Modifier.fillMaxWidth(),
@@ -246,7 +254,7 @@ fun ConnectedHealthScreen(
                         HealthConnectStatus.UPDATE_REQUIRED -> {
                             Pill("Update required", Brand.Amber)
                             Spacer(Modifier.height(12.dp))
-                            GradientButton(
+                            SanoPrimaryButton(
                                 text = "Update Health Connect",
                                 onClick = { HealthConnectSync.openHealthConnectPlayStore(context) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -342,13 +350,13 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Sync,
                             Brand.Mint,
                             "Auto-sync",
-                            "Sync when opening Sano and push new logs automatically",
+                            "Sync when opening Kairo and push new logs automatically",
                             s.healthConnectAutoSync,
                         ) { v -> vm.updateSettings { it.copy(healthConnectAutoSync = v) } }
                         val dirLabel = when {
                             s.healthConnectImport && s.healthConnectExport -> "Two-way (import & export)"
-                            s.healthConnectImport -> "Import only (read into Sano)"
-                            s.healthConnectExport -> "Export only (write from Sano)"
+                            s.healthConnectImport -> "Import only (read into Kairo)"
+                            s.healthConnectExport -> "Export only (write from Kairo)"
                             else -> "Paused"
                         }
                         SettingRow(
@@ -377,7 +385,7 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Settings,
                             Brand.Lilac,
                             "Manage Health Connect permissions",
-                            "Review or revoke Sano's access in Android Health Connect",
+                            "Review or revoke Kairo's access in Android Health Connect",
                         ) {
                             if (!HealthConnectSync.openHealthConnectSettings(context)) {
                                 vm.toast("Could not open Health Connect settings")
@@ -410,7 +418,7 @@ fun ConnectedHealthScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Privacy guarantee", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Sano has no internet permission. Health Connect exchanges data strictly on-device, and imported records are stored in Sano's SQLCipher-encrypted database.",
+                                "Kairo has no internet permission. Health Connect exchanges data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -431,8 +439,8 @@ fun ConnectedHealthScreen(
             title = "Sync direction",
             options = listOf(
                 "Two-way (import & export)",
-                "Import only (read into Sano)",
-                "Export only (write from Sano)",
+                "Import only (read into Kairo)",
+                "Export only (write from Kairo)",
             ),
             selected = currentIdx,
             onDismiss = { showDirectionDialog = false },
@@ -462,7 +470,7 @@ fun ConnectedHealthScreen(
                         if (data.water.isNotEmpty()) append("• ${data.water.size} water logs\n")
                         if (data.meals.isNotEmpty()) append("• ${data.meals.size} meals\n")
                         if (data.vitals.isNotEmpty()) append("• ${data.vitals.size} vital readings\n")
-                        append("\nDuplicates already in Sano will be skipped automatically.")
+                        append("\nDuplicates already in Kairo will be skipped automatically.")
                     }
                 )
             },
