@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
@@ -78,9 +80,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -94,6 +98,7 @@ import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.body.BodyScreen
 import com.sano.fasting.ui.components.KairoAtmosphereBackdrop
+import com.sano.fasting.ui.components.KairoBrandCrest
 import com.sano.fasting.ui.fast.FastScreen
 import com.sano.fasting.ui.health.ConnectedHealthScreen
 import com.sano.fasting.ui.health.CycleScreen
@@ -111,6 +116,7 @@ import com.sano.fasting.ui.meds.MedsScreen
 import com.sano.fasting.ui.onboarding.OnboardingScreen
 import com.sano.fasting.ui.settings.SettingsScreen
 import com.sano.fasting.ui.setup.HealthSetupScreen
+import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import com.sano.fasting.ui.theme.SanoTheme
 
@@ -138,8 +144,21 @@ fun SanoRoot(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = settings ?: return
     var overlay by rememberSaveable { mutableStateOf(false) }
+    var showSplash by rememberSaveable { mutableStateOf(pendingAction == null && !locked) }
+    LaunchedEffect(showSplash, locked) {
+        if (locked) {
+            showSplash = false
+        } else if (showSplash) {
+            delay(740L)
+            showSplash = false
+        }
+    }
+    LaunchedEffect(s.autoCheckUpdates, s.updateSourceUrl) {
+        if (s.autoCheckUpdates) vm.checkForUpdates(manual = false)
+    }
+
     SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor) {
-        val dark = if (overlay) true else when (s.themeMode) {
+        val dark = if (overlay || showSplash) true else when (s.themeMode) {
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
@@ -158,6 +177,78 @@ fun SanoRoot(
             AnimatedVisibility(visible = locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
                 LockScreen(onUnlock)
             }
+            AnimatedVisibility(
+                visible = showSplash && !locked,
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(220)) + scaleOut(targetScale = 1.03f, animationSpec = tween(220)),
+            ) {
+                KairoSplashOverlay()
+            }
+        }
+    }
+}
+
+@Composable
+private fun KairoSplashOverlay() {
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { armed = true }
+    val scale by animateFloatAsState(
+        targetValue = if (armed) 1f else 0.78f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "splashCrestScale",
+    )
+    val textAlpha by animateFloatAsState(
+        targetValue = if (armed) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, delayMillis = 120, easing = FastOutSlowInEasing),
+        label = "splashTextAlpha",
+    )
+    val ringScale by animateFloatAsState(
+        targetValue = if (armed) 1.55f else 0.72f,
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+        label = "splashRingScale",
+    )
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (armed) 0f else 0.42f,
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+        label = "splashRingAlpha",
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF13221D), Color(0xFF0A110F)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(132.dp)
+                .graphicsLayer {
+                    scaleX = ringScale
+                    scaleY = ringScale
+                    alpha = ringAlpha
+                }
+                .clip(CircleShape)
+                .border(2.dp, Brand.Mint, CircleShape),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+                KairoBrandCrest(size = 96.dp, animated = true)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "KAIRO",
+                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 5.sp),
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha },
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "YOUR HEALTH RHYTHM",
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                color = Brand.MintSoft,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha },
+            )
         }
     }
 }

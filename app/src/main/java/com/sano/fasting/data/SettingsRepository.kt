@@ -98,6 +98,11 @@ data class UserSettings(
     val periodLengthDays: Int = 5,
     val remindPeriod: Boolean = false,
     val periodReminderDaysBefore: Int = 2,
+    // In-app updates
+    val updateSourceUrl: String = com.sano.fasting.update.AppUpdater.DEFAULT_SOURCE_URL,
+    val autoCheckUpdates: Boolean = true,
+    val lastUpdateCheckAt: Long = 0L,
+    val dismissedUpdateTag: String? = null,
 ) {
     val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
 }

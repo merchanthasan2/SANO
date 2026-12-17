@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="view" path="view/" />
     <cache-path name="capture" path="capture/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

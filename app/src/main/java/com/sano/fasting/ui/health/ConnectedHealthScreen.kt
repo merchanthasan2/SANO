@@ -418,7 +418,7 @@ fun ConnectedHealthScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Privacy guarantee", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Kairo has no internet permission. Health Connect exchanges data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database.",
+                                "Health Connect exchanges data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database. Network access is never used for health records (only optional app update checks).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -44,6 +44,11 @@ import com.sano.fasting.health.HealthSyncReport
 import com.sano.fasting.health.ReportStore
 import com.sano.fasting.health.SamsungHealthImporter
 import com.sano.fasting.health.SamsungParsedData
+import com.sano.fasting.update.AppUpdater
+import com.sano.fasting.update.ReleaseInfo
+import com.sano.fasting.update.UpdateCheckResult
+import com.sano.fasting.update.UpdateState
+import com.sano.fasting.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -399,6 +404,92 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             .onFailure { err ->
                 toast("Import failed: ${err.message ?: "unknown error"}")
             }
+    }
+
+    // ---- In-app updates ----
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    fun checkForUpdates(manual: Boolean = true) {
+        val current = _updateState.value
+        if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = settings.value ?: c.settings.current()
+            if (!manual) {
+                if (!s.autoCheckUpdates) return@launch
+                if (System.currentTimeMillis() - s.lastUpdateCheckAt < 12 * 3_600_000L) return@launch
+            }
+            _updateState.value = UpdateState.Checking
+            when (val res = AppUpdater.checkForUpdate(s.updateSourceUrl, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
+                is UpdateCheckResult.UpdateFound -> {
+                    _updateState.value = UpdateState.Available(res.info)
+                    updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+                    if (manual) toast("Kairo ${res.info.version} is available")
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    _updateState.value = UpdateState.UpToDate(res.version)
+                    updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+                    if (manual) toast("Kairo ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)} is up to date")
+                }
+                is UpdateCheckResult.Failed -> {
+                    _updateState.value = if (manual) {
+                        UpdateState.Error(res.message, res.fallbackUrl)
+                    } else {
+                        UpdateState.Idle
+                    }
+                    if (manual) toast("Update check failed: ${res.message}")
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(info: ReleaseInfo) {
+        val cur = _updateState.value
+        if (cur is UpdateState.Downloading) return
+        val apkUrl = info.apkUrl
+        if (apkUrl.isNullOrBlank()) {
+            AppUpdater.openExternalUrl(c.appContextForUi, info.pageUrl)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _updateState.value = UpdateState.Downloading(info, 0f, 0L, info.sizeBytes ?: -1L)
+            AppUpdater.downloadApk(
+                context = c.appContextForUi,
+                info = info,
+                currentVersion = BuildConfig.VERSION_NAME,
+                onProgress = { frac, read, total ->
+                    _updateState.value = UpdateState.Downloading(info, frac, read, total)
+                },
+            ).onSuccess { file ->
+                _updateState.value = UpdateState.ReadyToInstall(info, file)
+                if (AppUpdater.canRequestPackageInstalls(c.appContextForUi)) {
+                    AppUpdater.launchInstaller(c.appContextForUi, file)
+                } else {
+                    toast("Allow Kairo to install app updates in Android settings")
+                }
+            }.onFailure { err ->
+                _updateState.value = UpdateState.Error(err.message ?: "Download failed", info.pageUrl)
+                toast("Download failed: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    fun installDownloadedUpdate() {
+        val st = _updateState.value as? UpdateState.ReadyToInstall ?: return
+        if (!AppUpdater.canRequestPackageInstalls(c.appContextForUi)) {
+            AppUpdater.openInstallPermissionSettings(c.appContextForUi)
+        } else if (!AppUpdater.launchInstaller(c.appContextForUi, st.apkFile)) {
+            AppUpdater.openExternalUrl(c.appContextForUi, st.info.pageUrl)
+        }
+    }
+
+    fun dismissUpdateBanner(version: String) = updateSettings { it.copy(dismissedUpdateTag = version) }
+
+    fun setUpdateSourceUrl(rawUrl: String) {
+        val clean = rawUrl.trim().ifBlank { AppUpdater.DEFAULT_SOURCE_URL }
+        updateSettings { it.copy(updateSourceUrl = clean, dismissedUpdateTag = null) }
+        _updateState.value = UpdateState.Idle
+        checkForUpdates(manual = true)
     }
 
     fun deleteAllData() = viewModelScope.launch(Dispatchers.IO) {

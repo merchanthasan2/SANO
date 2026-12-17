@@ -11,14 +11,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -29,9 +36,11 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Folder
@@ -39,23 +48,29 @@ import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +90,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -99,13 +115,19 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoBrandCrest
+import com.sano.fasting.ui.components.LinearMeter
+import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.TextInputDialog
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.fast.PlanSheet
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.update.AppUpdater
+import com.sano.fasting.update.UpdateState
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -360,7 +382,7 @@ fun SettingsScreen(
                         vm.updateSettings { it.copy(secureScreen = v) }
                     }
                     SettingRow(Icons.Rounded.Shield, Brand.Teal, "Your data stays yours",
-                        "Encrypted on this device (AES-256 / SQLCipher, key in Android Keystore). Kairo has no internet permission — nothing is ever uploaded.", null)
+                        "Health data is encrypted on this device (AES-256 / SQLCipher, key in Android Keystore) and never uploaded. Network access is used solely for optional in-app update checks.", null)
                 }
             }
             item {
@@ -385,11 +407,155 @@ fun SettingsScreen(
                 }
             }
             item {
+                val updateState by vm.updateState.collectAsStateWithLifecycle()
+                var resumeTick by remember { mutableIntStateOf(0) }
+                LifecycleResumeEffect(Unit) { resumeTick++; onPauseOrDispose { } }
+                val canInstall = remember(resumeTick) { AppUpdater.canRequestPackageInstalls(context) }
+
+                Group("App updates") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(Icons.Rounded.SystemUpdateAlt, Brand.Mint, size = 38.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Version ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)}", style = MaterialTheme.typography.titleSmall)
+                                val sub = when (val st = updateState) {
+                                    UpdateState.Idle -> if (s.lastUpdateCheckAt > 0) "Last checked ${Format.dayTime(s.lastUpdateCheckAt)}" else "Check GitHub or your custom feed"
+                                    UpdateState.Checking -> "Checking for updates…"
+                                    is UpdateState.UpToDate -> "Up to date (v${AppUpdater.cleanVersion(st.checkedVersion)})"
+                                    is UpdateState.Available -> "Update available: v${st.info.version}"
+                                    is UpdateState.Downloading -> "Downloading v${st.info.version} (${(st.progress * 100).toInt()}%)"
+                                    is UpdateState.ReadyToInstall -> "Ready to install v${st.info.version}"
+                                    is UpdateState.Error -> st.message
+                                }
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = when (updateState) {
+                                        is UpdateState.Available, is UpdateState.ReadyToInstall -> Brand.Mint
+                                        is UpdateState.Error -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (updateState is UpdateState.Checking) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                        }
+
+                        when (val st = updateState) {
+                            is UpdateState.Available -> {
+                                Spacer(Modifier.height(10.dp))
+                                if (st.info.notes.isNotBlank()) {
+                                    Text(
+                                        st.info.notes.lines().take(3).joinToString("\n"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SanoPrimaryButton(
+                                        text = if (st.info.apkUrl != null) "Download & install" else "Open download",
+                                        onClick = { vm.downloadAndInstallUpdate(st.info) },
+                                        icon = Icons.Rounded.Download,
+                                        modifier = Modifier.weight(1f),
+                                        height = 44.dp,
+                                    )
+                                    SanoTonalButton(
+                                        text = "Web",
+                                        onClick = { AppUpdater.openExternalUrl(context, st.info.pageUrl) },
+                                        icon = Icons.Rounded.OpenInNew,
+                                        height = 44.dp,
+                                    )
+                                }
+                            }
+                            is UpdateState.Downloading -> {
+                                Spacer(Modifier.height(10.dp))
+                                LinearMeter(st.progress, Brand.Mint, height = 7.dp)
+                            }
+                            is UpdateState.ReadyToInstall -> {
+                                Spacer(Modifier.height(10.dp))
+                                if (!canInstall) {
+                                    SanoPrimaryButton(
+                                        text = "Allow app installs",
+                                        onClick = { AppUpdater.openInstallPermissionSettings(context) },
+                                        icon = Icons.Rounded.SystemUpdateAlt,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 44.dp,
+                                    )
+                                } else {
+                                    SanoPrimaryButton(
+                                        text = "Install Kairo v${st.info.version}",
+                                        onClick = { vm.installDownloadedUpdate() },
+                                        icon = Icons.Rounded.Download,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 44.dp,
+                                    )
+                                }
+                            }
+                            is UpdateState.Error -> {
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SanoTonalButton(
+                                        text = "Retry check",
+                                        onClick = { vm.checkForUpdates(manual = true) },
+                                        icon = Icons.Rounded.Refresh,
+                                        modifier = Modifier.weight(1f),
+                                        height = 42.dp,
+                                    )
+                                    SanoTonalButton(
+                                        text = "Open releases",
+                                        onClick = { AppUpdater.openExternalUrl(context, st.fallbackUrl ?: AppUpdater.fallbackPageUrl(s.updateSourceUrl)) },
+                                        icon = Icons.Rounded.OpenInNew,
+                                        accent = Brand.Sky,
+                                        height = 42.dp,
+                                    )
+                                }
+                            }
+                            else -> {
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SanoTonalButton(
+                                        text = "Check for updates",
+                                        onClick = { vm.checkForUpdates(manual = true) },
+                                        icon = Icons.Rounded.Refresh,
+                                        enabled = updateState !is UpdateState.Checking,
+                                        modifier = Modifier.weight(1f),
+                                        height = 42.dp,
+                                    )
+                                    SanoTonalButton(
+                                        text = "Web",
+                                        onClick = { AppUpdater.openExternalUrl(context, AppUpdater.fallbackPageUrl(s.updateSourceUrl)) },
+                                        icon = Icons.Rounded.OpenInNew,
+                                        accent = Brand.Sky,
+                                        height = 42.dp,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    SwitchRow(
+                        Icons.Rounded.Sync,
+                        Brand.Mint,
+                        "Auto-check on launch",
+                        "Checks quietly for new Kairo releases once every 12 hours",
+                        s.autoCheckUpdates,
+                    ) { v -> vm.updateSettings { it.copy(autoCheckUpdates = v) } }
+                    SettingRow(
+                        Icons.Rounded.Link,
+                        Brand.Sky,
+                        "Update source URL",
+                        if (s.updateSourceUrl == AppUpdater.DEFAULT_SOURCE_URL) "GitHub Releases (merchanthasan2/SANO)" else s.updateSourceUrl,
+                    ) { dialog = Dialog.Text("updateSource") }
+                }
+            }
+            item {
                 Group("About") {
                     ListItem(
                         leadingContent = { KairoBrandCrest(size = 38.dp, animated = true) },
                         headlineContent = { Text("Kairo ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
-                        supportingContent = { Text("Your health rhythm. 100% offline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        supportingContent = { Text("Your health rhythm. Private on-device storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                     SettingRow(Icons.Rounded.Info, Brand.Amber, "Health disclaimer", FastingStages.DISCLAIMER, null)
@@ -540,6 +706,13 @@ fun SettingsScreen(
                 }
                 dialog = null
             }
+            "updateSource" -> TextInputDialog(
+                "Update source URL",
+                s.updateSourceUrl,
+                "GitHub releases URL or custom JSON/webpage URL",
+                supporting = "Paste a GitHub repo/releases link, custom JSON manifest, or webpage URL. Leave blank to reset to Kairo GitHub Releases.",
+                onDismiss = { dialog = null },
+            ) { t -> vm.setUpdateSourceUrl(t); dialog = null }
             else -> TextInputDialog(
                 "Backup password", "", "New password", password = true,
                 supporting = "Backups will be encrypted (AES-256). Keep this password safe — without it a backup cannot be restored. Leave empty and save to turn encryption off.",

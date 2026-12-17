@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sano_forest">#1E4038</color>
-    <color name="sano_forest_dark">#0F241F</color>
-    <color name="sano_mint">#7CE8BE</color>
-    <color name="sano_bg_light">#F4F7F5</color>
-    <color name="sano_bg_dark">#0B1714</color>
+    <color name="kairo_obsidian">#0E1715</color>
+    <color name="kairo_slate">#152521</color>
+    <color name="kairo_mint">#5AD0AE</color>
+    <color name="kairo_teal">#0F6B57</color>
+    <color name="sano_forest">#0E1715</color>
+    <color name="sano_forest_dark">#09100E</color>
+    <color name="sano_mint">#5AD0AE</color>
+    <color name="sano_bg_light">#F5F7F6</color>
+    <color name="sano_bg_dark">#0B0F0E</color>
     <color name="white">#FFFFFF</color>
 </resources>

@@ -63,9 +63,10 @@ Requires Android 8.0 (API 26) or newer.
 - Eating-window-closing, meal, weigh-in (daily or weekly) and water reminders
 - Exact alarms that survive reboots, time-zone changes and app updates
 
-**Security and privacy**
-- No internet permission: nothing ever leaves the phone unless you export it
+**Security, privacy and updates**
+- All personal health data stays strictly on your phone — nothing is uploaded or synced to any cloud server
 - Database encrypted with SQLCipher (AES-256); the key is protected by the Android Keystore
+- Built-in in-app updater supporting GitHub Releases or any custom webpage / JSON update URL, with one-tap APK download & install
 - Optional app lock with fingerprint, face or screen lock, and a configurable timeout
 - Optional "hide in recent apps" (blocks screenshots)
 - Medical report files are encrypted individually (AES-256-GCM, Keystore-wrapped key) and only decrypted to the

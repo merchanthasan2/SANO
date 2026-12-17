@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Icon
@@ -56,11 +59,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sano.fasting.update.AppUpdater
+import com.sano.fasting.update.UpdateState
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReminderEntity
@@ -144,6 +150,8 @@ fun HomeScreen(
     val activeFast by vm.active.collectAsStateWithLifecycle()
     val completedFasts by vm.completed.collectAsStateWithLifecycle()
     val cycleSummary by vm.cycleSummary.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val nowMs by rememberNow(10_000L)
 
     var sheet by remember { mutableStateOf<HomeQuickSheet?>(null) }
@@ -197,6 +205,60 @@ fun HomeScreen(
                 SanoIconWell(Icons.Rounded.CalendarMonth, "Journal", onClick = openJournal)
                 SanoIconWell(Icons.Rounded.Sync, "Connected health", onClick = openConnectedHealth)
                 SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
+            }
+        }
+
+        val visibleUpdateBanner = when (val st = updateState) {
+            is UpdateState.Available -> st.info.version != s.dismissedUpdateTag
+            is UpdateState.Downloading, is UpdateState.ReadyToInstall -> true
+            else -> false
+        }
+        if (visibleUpdateBanner) {
+            item(key = "app_update_banner") {
+                SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = Brand.Mint, contentPadding = PaddingValues(14.dp)) {
+                    when (val st = updateState) {
+                        is UpdateState.Available -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconBadge(Icons.Rounded.SystemUpdateAlt, Brand.Mint, size = 36.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Kairo ${st.info.version} available", style = MaterialTheme.typography.titleSmall)
+                                    Text("Tap Update to download & install", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                SanoTonalButton(
+                                    text = "Update",
+                                    onClick = { vm.downloadAndInstallUpdate(st.info) },
+                                    icon = Icons.Rounded.Download,
+                                    accent = Brand.Mint,
+                                    height = 38.dp,
+                                )
+                                SanoIconWell(Icons.Rounded.Close, "Dismiss update", onClick = { vm.dismissUpdateBanner(st.info.version) })
+                            }
+                        }
+                        is UpdateState.Downloading -> {
+                            Text("Downloading Kairo ${st.info.version} (${(st.progress * 100).toInt()}%)", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(8.dp))
+                            LinearMeter(st.progress, Brand.Mint, height = 6.dp)
+                        }
+                        is UpdateState.ReadyToInstall -> {
+                            val canInstall = AppUpdater.canRequestPackageInstalls(context)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconBadge(Icons.Rounded.SystemUpdateAlt, Brand.Mint, size = 36.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Kairo ${st.info.version} ready", style = MaterialTheme.typography.titleSmall)
+                                    Text(if (canInstall) "Tap Install to apply update" else "Allow install permission to finish", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                SanoPrimaryButton(
+                                    text = if (canInstall) "Install" else "Allow",
+                                    onClick = { vm.installDownloadedUpdate() },
+                                    height = 38.dp,
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
             }
         }
 
