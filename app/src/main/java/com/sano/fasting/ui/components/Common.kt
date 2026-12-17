@@ -40,11 +40,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -162,7 +164,9 @@ fun HeroCard(
             .background(Sano.extras.hero, shape)
             .border(1.dp, rimBrush, shape),
     ) {
-        Column(Modifier.padding(contentPadding), content = content)
+        CompositionLocalProvider(LocalContentColor provides Sano.extras.heroContent) {
+            Column(Modifier.padding(contentPadding), content = content)
+        }
     }
 }
 

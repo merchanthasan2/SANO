@@ -3,6 +3,7 @@ package com.sano.fasting.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -234,7 +235,9 @@ fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, cont
         auraAccent = if (dark) Color(0x1EE09F4B) else Color(0x14C87D1E),
     )
     CompositionLocalProvider(LocalSanoExtras provides extras) {
-        MaterialTheme(colorScheme = colors, typography = SanoTypography, shapes = SanoShapes, content = content)
+        MaterialTheme(colorScheme = colors, typography = SanoTypography, shapes = SanoShapes) {
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        }
     }
 }
 

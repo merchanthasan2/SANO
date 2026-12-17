@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,15 +61,30 @@ import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 private const val TWO_PI = (2.0 * PI).toFloat()
 
-/** Continuous smooth infinite phase [0f..1f] running on Choreographer vsync (>= 24fps silky motion). */
+/** Quantizes a normalized [0f..1f] phase to [targetFps] discrete steps per period (minimum 12 steps). */
+internal fun quantizePhase(phase: Float, periodMs: Int, targetFps: Int = 24): Float {
+    val clamped = phase.coerceIn(0f, 1f)
+    val steps = ((periodMs / 1000f) * targetFps).toInt().coerceAtLeast(12)
+    return floor(clamped * steps) / steps
+}
+
+/** Quantizes [value] within [min]..[max] at [targetFps] discrete steps per period. */
+internal fun quantizeRange(value: Float, min: Float, max: Float, periodMs: Int, targetFps: Int = 24): Float {
+    val span = (max - min).coerceAtLeast(0.0001f)
+    val normalized = (value - min) / span
+    return min + (max - min) * quantizePhase(normalized, periodMs, targetFps)
+}
+
+/** Continuous smooth infinite phase [0f..1f] quantized to 24fps to avoid excessive draw invalidations. */
 @Composable
 fun rememberKairoPhase(periodMs: Int = 8000, label: String = "kairoPhase"): State<Float> {
     val transition = rememberInfiniteTransition(label = label)
-    return transition.animateFloat(
+    val raw = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -77,9 +93,12 @@ fun rememberKairoPhase(periodMs: Int = 8000, label: String = "kairoPhase"): Stat
         ),
         label = label,
     )
+    return remember(periodMs, raw) {
+        derivedStateOf { quantizePhase(raw.value, periodMs) }
+    }
 }
 
-/** Smooth breathing scale / glow oscillation running seamlessly in Reverse mode. */
+/** Smooth breathing scale / glow oscillation quantized to 24fps in Reverse mode. */
 @Composable
 fun rememberKairoPulse(
     periodMs: Int = 2600,
@@ -88,7 +107,7 @@ fun rememberKairoPulse(
     label: String = "kairoPulse",
 ): State<Float> {
     val transition = rememberInfiniteTransition(label = label)
-    return transition.animateFloat(
+    val raw = transition.animateFloat(
         initialValue = min,
         targetValue = max,
         animationSpec = infiniteRepeatable(
@@ -97,6 +116,9 @@ fun rememberKairoPulse(
         ),
         label = label,
     )
+    return remember(periodMs, min, max, raw) {
+        derivedStateOf { quantizeRange(raw.value, min, max, periodMs) }
+    }
 }
 
 /** Tactile spring press scale + micro elevation feel for buttons, pills and cards. */
@@ -214,7 +236,7 @@ fun KairoAtmosphereBackdrop(
     val phase1 by rememberKairoPhase(periodMs = 14000, label = "atmo1")
     val phase2 by rememberKairoPhase(periodMs = 19000, label = "atmo2")
     val particles = remember {
-        List(16) { i ->
+        List(10) { i ->
             ParticleSeed(
                 xFrac = ((i * 73 + 19) % 100) / 100f,
                 yOffset = ((i * 41 + 11) % 100) / 100f,
@@ -235,9 +257,9 @@ fun KairoAtmosphereBackdrop(
             .drawWithCache {
                 val w = size.width
                 val h = size.height
-                val r1 = (w * 0.85f).coerceAtLeast(1f)
-                val r2 = (w * 0.72f).coerceAtLeast(1f)
-                val r3 = (w * 0.68f).coerceAtLeast(1f)
+                val r1 = (w * 0.48f).coerceAtLeast(1f)
+                val r2 = (w * 0.42f).coerceAtLeast(1f)
+                val r3 = (w * 0.36f).coerceAtLeast(1f)
                 val b1 = Brush.radialGradient(listOf(c1Color, Color.Transparent), center = Offset.Zero, radius = r1)
                 val b2 = Brush.radialGradient(listOf(c2Color, Color.Transparent), center = Offset.Zero, radius = r2)
                 val b3 = Brush.radialGradient(listOf(c3Color, Color.Transparent), center = Offset.Zero, radius = r3)

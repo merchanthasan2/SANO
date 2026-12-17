@@ -90,7 +90,6 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.DecimalField
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.KairoAtmosphereBackdrop
 import com.sano.fasting.ui.components.KairoBrandCrest
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoChoicePill
@@ -200,16 +199,7 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
         )
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        KairoAtmosphereBackdrop(
-            accentPrimary = Sano.extras.auraPrimary,
-            accentSecondary = Sano.extras.auraAccent,
-            intensity = if (Sano.extras.isDark) 0.95f else 0.75f,
-        )
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             // Clean Top Navigation Bar
             Row(

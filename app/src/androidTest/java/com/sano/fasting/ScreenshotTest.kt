@@ -43,8 +43,16 @@ class ScreenshotTest {
     private val app get() = ApplicationProvider.getApplicationContext<SanoApp>()
     private val dir by lazy { File(app.getExternalFilesDir(null), "screens").apply { mkdirs() } }
 
+    private fun dismissSystemDialogs(): Boolean = runCatching {
+        val wait = device.findObject(By.text("Wait")) ?: return@runCatching false
+        wait.click()
+        true
+    }.getOrDefault(false)
+
     private fun shot(name: String, settle: Long = 1800) {
+        if (dismissSystemDialogs()) Thread.sleep(400)
         Thread.sleep(settle)
+        if (dismissSystemDialogs()) Thread.sleep(400)
         val bmp = instrumentation.uiAutomation.takeScreenshot() ?: return
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -53,43 +61,46 @@ class ScreenshotTest {
         runCatching { device.dumpWindowHierarchy(File(dir, "$name.xml")) }
     }
 
-    /** UI objects can go stale while lists animate, so look the node up again and retry. */
-    private fun tapText(text: String): Boolean {
+    private fun retryTap(action: () -> Boolean): Boolean {
         repeat(3) {
-            val ok = runCatching {
-                val o = device.wait(Until.findObject(By.text(text)), 4000) ?: return false
-                o.click()
-            }.isSuccess
-            if (ok) return true
+            if (action()) return true
+            dismissSystemDialogs()
             Thread.sleep(500)
         }
         return false
     }
 
-    private fun tapDesc(desc: String): Boolean {
-        repeat(3) {
-            val ok = runCatching {
-                val o = device.wait(Until.findObject(By.desc(desc)), 4000) ?: return false
-                o.click()
-            }.isSuccess
-            if (ok) return true
-            Thread.sleep(500)
-        }
-        return false
+    /** UI objects can go stale while lists animate, so look the node up again and retry. */
+    private fun tapText(text: String): Boolean = retryTap {
+        runCatching {
+            val o = device.wait(Until.findObject(By.text(text)), 4000) ?: return@runCatching false
+            o.click()
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun tapDesc(desc: String): Boolean = retryTap {
+        runCatching {
+            val o = device.wait(Until.findObject(By.desc(desc)), 4000) ?: return@runCatching false
+            o.click()
+            true
+        }.getOrDefault(false)
     }
 
     /** Bottom-bar tabs: the label text is the tappable node; pick the lowest match on screen. */
-    private fun tab(label: String): Boolean {
+    private fun tab(label: String): Boolean = retryTap {
         device.wait(Until.hasObject(By.text(label)), 4000)
         val ok = runCatching { device.findObjects(By.text(label)).maxByOrNull { it.visibleBounds.bottom }?.click() != null }.getOrDefault(false)
-        Thread.sleep(700); return ok
+        if (ok) Thread.sleep(700)
+        ok
     }
 
     /** Taps the lowest on-screen match (e.g. a card below a chip with the same label). */
-    private fun tapLowest(text: String): Boolean {
+    private fun tapLowest(text: String): Boolean = retryTap {
         device.wait(Until.hasObject(By.text(text)), 4000)
         val ok = runCatching { device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.bottom }?.click() != null }.getOrDefault(false)
-        Thread.sleep(900); return ok
+        if (ok) Thread.sleep(900)
+        ok
     }
 
     private fun swipeUp() {
@@ -100,6 +111,7 @@ class ScreenshotTest {
     fun captureScreens() {
         Configurator.getInstance().waitForIdleTimeout = 350L
         Configurator.getInstance().waitForSelectorTimeout = 2500L
+        dismissSystemDialogs()
         val c = app.container
         runBlocking {
             c.repository.clearAll()

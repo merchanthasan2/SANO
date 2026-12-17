@@ -171,7 +171,12 @@ fun SanoRoot(
                 isAppearanceLightNavigationBars = !dark
             }
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            KairoAtmosphereBackdrop(
+                accentPrimary = Sano.extras.auraPrimary,
+                accentSecondary = Sano.extras.auraAccent,
+                intensity = if (Sano.extras.isDark) 0.9f else 0.7f,
+            )
             if (!s.onboardingDone) OnboardingScreen(vm, s)
             else MainScaffold(vm, s, pendingAction, consumeAction, onOverlay = { overlay = it })
             AnimatedVisibility(visible = locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
@@ -293,12 +298,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
         if (pendingAction != null) consumeAction()
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        KairoAtmosphereBackdrop(
-            accentPrimary = Sano.extras.auraPrimary,
-            accentSecondary = Sano.extras.auraAccent,
-            intensity = if (Sano.extras.isDark) 0.9f else 0.7f,
-        )
+    Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = {

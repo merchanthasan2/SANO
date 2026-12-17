@@ -6,6 +6,8 @@ mkdir -p "$OUT"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant com.sano.fasting.debug android.permission.POST_NOTIFICATIONS || true
+adb shell settings put secure anr_show_background 0 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 timeout 20m adb shell am instrument -w -e class com.sano.fasting.ScreenshotTest \
   com.sano.fasting.debug.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "$OUT/instrumentation.log" || true
 adb pull /sdcard/Android/data/com.sano.fasting.debug/files/screens/. "$OUT/" || true
