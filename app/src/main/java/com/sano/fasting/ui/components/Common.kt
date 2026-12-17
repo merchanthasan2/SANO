@@ -633,6 +633,9 @@ fun DoseStatusRingButton(
 
     val overdueColor = MaterialTheme.colorScheme.error
     val neutralOutline = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    val checkInk = if (Sano.extras.isDark) Color(0xFF06291F) else Color.White
+    val skippedBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    val skippedInk = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
@@ -692,18 +695,18 @@ fun DoseStatusRingButton(
                     pathMeasure.getSegment(0f, pathMeasure.length * checkProgress, drawnPath, true)
                     drawPath(
                         drawnPath,
-                        color = if (Sano.extras.isDark) Color(0xFF06291F) else Color.White,
+                        color = checkInk,
                         style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
                 DoseVisualState.SKIPPED -> {
                     drawCircle(
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        color = skippedBg,
                         radius = r,
                         center = Offset(cx, cy),
                     )
                     drawLine(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = skippedInk,
                         start = Offset(cx - 4.5.dp.toPx(), cy),
                         end = Offset(cx + 4.5.dp.toPx(), cy),
                         strokeWidth = 2.dp.toPx(),
@@ -833,7 +836,7 @@ fun ClinicalRangeGauge(
         if (showBounds && (low != null || high != null)) {
             Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    text = low?.let { "Low < ${Format.decimal(it)}" } ?: "",
+                    text = low?.let { "Low < ${formatBound(it)}" } ?: "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -843,13 +846,18 @@ fun ClinicalRangeGauge(
                     color = Sano.extras.success,
                 )
                 Text(
-                    text = high?.let { "High > ${Format.decimal(it)}" } ?: "",
+                    text = high?.let { "High > ${formatBound(it)}" } ?: "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
+}
+
+private fun formatBound(v: Double): String {
+    val s = String.format(java.util.Locale.getDefault(), "%.2f", v)
+    return if (s.contains('.')) s.trimEnd('0').trimEnd('.') else s
 }
 
 /** Backwards-compatible alias delegating cleanly to [ClinicalRangeGauge]. */

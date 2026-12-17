@@ -168,6 +168,7 @@ fun DaypartHorizonBadge(
     }
     val phase = if (animated) rememberKairoPhase(periodMs = 6000, label = "daypart").value else 0f
     val pulse = if (animated) rememberKairoPulse(periodMs = 2800, min = 0.85f, max = 1.08f, label = "daypartPulse").value else 1f
+    val surfaceBg = MaterialTheme.colorScheme.surface
 
     Box(
         modifier = modifier
@@ -231,7 +232,7 @@ fun DaypartHorizonBadge(
                     drawCircle(color = accent, radius = unit * 0.55f, center = Offset(cx, cy - unit * 0.05f))
                     val offset = sin(phase * TWO_PI_F) * 1.dp.toPx()
                     drawLine(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = surfaceBg,
                         start = Offset(cx - unit * 1.25f, cy + unit * 0.24f),
                         end = Offset(cx + unit * 1.25f, cy + unit * 0.24f),
                         strokeWidth = 3.2.dp.toPx(),
