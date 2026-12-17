@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -657,77 +658,69 @@ fun DoseStatusRingButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(34.dp)) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val r = 13.5.dp.toPx()
+        Spacer(
+            Modifier
+                .size(34.dp)
+                .drawWithCache {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val r = 13.5.dp.toPx()
+                    val activeRingStroke = Stroke(2.2.dp.toPx())
+                    val checkStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val idleStroke = Stroke(width = 1.6.dp.toPx())
 
-            when (state) {
-                DoseVisualState.DUE_NOW -> {
-                    drawCircle(
-                        color = accent.copy(alpha = (0.34f / pulse).coerceIn(0.06f, 0.35f)),
-                        radius = r * pulse * 1.14f,
-                        center = Offset(cx, cy),
-                    )
-                    drawCircle(color = accent.copy(alpha = 0.14f), radius = r, center = Offset(cx, cy))
-                    drawCircle(color = accent, radius = r, center = Offset(cx, cy), style = Stroke(2.2.dp.toPx()))
-                    drawCircle(color = accent, radius = 3.5.dp.toPx(), center = Offset(cx, cy))
-                }
-                DoseVisualState.OVERDUE -> {
-                    drawCircle(
-                        color = overdueColor.copy(alpha = 0.24f),
-                        radius = r * pulse * 1.06f,
-                        center = Offset(cx, cy),
-                    )
-                    drawCircle(color = overdueColor.copy(alpha = 0.16f), radius = r, center = Offset(cx, cy))
-                    drawCircle(color = overdueColor, radius = r, center = Offset(cx, cy), style = Stroke(2.2.dp.toPx()))
-                    drawLine(overdueColor, Offset(cx, cy - 4.dp.toPx()), Offset(cx, cy + 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(overdueColor, radius = 1.2.dp.toPx(), center = Offset(cx, cy + 4.8.dp.toPx()))
-                }
-                DoseVisualState.TAKEN -> {
-                    drawCircle(color = accent, radius = r, center = Offset(cx, cy))
-                    checkPath.reset()
-                    checkPath.moveTo(cx - 5.2.dp.toPx(), cy + 0.3.dp.toPx())
-                    checkPath.lineTo(cx - 1.3.dp.toPx(), cy + 4.4.dp.toPx())
-                    checkPath.lineTo(cx + 5.8.dp.toPx(), cy - 4.2.dp.toPx())
-                    pathMeasure.setPath(checkPath, false)
-                    drawnPath.reset()
-                    pathMeasure.getSegment(0f, pathMeasure.length * checkProgress, drawnPath, true)
-                    drawPath(
-                        drawnPath,
-                        color = checkInk,
-                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
-                DoseVisualState.SKIPPED -> {
-                    drawCircle(
-                        color = skippedBg,
-                        radius = r,
-                        center = Offset(cx, cy),
-                    )
-                    drawLine(
-                        color = skippedInk,
-                        start = Offset(cx - 4.5.dp.toPx(), cy),
-                        end = Offset(cx + 4.5.dp.toPx(), cy),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-                DoseVisualState.UPCOMING -> {
-                    drawCircle(
-                        color = neutralOutline.copy(alpha = 0.25f),
-                        radius = r,
-                        center = Offset(cx, cy),
-                    )
-                    drawCircle(
-                        color = neutralOutline,
-                        radius = r,
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.6.dp.toPx()),
-                    )
-                }
-            }
-        }
+                    onDrawBehind {
+                        when (state) {
+                            DoseVisualState.DUE_NOW -> {
+                                drawCircle(
+                                    color = accent.copy(alpha = (0.34f / pulse).coerceIn(0.06f, 0.35f)),
+                                    radius = r * pulse * 1.14f,
+                                    center = Offset(cx, cy),
+                                )
+                                drawCircle(color = accent.copy(alpha = 0.14f), radius = r, center = Offset(cx, cy))
+                                drawCircle(color = accent, radius = r, center = Offset(cx, cy), style = activeRingStroke)
+                                drawCircle(color = accent, radius = 3.5.dp.toPx(), center = Offset(cx, cy))
+                            }
+                            DoseVisualState.OVERDUE -> {
+                                drawCircle(
+                                    color = overdueColor.copy(alpha = 0.24f),
+                                    radius = r * pulse * 1.06f,
+                                    center = Offset(cx, cy),
+                                )
+                                drawCircle(color = overdueColor.copy(alpha = 0.16f), radius = r, center = Offset(cx, cy))
+                                drawCircle(color = overdueColor, radius = r, center = Offset(cx, cy), style = activeRingStroke)
+                                drawLine(overdueColor, Offset(cx, cy - 4.dp.toPx()), Offset(cx, cy + 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                                drawCircle(overdueColor, radius = 1.2.dp.toPx(), center = Offset(cx, cy + 4.8.dp.toPx()))
+                            }
+                            DoseVisualState.TAKEN -> {
+                                drawCircle(color = accent, radius = r, center = Offset(cx, cy))
+                                checkPath.reset()
+                                checkPath.moveTo(cx - 5.2.dp.toPx(), cy + 0.3.dp.toPx())
+                                checkPath.lineTo(cx - 1.3.dp.toPx(), cy + 4.4.dp.toPx())
+                                checkPath.lineTo(cx + 5.8.dp.toPx(), cy - 4.2.dp.toPx())
+                                pathMeasure.setPath(checkPath, false)
+                                drawnPath.reset()
+                                pathMeasure.getSegment(0f, pathMeasure.length * checkProgress, drawnPath, true)
+                                drawPath(drawnPath, color = checkInk, style = checkStroke)
+                            }
+                            DoseVisualState.SKIPPED -> {
+                                drawCircle(color = skippedBg, radius = r, center = Offset(cx, cy))
+                                drawLine(
+                                    color = skippedInk,
+                                    start = Offset(cx - 4.5.dp.toPx(), cy),
+                                    end = Offset(cx + 4.5.dp.toPx(), cy),
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                            DoseVisualState.UPCOMING -> {
+                                drawCircle(color = neutralOutline.copy(alpha = 0.25f), radius = r, center = Offset(cx, cy))
+                                drawCircle(color = neutralOutline, radius = r, center = Offset(cx, cy), style = idleStroke)
+                            }
+                        }
+                    }
+                },
+        )
     }
 }
 
@@ -923,57 +916,73 @@ fun VitalSparkCard(
         if (statusLabel != null) {
             Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1)
         }
-        Spacer(Modifier.height(8.dp))
-        Canvas(Modifier.fillMaxWidth().height(34.dp)) {
-            val pts = if (series.size >= 2) series else listOf(0.5f, 0.5f)
-            val minV = pts.minOrNull() ?: 0f
-            val maxV = pts.maxOrNull() ?: 1f
-            val span = (maxV - minV).coerceAtLeast(0.001f)
-            val w = size.width
-            val h = size.height
-            val padY = 4.dp.toPx()
-            val usableH = (h - padY * 2f).coerceAtLeast(2f)
+    Spacer(Modifier.height(8.dp))
+        val fallbackSeries = remember { listOf(0.5f, 0.5f) }
+        val pts = if (series.size >= 2) series else fallbackSeries
+        val areaColors = remember(accent) { listOf(accent.copy(alpha = 0.24f), Color.Transparent) }
 
-            val offsets = pts.mapIndexed { i, v ->
-                val x = (i.toFloat() / (pts.size - 1)) * w
-                val norm = ((v - minV) / span).coerceIn(0f, 1f)
-                val y = padY + (1f - norm) * usableH
-                Offset(x, y)
-            }
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .drawWithCache {
+                    val minV = pts.minOrNull() ?: 0f
+                    val maxV = pts.maxOrNull() ?: 1f
+                    val span = (maxV - minV).coerceAtLeast(0.001f)
+                    val w = size.width
+                    val h = size.height
+                    val padY = 4.dp.toPx()
+                    val usableH = (h - padY * 2f).coerceAtLeast(2f)
+                    val lineStroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+                    val areaBrush = Brush.verticalGradient(areaColors)
 
-            linePath.reset()
-            areaPath.reset()
-            linePath.moveTo(offsets.first().x, offsets.first().y)
-            areaPath.moveTo(offsets.first().x, h)
-            areaPath.lineTo(offsets.first().x, offsets.first().y)
+                    linePath.reset()
+                    areaPath.reset()
+                    var prevX = 0f
+                    var prevY = 0f
+                    var lastX = 0f
+                    var lastY = 0f
+                    val denom = (pts.size - 1).coerceAtLeast(1)
 
-            for (i in 1 until offsets.size) {
-                val p0 = offsets[i - 1]
-                val p1 = offsets[i]
-                val midX = (p0.x + p1.x) / 2f
-                linePath.cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
-                areaPath.cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
-            }
-            areaPath.lineTo(offsets.last().x, h)
-            areaPath.close()
+                    for (i in pts.indices) {
+                        val x = (i.toFloat() / denom) * w
+                        val norm = ((pts[i] - minV) / span).coerceIn(0f, 1f)
+                        val y = padY + (1f - norm) * usableH
+                        if (i == 0) {
+                            linePath.moveTo(x, y)
+                            areaPath.moveTo(x, h)
+                            areaPath.lineTo(x, y)
+                        } else {
+                            val midX = (prevX + x) / 2f
+                            linePath.cubicTo(midX, prevY, midX, y, x, y)
+                            areaPath.cubicTo(midX, prevY, midX, y, x, y)
+                        }
+                        prevX = x
+                        prevY = y
+                        lastX = x
+                        lastY = y
+                    }
+                    areaPath.lineTo(lastX, h)
+                    areaPath.close()
+                    pathMeasure.setPath(linePath, false)
+                    val totalLen = pathMeasure.length
+                    val dotOuter = 5.dp.toPx()
+                    val dotInner = 2.8.dp.toPx()
 
-            val p = reveal.value
-            drawPath(
-                areaPath,
-                brush = Brush.verticalGradient(listOf(accent.copy(alpha = 0.24f * p), Color.Transparent)),
-            )
-
-            pathMeasure.setPath(linePath, false)
-            drawnLine.reset()
-            pathMeasure.getSegment(0f, pathMeasure.length * p, drawnLine, true)
-            drawPath(drawnLine, color = accent, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-
-            val last = offsets.last()
-            if (p > 0.85f) {
-                drawCircle(color = accent.copy(alpha = 0.28f), radius = 5.dp.toPx() * pulse, center = last)
-                drawCircle(color = accent, radius = 2.8.dp.toPx(), center = last)
-            }
-        }
+                    onDrawBehind {
+                        val p = reveal.value
+                        drawPath(areaPath, brush = areaBrush, alpha = p)
+                        drawnLine.reset()
+                        pathMeasure.getSegment(0f, totalLen * p, drawnLine, true)
+                        drawPath(drawnLine, color = accent, style = lineStroke)
+                        if (p > 0.85f) {
+                            val last = Offset(lastX, lastY)
+                            drawCircle(color = accent.copy(alpha = 0.28f), radius = dotOuter * pulse, center = last)
+                            drawCircle(color = accent, radius = dotInner, center = last)
+                        }
+                    }
+                },
+        )
     }
 }
 
@@ -992,48 +1001,68 @@ fun ProgressRing(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing), label = "ring")
+    val ringColors = remember(colors) { if (colors.size >= 2) colors + colors.first() else colors }
+
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = strokeWidth.toPx()
-            val inset = stroke / 2 + 4.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            val radius = arcSize.width / 2
-            val tickOuter = radius - stroke / 2 - 7.dp.toPx()
-            for (i in 0 until 60) {
-                val a = Math.toRadians(i * 6.0 - 90)
-                val len = if (i % 5 == 0) 7.dp.toPx() else 3.dp.toPx()
-                val start = Offset(center.x + (tickOuter - len) * cos(a).toFloat(), center.y + (tickOuter - len) * sin(a).toFloat())
-                val end = Offset(center.x + tickOuter * cos(a).toFloat(), center.y + tickOuter * sin(a).toFloat())
-                drawLine(
-                    tickColor.copy(alpha = if (i % 5 == 0) tickColor.alpha else tickColor.alpha * 0.45f),
-                    start, end, strokeWidth = 1.25.dp.toPx(), cap = StrokeCap.Round,
-                )
-            }
-            drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-            if (animated > 0f) {
-                val brush = if (colors.size >= 2) Brush.sweepGradient(colors + colors.first(), center) else null
-                rotate(-90f) {
-                    if (brush != null) {
-                        drawArc(brush, 0f, 360f * animated, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-                    } else {
-                        drawArc(colors.first(), 0f, 360f * animated, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val stroke = strokeWidth.toPx()
+                    val inset = stroke / 2 + 4.dp.toPx()
+                    val arcSize = Size((size.width - inset * 2).coerceAtLeast(1f), (size.height - inset * 2).coerceAtLeast(1f))
+                    val topLeft = Offset(inset, inset)
+                    val radius = arcSize.width / 2
+                    val tickOuter = radius - stroke / 2 - 7.dp.toPx()
+                    val baseTrackStroke = Stroke(stroke)
+                    val roundArcStroke = Stroke(stroke, cap = StrokeCap.Round)
+                    val sweepBrush = if (ringColors.size >= 2) Brush.sweepGradient(ringColors, center) else null
+                    val majorLen = 7.dp.toPx()
+                    val minorLen = 3.dp.toPx()
+                    val tickW = 1.25.dp.toPx()
+
+                    onDrawBehind {
+                        for (i in 0 until 60) {
+                            val a = Math.toRadians(i * 6.0 - 90)
+                            val cosA = cos(a).toFloat()
+                            val sinA = sin(a).toFloat()
+                            val len = if (i % 5 == 0) majorLen else minorLen
+                            drawLine(
+                                tickColor.copy(alpha = if (i % 5 == 0) tickColor.alpha else tickColor.alpha * 0.45f),
+                                Offset(center.x + (tickOuter - len) * cosA, center.y + (tickOuter - len) * sinA),
+                                Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
+                                strokeWidth = tickW,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = baseTrackStroke)
+                        if (animated > 0f) {
+                            rotate(-90f) {
+                                if (sweepBrush != null) {
+                                    drawArc(sweepBrush, 0f, 360f * animated, false, topLeft, arcSize, style = roundArcStroke)
+                                } else {
+                                    drawArc(colors.first(), 0f, 360f * animated, false, topLeft, arcSize, style = roundArcStroke)
+                                }
+                            }
+                        }
+                        for (i in markers.indices) {
+                            val f = markers[i]
+                            if (f in 0.001f..0.999f) {
+                                val a = Math.toRadians(360.0 * f - 90)
+                                val pos = Offset(center.x + radius * cos(a).toFloat(), center.y + radius * sin(a).toFloat())
+                                drawCircle(if (f <= animated) Color.White.copy(alpha = 0.9f) else tickColor, radius = stroke * 0.16f, center = pos)
+                            }
+                        }
+                        if (animated > 0f) {
+                            val a = Math.toRadians(360.0 * animated - 90)
+                            val pos = Offset(center.x + radius * cos(a).toFloat(), center.y + radius * sin(a).toFloat())
+                            drawCircle(colors.last().copy(alpha = 0.35f), radius = stroke * 0.48f, center = pos)
+                            drawCircle(Color.White, radius = stroke * 0.30f, center = pos)
+                            drawCircle(colors.last(), radius = stroke * 0.17f, center = pos)
+                        }
                     }
-                }
-            }
-            markers.filter { it in 0.001f..0.999f }.forEach { f ->
-                val a = Math.toRadians(360.0 * f - 90)
-                val pos = Offset(center.x + radius * cos(a).toFloat(), center.y + radius * sin(a).toFloat())
-                drawCircle(if (f <= animated) Color.White.copy(alpha = 0.9f) else tickColor, radius = stroke * 0.16f, center = pos)
-            }
-            if (animated > 0f) {
-                val a = Math.toRadians(360.0 * animated - 90)
-                val pos = Offset(center.x + radius * cos(a).toFloat(), center.y + radius * sin(a).toFloat())
-                drawCircle(colors.last().copy(alpha = 0.35f), radius = stroke * 0.48f, center = pos)
-                drawCircle(Color.White, radius = stroke * 0.30f, center = pos)
-                drawCircle(colors.last(), radius = stroke * 0.17f, center = pos)
-            }
-        }
+                },
+        )
         content()
     }
 }

@@ -77,6 +77,14 @@ fun LineChart(
     val reveal = remember(points) { Animatable(0f) }
     LaunchedEffect(points) { reveal.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
 
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
+    val fillColors = remember(color) { listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)) }
+    val linePath = remember { Path() }
+    val fillPath = remember { Path() }
+    val secLinePath = remember { Path() }
+    val normalLabelStyle = labelStyle.copy(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+    val goalLabelStyle = labelStyle.copy(color = goalColor, fontWeight = FontWeight.Bold)
+
     val bandColor = MaterialTheme.colorScheme.primary
     val values = points.map { it.value } + secondary.map { it.value } + listOfNotNull(goal, band?.first, band?.second)
     var minV = values.min(); var maxV = values.max()
@@ -126,49 +134,48 @@ fun LineChart(
         if (band != null && (band.first != null || band.second != null)) {
             val top = g.y(band.second ?: maxV); val bottom = g.y(band.first ?: minV)
             drawRect(bandColor.copy(alpha = 0.09f), Offset(g.left, top), Size(g.right - g.left, bottom - top))
-            val bl = measurer.measure("Normal range", labelStyle.copy(color = bandColor.copy(alpha = 0.8f)))
+            val bl = measurer.measure("Normal range", normalLabelStyle)
             drawText(bl, topLeft = Offset(g.left + 6.dp.toPx(), top + 2.dp.toPx()))
         }
         // goal
         if (goal != null) {
             val y = g.y(goal)
-            drawLine(goalColor, Offset(g.left, y), Offset(g.right, y), strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
-            val gl = measurer.measure("Goal", labelStyle.copy(color = goalColor, fontWeight = FontWeight.Bold))
+            drawLine(goalColor, Offset(g.left, y), Offset(g.right, y), strokeWidth = 1.5.dp.toPx(), pathEffect = dashEffect)
+            val gl = measurer.measure("Goal", goalLabelStyle)
             drawText(gl, topLeft = Offset(g.right - gl.size.width, y - gl.size.height - 2.dp.toPx()))
         }
         // line
         val pts = points.map { Offset(g.x(it.time), g.y(it.value)) }
         val clipRight = g.left + (g.right - g.left) * reveal.value + 2
-        val line = Path().apply {
-            moveTo(pts[0].x, pts[0].y)
-            for (i in 1 until pts.size) {
-                val p0 = pts[i - 1]; val p1 = pts[i]; val mx = (p0.x + p1.x) / 2
-                cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
-            }
+        val lineStroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        linePath.reset()
+        linePath.moveTo(pts[0].x, pts[0].y)
+        for (i in 1 until pts.size) {
+            val p0 = pts[i - 1]; val p1 = pts[i]; val mx = (p0.x + p1.x) / 2
+            linePath.cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
         }
-        val fill = Path().apply {
-            addPath(line)
-            lineTo(pts.last().x, g.bottom); lineTo(pts.first().x, g.bottom); close()
-        }
+        fillPath.reset()
+        fillPath.addPath(linePath)
+        fillPath.lineTo(pts.last().x, g.bottom)
+        fillPath.lineTo(pts.first().x, g.bottom)
+        fillPath.close()
         if (secondary.isNotEmpty()) {
             val sp = secondary.map { Offset(g.x(it.time), g.y(it.value)) }
-            val sl = Path().apply {
-                moveTo(sp[0].x, sp[0].y)
-                for (i in 1 until sp.size) {
-                    val p0 = sp[i - 1]; val p1 = sp[i]; val mx = (p0.x + p1.x) / 2
-                    cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
-                }
+            secLinePath.reset()
+            secLinePath.moveTo(sp[0].x, sp[0].y)
+            for (i in 1 until sp.size) {
+                val p0 = sp[i - 1]; val p1 = sp[i]; val mx = (p0.x + p1.x) / 2
+                secLinePath.cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
             }
             clipRect(right = clipRight) {
-                if (sp.size > 1) drawPath(sl, secondaryColor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (sp.size > 1) drawPath(secLinePath, secondaryColor, style = lineStroke)
                 if (sp.size <= 40) sp.forEach { drawCircle(surface, 4.dp.toPx(), it); drawCircle(secondaryColor, 2.5.dp.toPx(), it) }
             }
             drawCircle(secondaryColor, 5.dp.toPx(), sp.last())
         }
         clipRect(right = clipRight) {
-            if (secondary.isEmpty()) drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)), startY = g.top, endY = g.bottom))
-            if (pts.size > 1) drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (secondary.isEmpty()) drawPath(fillPath, Brush.verticalGradient(fillColors, startY = g.top, endY = g.bottom))
+            if (pts.size > 1) drawPath(linePath, color, style = lineStroke)
             if (pts.size <= 40) pts.forEach { drawCircle(surface, 4.dp.toPx(), it); drawCircle(color, 2.5.dp.toPx(), it) }
         }
         drawCircle(color.copy(alpha = 0.25f), 9.dp.toPx(), pts.last())
@@ -202,9 +209,12 @@ fun BarChart(
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val selectedLabelStyle = labelStyle.copy(fontWeight = FontWeight.Bold)
     val valueStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val goalColor = MaterialTheme.colorScheme.tertiary
+    val reversedColors = remember(colors) { colors.reversed() }
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
     var selected by remember(values) { mutableStateOf(highlight) }
     val grow = remember(values) { Animatable(0f) }
     LaunchedEffect(values) { grow.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
@@ -230,10 +240,10 @@ fun BarChart(
             drawRoundRect(track, Offset(left, top), Size(barW, bottom - top), CornerRadius(barW / 2))
             val h = (bottom - top) * (v / maxV) * grow.value
             if (h > 0.5f) {
-                val brush = Brush.verticalGradient(colors.reversed(), startY = bottom - h, endY = bottom)
+                val brush = Brush.verticalGradient(reversedColors, startY = bottom - h, endY = bottom)
                 drawRoundRect(brush, Offset(left, bottom - h), Size(barW, h), CornerRadius(barW / 2), alpha = if (i == selected) 1f else 0.6f)
             }
-            val l = measurer.measure(labels.getOrElse(i) { "" }, if (i == selected) labelStyle.copy(fontWeight = FontWeight.Bold) else labelStyle)
+            val l = measurer.measure(labels.getOrElse(i) { "" }, if (i == selected) selectedLabelStyle else labelStyle)
             drawText(l, topLeft = Offset(cx - l.size.width / 2f, size.height - l.size.height))
             if (i == selected) {
                 val t = measurer.measure(valueLabel(v), valueStyle)
@@ -242,8 +252,7 @@ fun BarChart(
         }
         if (goal != null && goal > 0f) {
             val y = bottom - (bottom - top) * (goal / maxV)
-            drawLine(goalColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+            drawLine(goalColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(), pathEffect = dashEffect)
         }
     }
 }

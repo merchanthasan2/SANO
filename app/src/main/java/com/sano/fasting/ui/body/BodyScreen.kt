@@ -258,7 +258,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                             Text(Format.weightDelta(d, units), style = MaterialTheme.typography.labelLarge,
                                 color = if (d <= 0) Sano.extras.success else Sano.extras.warning)
                         }
-                        IconButton(onClick = { deleteWeight = w }) { Icon(Icons.Rounded.Delete, "Delete", tint = MaterialTheme.colorScheme.outline) }
+                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteWeight = w }, tint = MaterialTheme.colorScheme.outline)
                     }
                 }
             }
@@ -277,7 +277,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { deleteMeasure = m }) { Icon(Icons.Rounded.Delete, "Delete", tint = MaterialTheme.colorScheme.outline) }
+                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteMeasure = m }, tint = MaterialTheme.colorScheme.outline)
                     }
                 }
             }

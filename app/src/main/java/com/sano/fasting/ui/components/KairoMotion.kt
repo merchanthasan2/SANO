@@ -21,7 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
@@ -37,9 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -169,7 +171,7 @@ fun Modifier.kairoMaterialSurface(
         .border(0.9.dp, rimBrush, shape)
 }
 
-/** Diagonal animated specular light glint sweeping smoothly across hero buttons & badges. */
+/** Diagonal animated specular light glint sweeping smoothly across hero buttons & badges (zero per-frame allocations). */
 fun Modifier.kairoSpecularSweep(
     enabled: Boolean = true,
     periodMs: Int = 4600,
@@ -177,29 +179,30 @@ fun Modifier.kairoSpecularSweep(
 ): Modifier = composed {
     if (!enabled) return@composed this
     val phase by rememberKairoPhase(periodMs = periodMs, label = "specularSweep")
-    this.drawWithContent {
-        drawContent()
-        // Sweep happens actively in the first 35% of each period, leaving calm pause between glints
-        val window = (phase / 0.35f).coerceIn(0f, 1.2f)
-        if (phase < 0.35f && size.width > 0f && size.height > 0f) {
-            val sweepX = -size.width * 0.45f + window * (size.width * 1.9f)
-            val width = size.width * 0.42f
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        sheenColor.copy(alpha = 0.18f),
-                        Color.Transparent,
-                    ),
-                    start = Offset(sweepX - width, 0f),
-                    end = Offset(sweepX + width, size.height),
-                ),
-            )
+    val sheenColors = remember(sheenColor) {
+        listOf(Color.Transparent, sheenColor.copy(alpha = 0.18f), Color.Transparent)
+    }
+    this.drawWithCache {
+        val bandW = (size.width * 0.84f).coerceAtLeast(1f)
+        val bandBrush = Brush.linearGradient(
+            colors = sheenColors,
+            start = Offset.Zero,
+            end = Offset(bandW, size.height),
+        )
+        onDrawWithContent {
+            drawContent()
+            if (phase < 0.35f && size.width > 0f && size.height > 0f) {
+                val window = (phase / 0.35f).coerceIn(0f, 1.2f)
+                val shiftX = -bandW * 0.6f + window * (size.width + bandW * 0.9f)
+                translate(left = shiftX) {
+                    drawRect(brush = bandBrush, topLeft = Offset.Zero, size = Size(bandW, size.height))
+                }
+            }
         }
     }
 }
 
-/** Living multi-layer radial aura backdrop with slow bioluminescent drifting motes. */
+/** Living multi-layer radial aura backdrop with slow bioluminescent drifting motes (zero per-frame shader allocations). */
 @Composable
 fun KairoAtmosphereBackdrop(
     modifier: Modifier = Modifier,
@@ -222,70 +225,56 @@ fun KairoAtmosphereBackdrop(
             )
         }
     }
-    Canvas(modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
+    val c1Color = accentPrimary.copy(alpha = (accentPrimary.alpha * intensity).coerceIn(0f, 0.55f))
+    val c2Color = accentSecondary.copy(alpha = (accentSecondary.alpha * intensity).coerceIn(0f, 0.45f))
+    val c3Color = accentPrimary.copy(alpha = (accentPrimary.alpha * 0.55f * intensity).coerceIn(0f, 0.35f))
 
-        val a1 = phase1 * TWO_PI
-        val a2 = phase2 * TWO_PI
+    Spacer(
+        modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val r1 = (w * 0.85f).coerceAtLeast(1f)
+                val r2 = (w * 0.72f).coerceAtLeast(1f)
+                val r3 = (w * 0.68f).coerceAtLeast(1f)
+                val b1 = Brush.radialGradient(listOf(c1Color, Color.Transparent), center = Offset.Zero, radius = r1)
+                val b2 = Brush.radialGradient(listOf(c2Color, Color.Transparent), center = Offset.Zero, radius = r2)
+                val b3 = Brush.radialGradient(listOf(c3Color, Color.Transparent), center = Offset.Zero, radius = r3)
 
-        val c1 = Offset(
-            x = w * (0.28f + 0.16f * cos(a1)),
-            y = h * (0.18f + 0.09f * sin(a1)),
-        )
-        val c2 = Offset(
-            x = w * (0.76f + 0.14f * sin(a2)),
-            y = h * (0.42f + 0.12f * cos(a2)),
-        )
-        val c3 = Offset(
-            x = w * (0.45f + 0.12f * cos(a2 + 1.4f)),
-            y = h * (0.82f + 0.08f * sin(a1 + 0.9f)),
-        )
+                onDrawBehind {
+                    if (w <= 0f || h <= 0f) return@onDrawBehind
+                    val a1 = phase1 * TWO_PI
+                    val a2 = phase2 * TWO_PI
 
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(accentPrimary.copy(alpha = (accentPrimary.alpha * intensity).coerceIn(0f, 0.55f)), Color.Transparent),
-                center = c1,
-                radius = w * 0.85f,
-            ),
-            radius = w * 0.85f,
-            center = c1,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(accentSecondary.copy(alpha = (accentSecondary.alpha * intensity).coerceIn(0f, 0.45f)), Color.Transparent),
-                center = c2,
-                radius = w * 0.72f,
-            ),
-            radius = w * 0.72f,
-            center = c2,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(accentPrimary.copy(alpha = (accentPrimary.alpha * 0.55f * intensity).coerceIn(0f, 0.35f)), Color.Transparent),
-                center = c3,
-                radius = w * 0.68f,
-            ),
-            radius = w * 0.68f,
-            center = c3,
-        )
+                    translate(left = w * (0.28f + 0.16f * cos(a1)), top = h * (0.18f + 0.09f * sin(a1))) {
+                        drawCircle(brush = b1, radius = r1, center = Offset.Zero)
+                    }
+                    translate(left = w * (0.76f + 0.14f * sin(a2)), top = h * (0.42f + 0.12f * cos(a2))) {
+                        drawCircle(brush = b2, radius = r2, center = Offset.Zero)
+                    }
+                    translate(left = w * (0.45f + 0.12f * cos(a2 + 1.4f)), top = h * (0.82f + 0.08f * sin(a1 + 0.9f))) {
+                        drawCircle(brush = b3, radius = r3, center = Offset.Zero)
+                    }
 
-        if (showParticles) {
-            particles.forEachIndexed { idx, p ->
-                val yFrac = ((p.yOffset - phase1 * p.speed + 2f) % 1f)
-                val xWobble = sin(a2 + idx) * p.drift
-                val cx = ((p.xFrac + xWobble).coerceIn(0.03f, 0.97f)) * w
-                val cy = yFrac * h
-                val twinkle = 0.55f + 0.45f * sin(a1 * 2f + idx)
-                drawCircle(
-                    color = accentPrimary.copy(alpha = (p.alpha * twinkle * intensity).coerceIn(0.04f, 0.45f)),
-                    radius = p.radiusDp.dp.toPx(),
-                    center = Offset(cx, cy),
-                )
-            }
-        }
-    }
+                    if (showParticles) {
+                        for (idx in particles.indices) {
+                            val p = particles[idx]
+                            val yFrac = ((p.yOffset - phase1 * p.speed + 2f) % 1f)
+                            val xWobble = sin(a2 + idx) * p.drift
+                            val cx = ((p.xFrac + xWobble).coerceIn(0.03f, 0.97f)) * w
+                            val cy = yFrac * h
+                            val twinkle = 0.55f + 0.45f * sin(a1 * 2f + idx)
+                            drawCircle(
+                                color = accentPrimary.copy(alpha = (p.alpha * twinkle * intensity).coerceIn(0.04f, 0.45f)),
+                                radius = p.radiusDp.dp.toPx(),
+                                center = Offset(cx, cy),
+                            )
+                        }
+                    }
+                }
+            },
+    )
 }
 
 private data class ParticleSeed(
@@ -349,7 +338,6 @@ fun KairoCelebrationBurst(
         val maxR = size.minDimension * 0.65f
         val alpha = (1f - p).coerceIn(0f, 1f)
 
-        // Expanding shockwave halo ring
         drawCircle(
             color = accent.copy(alpha = alpha * 0.45f),
             radius = maxR * (0.2f + p * 0.85f),
@@ -400,86 +388,76 @@ fun KairoWaterWave(
     val bubblePhase by rememberKairoPhase(periodMs = 4800, label = "waterBubble")
     val wavePath = remember { Path() }
     val clipRectPath = remember { Path() }
+    val fillColors = remember(color) { listOf(color.copy(alpha = 0.78f), color.copy(alpha = 0.50f)) }
 
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        val r = cornerRadius.toPx()
+    Spacer(
+        modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val fillBrush = Brush.verticalGradient(fillColors, startY = 0f, endY = h.coerceAtLeast(1f))
+            onDrawBehind {
+                if (w <= 0f || h <= 0f) return@onDrawBehind
+                val r = cornerRadius.toPx()
 
-        clipRectPath.reset()
-        clipRectPath.addRoundRect(
-            androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, CornerRadius(r, r)),
-        )
+                clipRectPath.reset()
+                clipRectPath.addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(r, r)))
 
-        clipPath(clipRectPath) {
-            drawRect(color.copy(alpha = 0.08f))
-            if (level > 0.01f) {
-                val waterY = h * (1f - level)
-                val amp = if (level in 0.04f..0.96f) (h * 0.048f).coerceIn(3f, 11f) else 1.5f
-                val step = (w / 18f).coerceAtLeast(4f)
+                clipPath(clipRectPath) {
+                    drawRect(color.copy(alpha = 0.08f))
+                    if (level > 0.01f) {
+                        val waterY = h * (1f - level)
+                        val amp = if (level in 0.04f..0.96f) (h * 0.048f).coerceIn(3f, 11f) else 1.5f
+                        val step = (w / 18f).coerceAtLeast(4f)
 
-                // Back secondary wave
-                wavePath.reset()
-                wavePath.moveTo(0f, h)
-                var x = 0f
-                while (x <= w + step) {
-                    val theta = (x / w) * TWO_PI * 1.15f - wavePhase * TWO_PI
-                    val y = waterY + sin(theta + 1.2f) * (amp * 0.85f)
-                    wavePath.lineTo(x, y)
-                    x += step
-                }
-                wavePath.lineTo(w, h)
-                wavePath.close()
-                drawPath(wavePath, color = color.copy(alpha = 0.34f))
+                        wavePath.reset()
+                        wavePath.moveTo(0f, h)
+                        var x = 0f
+                        while (x <= w + step) {
+                            val theta = (x / w) * TWO_PI * 1.15f - wavePhase * TWO_PI
+                            val y = waterY + sin(theta + 1.2f) * (amp * 0.85f)
+                            wavePath.lineTo(x, y)
+                            x += step
+                        }
+                        wavePath.lineTo(w, h)
+                        wavePath.close()
+                        drawPath(wavePath, color = color.copy(alpha = 0.34f))
 
-                // Front luminous wave
-                wavePath.reset()
-                wavePath.moveTo(0f, h)
-                x = 0f
-                while (x <= w + step) {
-                    val theta = (x / w) * TWO_PI * 1.3f + wavePhase * TWO_PI
-                    val y = waterY + sin(theta) * amp
-                    wavePath.lineTo(x, y)
-                    x += step
-                }
-                wavePath.lineTo(w, h)
-                wavePath.close()
-                drawPath(
-                    wavePath,
-                    brush = Brush.verticalGradient(
-                        listOf(color.copy(alpha = 0.78f), color.copy(alpha = 0.50f)),
-                        startY = waterY - amp,
-                        endY = h,
-                    ),
-                )
+                        wavePath.reset()
+                        wavePath.moveTo(0f, h)
+                        x = 0f
+                        while (x <= w + step) {
+                            val theta = (x / w) * TWO_PI * 1.3f + wavePhase * TWO_PI
+                            val y = waterY + sin(theta) * amp
+                            wavePath.lineTo(x, y)
+                            x += step
+                        }
+                        wavePath.lineTo(w, h)
+                        wavePath.close()
+                        drawPath(wavePath, brush = fillBrush)
 
-                // Rising micro-bubbles inside the filled water column
-                if (showBubbles && level > 0.16f) {
-                    for (i in 0 until 5) {
-                        val bFrac = ((bubblePhase + i * 0.21f) % 1f)
-                        val bx = w * (0.18f + i * 0.16f) + sin(bFrac * TWO_PI + i) * 4.dp.toPx()
-                        val by = h - bFrac * (h - waterY - amp)
-                        if (by > waterY + amp) {
-                            drawCircle(
-                                color = Color.White.copy(alpha = (1f - bFrac) * 0.45f),
-                                radius = (1.6f + (i % 2) * 0.9f).dp.toPx(),
-                                center = Offset(bx, by),
-                            )
+                        if (showBubbles && level > 0.16f) {
+                            for (i in 0 until 5) {
+                                val bFrac = ((bubblePhase + i * 0.21f) % 1f)
+                                val bx = w * (0.18f + i * 0.16f) + sin(bFrac * TWO_PI + i) * 4.dp.toPx()
+                                val by = h - bFrac * (h - waterY - amp)
+                                if (by > waterY + amp) {
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = (1f - bFrac) * 0.45f),
+                                        radius = (1.6f + (i % 2) * 0.9f).dp.toPx(),
+                                        center = Offset(bx, by),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 /**
- * Multi-layer kinetic fasting Chronograph ring:
- * - 60 precision micro-ticks around perimeter
- * - Breathing glow halo when fast is active
- * - Gradient progress arc with luminous comet tip & orbiting spore particle
- * - Glowing metabolic stage beads along circumference
+ * Multi-layer kinetic fasting Chronograph ring (cached shaders & strokes for silky zero-allocation frames).
  */
 @Composable
 fun KairoChronographOrb(
@@ -500,149 +478,130 @@ fun KairoChronographOrb(
     )
     val pulse by rememberKairoPulse(periodMs = 2800, min = 0.94f, max = 1.06f, label = "chronoPulse")
     val orbitPhase by rememberKairoPhase(periodMs = 9500, label = "chronoOrbit")
-    val effectiveColors = colors.ifEmpty { listOf(Brand.Teal, Brand.Mint) }
+    val effectiveColors = remember(colors) { colors.ifEmpty { listOf(Brand.Teal, Brand.Mint) } }
     val glowColor = if (reached) Brand.Amber else effectiveColors.last()
 
-    Canvas(modifier) {
-        val strokePx = stroke.toPx()
-        val inset = strokePx / 2f + 10.dp.toPx()
-        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-        if (arcSize.width <= 0f || arcSize.height <= 0f) return@Canvas
-        val topLeft = Offset(inset, inset)
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val radius = arcSize.width / 2f
+    Spacer(
+        modifier.drawWithCache {
+            val strokePx = stroke.toPx()
+            val inset = strokePx / 2f + 10.dp.toPx()
+            val arcSize = Size((size.width - inset * 2f).coerceAtLeast(1f), (size.height - inset * 2f).coerceAtLeast(1f))
+            val topLeft = Offset(inset, inset)
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = arcSize.width / 2f
 
-        // 1. Living breathing aura behind ring when active
-        if (active) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glowColor.copy(alpha = 0.18f * pulse),
-                        Color.Transparent,
-                    ),
-                    center = Offset(cx, cy),
-                    radius = (size.minDimension / 2f) * pulse,
-                ),
-                radius = (size.minDimension / 2f) * pulse,
-                center = Offset(cx, cy),
-            )
-        }
-
-        // 2. Clockwork outer perimeter ticks (60 crisp precision marks)
-        val outerR = radius + strokePx * 0.72f
-        for (i in 0 until 60) {
-            val angleRad = (-90.0 + i * 6.0) * (PI / 180.0)
-            val isMajor = i % 5 == 0
-            val len = if (isMajor) 5.dp.toPx() else 2.5.dp.toPx()
-            val start = Offset(cx + cos(angleRad).toFloat() * outerR, cy + sin(angleRad).toFloat() * outerR)
-            val end = Offset(cx + cos(angleRad).toFloat() * (outerR - len), cy + sin(angleRad).toFloat() * (outerR - len))
-            drawLine(
-                color = if (isMajor) tickColor.copy(alpha = tickColor.alpha * 1.7f) else tickColor,
-                start = start,
-                end = end,
-                strokeWidth = if (isMajor) 1.5.dp.toPx() else 0.9.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-        }
-
-        // 3. Base track
-        drawArc(
-            color = trackColor,
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(strokePx, cap = StrokeCap.Round),
-        )
-
-        // 4. Stage milestone beads along ring
-        stageFractions.forEach { frac ->
-            val deg = -90.0 + frac.coerceIn(0f, 1f) * 360.0
-            val rad = deg * (PI / 180.0)
-            val bx = cx + cos(rad).toFloat() * radius
-            val by = cy + sin(rad).toFloat() * radius
-            val passed = animProgress >= frac
-            drawCircle(
-                color = if (passed) Color.White.copy(alpha = 0.9f) else tickColor,
-                radius = if (passed) 3.dp.toPx() else 2.dp.toPx(),
-                center = Offset(bx, by),
-            )
-        }
-
-        // 5. Gradient arc + halo bloom + luminous comet tip
-        if (animProgress > 0.005f) {
-            val sweep = animProgress * 360f
-            val sweepBrush = Brush.sweepGradient(
-                colorStops = effectiveColors.mapIndexed { idx, color ->
-                    val stop = if (effectiveColors.size == 1) 1f else idx.toFloat() / (effectiveColors.size - 1)
-                    stop to color
-                }.toTypedArray(),
-                center = Offset(cx, cy),
+            val baseStroke = Stroke(strokePx, cap = StrokeCap.Round)
+            val bloomStroke = Stroke(strokePx * 1.45f, cap = StrokeCap.Round)
+            val stops = effectiveColors.mapIndexed { idx, c ->
+                (if (effectiveColors.size == 1) 1f else idx.toFloat() / (effectiveColors.size - 1)) to c
+            }.toTypedArray()
+            val sweepBrush = Brush.sweepGradient(colorStops = stops, center = Offset(cx, cy))
+            val haloBrush = Brush.radialGradient(
+                colors = listOf(glowColor.copy(alpha = 0.20f), Color.Transparent),
+                center = Offset.Zero,
+                radius = (size.minDimension / 2f).coerceAtLeast(1f),
             )
 
-            // Soft bloom halo stroke under main arc
-            if (active) {
+            onDrawBehind {
+                if (arcSize.width <= 1f || arcSize.height <= 1f) return@onDrawBehind
+
+                if (active) {
+                    translate(cx, cy) {
+                        drawCircle(
+                            brush = haloBrush,
+                            radius = (size.minDimension / 2f) * pulse,
+                            center = Offset.Zero,
+                        )
+                    }
+                }
+
+                val outerR = radius + strokePx * 0.72f
+                val majorTickW = 1.5.dp.toPx()
+                val minorTickW = 0.9.dp.toPx()
+                val majorTickLen = 5.dp.toPx()
+                val minorTickLen = 2.5.dp.toPx()
+                for (i in 0 until 60) {
+                    val angleRad = (-90.0 + i * 6.0) * (PI / 180.0)
+                    val cosA = cos(angleRad).toFloat()
+                    val sinA = sin(angleRad).toFloat()
+                    val isMajor = i % 5 == 0
+                    val len = if (isMajor) majorTickLen else minorTickLen
+                    drawLine(
+                        color = if (isMajor) tickColor.copy(alpha = tickColor.alpha * 1.7f) else tickColor,
+                        start = Offset(cx + cosA * outerR, cy + sinA * outerR),
+                        end = Offset(cx + cosA * (outerR - len), cy + sinA * (outerR - len)),
+                        strokeWidth = if (isMajor) majorTickW else minorTickW,
+                        cap = StrokeCap.Round,
+                    )
+                }
+
                 drawArc(
-                    color = glowColor.copy(alpha = 0.25f * pulse),
+                    color = trackColor,
                     startAngle = -90f,
-                    sweepAngle = sweep,
+                    sweepAngle = 360f,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(strokePx * 1.45f, cap = StrokeCap.Round),
+                    style = baseStroke,
                 )
-            }
 
-            rotate(degrees = -90f, pivot = Offset(cx, cy)) {
-                drawArc(
-                    brush = sweepBrush,
-                    startAngle = 0f,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(strokePx, cap = StrokeCap.Round),
-                )
-            }
+                for (idx in stageFractions.indices) {
+                    val frac = stageFractions[idx]
+                    val rad = (-90.0 + frac.coerceIn(0f, 1f) * 360.0) * (PI / 180.0)
+                    val passed = animProgress >= frac
+                    drawCircle(
+                        color = if (passed) Color.White.copy(alpha = 0.9f) else tickColor,
+                        radius = if (passed) 3.dp.toPx() else 2.dp.toPx(),
+                        center = Offset(cx + cos(rad).toFloat() * radius, cy + sin(rad).toFloat() * radius),
+                    )
+                }
 
-            // Luminous comet head at exact arc endpoint
-            val tipRad = (-90.0 + sweep) * (PI / 180.0)
-            val tipX = cx + cos(tipRad).toFloat() * radius
-            val tipY = cy + sin(tipRad).toFloat() * radius
-            if (active) {
-                drawCircle(
-                    color = glowColor.copy(alpha = 0.35f * pulse),
-                    radius = strokePx * 0.65f,
-                    center = Offset(tipX, tipY),
-                )
-            }
-            drawCircle(
-                color = Color.White,
-                radius = strokePx * 0.24f,
-                center = Offset(tipX, tipY),
-            )
-        }
+                if (animProgress > 0.005f) {
+                    val sweep = animProgress * 360f
+                    if (active) {
+                        drawArc(
+                            color = glowColor.copy(alpha = 0.25f * pulse),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = bloomStroke,
+                        )
+                    }
+                    rotate(degrees = -90f, pivot = Offset(cx, cy)) {
+                        drawArc(
+                            brush = sweepBrush,
+                            startAngle = 0f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = baseStroke,
+                        )
+                    }
 
-        // 6. Subtle orbiting energy spore on outer circumference while active
-        if (active) {
-            val orbitR = radius + strokePx * 0.85f
-            val sporeRad = (orbitPhase * 360.0 - 90.0) * (PI / 180.0)
-            val sx = cx + cos(sporeRad).toFloat() * orbitR
-            val sy = cy + sin(sporeRad).toFloat() * orbitR
-            drawCircle(
-                color = glowColor.copy(alpha = 0.32f),
-                radius = 5.dp.toPx(),
-                center = Offset(sx, sy),
-            )
-            drawCircle(
-                color = glowColor,
-                radius = 2.2.dp.toPx(),
-                center = Offset(sx, sy),
-            )
-        }
-    }
+                    val tipRad = (-90.0 + sweep) * (PI / 180.0)
+                    val tipX = cx + cos(tipRad).toFloat() * radius
+                    val tipY = cy + sin(tipRad).toFloat() * radius
+                    if (active) {
+                        drawCircle(color = glowColor.copy(alpha = 0.35f * pulse), radius = strokePx * 0.65f, center = Offset(tipX, tipY))
+                    }
+                    drawCircle(color = Color.White, radius = strokePx * 0.24f, center = Offset(tipX, tipY))
+                }
+
+                if (active) {
+                    val orbitR = radius + strokePx * 0.85f
+                    val sporeRad = (orbitPhase * 360.0 - 90.0) * (PI / 180.0)
+                    val sx = cx + cos(sporeRad).toFloat() * orbitR
+                    val sy = cy + sin(sporeRad).toFloat() * orbitR
+                    drawCircle(color = glowColor.copy(alpha = 0.32f), radius = 5.dp.toPx(), center = Offset(sx, sy))
+                    drawCircle(color = glowColor, radius = 2.2.dp.toPx(), center = Offset(sx, sy))
+                }
+            }
+        },
+    )
 }
 
 /** Animated glowing conduit showing active on-device health sync flow. */

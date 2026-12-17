@@ -106,8 +106,8 @@ class ScreenshotTest {
         var scenario = ActivityScenario.launch(MainActivity::class.java)
         shot("01_onboarding_welcome", 3000)
         tapText("Get started"); shot("02_onboarding_plan")
-        tapText("Next"); shot("03_onboarding_profile")
-        tapText("Next"); shot("04_onboarding_reminders")
+        tapText("Continue"); shot("03_onboarding_profile")
+        tapText("Continue"); shot("04_onboarding_reminders")
         scenario.close()
 
         seed()
@@ -152,7 +152,7 @@ class ScreenshotTest {
         repeat(4) { device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 20) }
         if (tapLowest("Blood pressure")) { shot("37_vital_bp", 3000); device.pressBack(); Thread.sleep(800) }
         if (tapText("Glucose")) { Thread.sleep(1500); dump("d_glucose"); shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tapText("Log a full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("Log full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
         tab("Today"); Thread.sleep(600)
         if (tapDesc("Settings")) {
             shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")

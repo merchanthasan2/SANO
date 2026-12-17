@@ -263,12 +263,8 @@ fun CycleScreen(
                         if (monthOffset != 0) {
                             TextButton(onClick = { monthOffset = 0 }) { Text("Today") }
                         }
-                        IconButton(onClick = { monthOffset-- }) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month")
-                        }
-                        IconButton(onClick = { monthOffset++ }) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
-                        }
+                        SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month", onClick = { monthOffset-- })
+                        SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month", onClick = { monthOffset++ })
                     }
 
                     Spacer(Modifier.height(8.dp))

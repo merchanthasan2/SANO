@@ -630,7 +630,7 @@ fun ReportDetailScreen(vm: SanoViewModel, id: Long, onBack: () -> Unit, openLab:
                                 Text("${Health.number(r.value, dec)} ${r.unit} · range ${Health.range(lo, hi, dec)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             AssessmentPill(Health.lab(r))
-                            IconButton(onClick = { openLab(labKey(r)) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Trend for ${r.name}") }
+                            SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Trend for ${r.name}", onClick = { openLab(labKey(r)) })
                         }
                     }
                 }

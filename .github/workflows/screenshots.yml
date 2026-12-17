@@ -3,7 +3,7 @@ name: Emulator screenshots
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Build Sano"]
+    workflows: ["Build Kairo"]
     types: [completed]
     branches: [main]
 

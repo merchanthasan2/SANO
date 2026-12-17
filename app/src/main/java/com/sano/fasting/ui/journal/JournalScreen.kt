@@ -69,6 +69,7 @@ import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import java.time.DayOfWeek
@@ -132,13 +133,13 @@ fun JournalScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                        SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Journal", style = MaterialTheme.typography.headlineMedium)
                         Text("Daily meals, weight & activity log", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                    SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
                 }
             }
             item {
@@ -233,14 +234,12 @@ private fun CalendarCard(
     val partial = Sano.extras.warning
     SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onMonth(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
+            SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month", onClick = { onMonth(month.minusMonths(1)) })
             Text(
                 month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { onMonth(month.plusMonths(1)) }, enabled = month < YearMonth.now()) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
-            }
+            SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month", onClick = { onMonth(month.plusMonths(1)) }, enabled = month < YearMonth.now())
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             DayOfWeek.values().forEach { d ->
