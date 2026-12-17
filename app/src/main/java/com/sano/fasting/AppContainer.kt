@@ -53,7 +53,9 @@ class AppContainer(context: Context) {
             runCatching { reportStore.sweep(repository.allReportFiles().map { it.fileId }.toSet()) }
         }
         appScope.launch {
-            val health = combine(repository.medications, repository.labResults, repository.reports) { m, l, r -> HealthSchedule(m, l, r) }
+            val health = combine(repository.medications, repository.labResults, repository.reports, repository.reminders) { m, l, r, rem ->
+                HealthSchedule(m, l, r, rem)
+            }
             combine(settings.settings, repository.activeFast, repository.lastCompletedFast, health) { s, a, l, h -> SyncState(s, a, l, h) }
                 .collectLatest { controller.sync(it.settings, it.active, it.last, it.health) }
         }
@@ -134,7 +136,7 @@ class FastingController(
 
     suspend fun sync() = sync(
         settings.current(), repository.getActiveFast(), repository.getLastCompletedFast(),
-        HealthSchedule(repository.getMeds(), repository.getLabs(), repository.getReports()),
+        HealthSchedule(repository.getMeds(), repository.getLabs(), repository.getReports(), repository.getReminders()),
     )
 
     suspend fun sync(s: com.sano.fasting.data.UserSettings, active: FastEntity?, last: FastEntity?, health: HealthSchedule) {

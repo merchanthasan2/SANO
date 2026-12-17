@@ -67,8 +67,8 @@ enum class HealthArea(
         fun forLabGroup(g: LabGroup): HealthArea = entries.firstOrNull { g in it.labGroups } ?: CHECKUPS
         fun forVital(t: VitalType): HealthArea = entries.first { t in it.vitalTypes }
 
-        /** What a fresh install starts with: the fasting essentials. */
-        val CORE: Set<HealthArea> = setOf(FASTING, MEALS, WATER, WEIGHT)
+        /** What a fresh install starts with: the core personal health essentials. */
+        val CORE: Set<HealthArea> = setOf(MEDICINES, BLOOD_PRESSURE, WATER, WEIGHT)
     }
 }
 

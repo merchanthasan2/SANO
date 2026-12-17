@@ -16,6 +16,7 @@ import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.VitalEntity
@@ -124,21 +125,21 @@ class ScreenshotTest {
         }
         shot("09_setup_done", 1200); dump("d_setup_done")
         tapText("Let's go")
-        shot("10_fast_dark", 3000)
-        swipeUp(); shot("11_fast_dark_scrolled")
-        swipeUp(); shot("12_fast_dark_bottom")
-        tab("Journal"); shot("20_journal_dark")
-        swipeUp(); shot("21_journal_dark_scrolled")
+        shot("10_today_dark", 3000)
+        swipeUp(); shot("11_today_dark_scrolled")
+        swipeUp(); shot("12_today_dark_bottom")
+        tab("Meds"); shot("20_meds_dark")
+        swipeUp(); shot("21_meds_dark_scrolled")
+        if (tapText("Reminders (4)")) { shot("22_reminders_dark") }
         tab("Body"); shot("30_body_dark")
         swipeUp(); shot("31_body_dark_scrolled")
         swipeUp(); shot("32_body_dark_bottom")
         tab("Insights"); shot("40_insights_dark")
         swipeUp(); shot("41_insights_dark_scrolled")
         swipeUp(); shot("42_insights_dark_bottom")
-        tab("Fast"); Thread.sleep(800); dump("d_fast")
-        if (tapText("End fast")) { shot("13_end_fast_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tapText("16:8")) { shot("14_plan_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tab("Journal") && tapText("Log meal")) { shot("22_meal_sheet"); device.pressBack(); Thread.sleep(800) }
+        tab("Today"); Thread.sleep(800); dump("d_today")
+        if (tapText("Add medicine")) { shot("13_med_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (tapText("Add reminder")) { shot("14_reminder_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tab("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
         tab("Health"); shot("25_health_dark", 3500)
         swipeUp(); shot("26_health_dark_2")
@@ -152,7 +153,7 @@ class ScreenshotTest {
         if (tapLowest("Blood pressure")) { shot("37_vital_bp", 3000); device.pressBack(); Thread.sleep(800) }
         if (tapText("Glucose")) { Thread.sleep(1500); dump("d_glucose"); shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("Log a full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
-        tab("Fast"); Thread.sleep(600)
+        tab("Today"); Thread.sleep(600)
         if (tapDesc("Settings")) {
             shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")
         }
@@ -160,8 +161,8 @@ class ScreenshotTest {
 
         runBlocking { c.settings.update { it.copy(themeMode = ThemeMode.LIGHT) } }
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        shot("60_fast_light", 3000)
-        tab("Journal"); shot("61_journal_light")
+        shot("60_today_light", 3000)
+        tab("Meds"); shot("61_meds_light")
         tab("Body"); shot("62_body_light")
         tab("Insights"); shot("63_insights_light")
         tab("Health"); shot("64_health_light")
@@ -256,9 +257,14 @@ class ScreenshotTest {
         c.repository.saveReport(ReportEntity(time = at(200, 11), title = "Ultrasound abdomen", category = "Imaging / scan", provider = "Sunrise Hospital"), emptyList(), emptyList())
 
         val created = at(20, 6)
-        val metformin = c.repository.saveMed(MedicationEntity(name = "Metformin", dose = "500 mg", purpose = "Diabetes", times = "480,1200", instructions = "With food", createdAt = created))
-        val levo = c.repository.saveMed(MedicationEntity(name = "Levothyroxine", dose = "50 mcg", purpose = "Thyroid", times = "390", instructions = "Empty stomach", createdAt = created))
-        c.repository.saveMed(MedicationEntity(name = "Vitamin D3", dose = "2000 IU", purpose = "Vitamin / supplement", times = "780", instructions = "With food", createdAt = created))
+        val levo = c.repository.saveMed(MedicationEntity(name = "Levothyroxine", dose = "50 mcg", purpose = "Thyroid", times = "420", instructions = "Empty stomach", createdAt = created))
+        val metformin = c.repository.saveMed(MedicationEntity(name = "Metformin", dose = "500 mg", purpose = "Diabetes", times = "510,1200", instructions = "With food", createdAt = created))
+        c.repository.saveMed(MedicationEntity(name = "Vitamin D3", dose = "2000 IU", purpose = "Vitamin / supplement", times = "780", instructions = "With lunch", createdAt = created))
+        c.repository.saveMed(MedicationEntity(name = "Rosuvastatin", dose = "10 mg", purpose = "Cholesterol", times = "1320", instructions = "At bedtime", createdAt = created))
+        c.repository.saveReminder(ReminderEntity(title = "Blood pressure check", kind = "vital", frequency = "daily", minuteOfDay = 8 * 60 + 30))
+        c.repository.saveReminder(ReminderEntity(title = "Weekly weigh-in", kind = "habit", frequency = "weekly", minuteOfDay = 7 * 60 + 30, daysOfWeek = "1,4"))
+        c.repository.saveReminder(ReminderEntity(title = "HbA1c blood test", kind = "test", frequency = "monthly", minuteOfDay = 9 * 60, dayOfMonth = 15))
+        c.repository.saveReminder(ReminderEntity(title = "Annual full-body check-up", kind = "test", frequency = "yearly", minuteOfDay = 10 * 60, dayOfMonth = 10, monthOfYear = 1))
         for (d in 7L downTo 1L) {
             val day = today.minusDays(d).toEpochDay()
             c.repository.setDose(levo, day, 390, true)

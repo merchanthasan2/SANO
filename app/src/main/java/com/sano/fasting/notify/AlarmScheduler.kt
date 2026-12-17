@@ -10,7 +10,9 @@ import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.targetMillis
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
+import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
@@ -22,11 +24,12 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** Health data the scheduler needs for medication and check-up reminders. */
+/** Health data the scheduler needs for medication, test, and custom health reminders. */
 data class HealthSchedule(
     val medications: List<MedicationEntity> = emptyList(),
     val labResults: List<LabResultEntity> = emptyList(),
     val reports: List<ReportEntity> = emptyList(),
+    val reminders: List<ReminderEntity> = emptyList(),
 )
 
 /** Computes and (re)schedules every alarm from the current state. Safe to call as often as needed. */
@@ -35,6 +38,7 @@ object AlarmScheduler {
     const val EXTRA_STAGE = "stage"
     const val EXTRA_SLOT = "slot"
     const val EXTRA_DAY = "day"
+    const val EXTRA_REMINDER_ID = "reminder_id"
 
     const val TYPE_FAST_END_SOON = "fast_end_soon"
     const val TYPE_FAST_END = "fast_end"
@@ -47,11 +51,12 @@ object AlarmScheduler {
     const val TYPE_WATER = "water"
     const val TYPE_MEDS = "meds"
     const val TYPE_CHECKUP = "checkup"
+    const val TYPE_CUSTOM_REMINDER = "custom_reminder"
 
     private val fixedCodes = mapOf(
         TYPE_FAST_END_SOON to 101, TYPE_FAST_END to 102, TYPE_EATING_CLOSING to 103, TYPE_FAST_START to 104,
         TYPE_FIRST_MEAL to 105, TYPE_LAST_MEAL to 106, TYPE_WEIGH_IN to 107, TYPE_WATER to 108,
-        TYPE_MEDS to 109, TYPE_CHECKUP to 110,
+        TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111,
     )
     private fun stageCode(i: Int) = 120 + i
 
@@ -102,14 +107,21 @@ object AlarmScheduler {
             if (s.remindFastStart) want(TYPE_FAST_START, fixedCodes.getValue(TYPE_FAST_START), nextDaily(s.fastStartMinuteOfDay, now))
         }
         if (s.remindMeals) {
-            want(TYPE_FIRST_MEAL, fixedCodes.getValue(TYPE_FIRST_MEAL), nextDaily(s.firstMealMinuteOfDay, now))
-            want(TYPE_LAST_MEAL, fixedCodes.getValue(TYPE_LAST_MEAL), nextDaily(s.lastMealMinuteOfDay, now))
+            CadenceSchedule.nextOccurrence(s.mealCadence, s.firstMealMinuteOfDay, s.mealDayOfWeek.toString(), s.mealDayOfMonth, s.mealMonthOfYear, now)
+                ?.let { want(TYPE_FIRST_MEAL, fixedCodes.getValue(TYPE_FIRST_MEAL), it) }
+            CadenceSchedule.nextOccurrence(s.mealCadence, s.lastMealMinuteOfDay, s.mealDayOfWeek.toString(), s.mealDayOfMonth, s.mealMonthOfYear, now)
+                ?.let { want(TYPE_LAST_MEAL, fixedCodes.getValue(TYPE_LAST_MEAL), it) }
         }
         if (s.remindWeighIn) {
-            val at = if (s.weighInWeekly) nextWeekly(s.weighInDayOfWeek, s.weighInMinuteOfDay, now) else nextDaily(s.weighInMinuteOfDay, now)
-            want(TYPE_WEIGH_IN, fixedCodes.getValue(TYPE_WEIGH_IN), at)
+            val cadence = if (s.weighInWeekly && s.weighInCadence == "daily") "weekly" else s.weighInCadence
+            CadenceSchedule.nextOccurrence(cadence, s.weighInMinuteOfDay, s.weighInDayOfWeek.toString(), s.weighInDayOfMonth, s.weighInMonthOfYear, now)
+                ?.let { want(TYPE_WEIGH_IN, fixedCodes.getValue(TYPE_WEIGH_IN), it) }
         }
-        if (s.remindWater) want(TYPE_WATER, fixedCodes.getValue(TYPE_WATER), nextWater(s.waterIntervalHours, now))
+        if (s.remindWater) {
+            val at = if (s.waterCadence == "daily") nextWater(s.waterIntervalHours, now)
+            else CadenceSchedule.nextOccurrence(s.waterCadence, s.waterReminderMinuteOfDay, s.waterDayOfWeek.toString(), s.waterDayOfMonth, s.waterMonthOfYear, now)
+            if (at != null) want(TYPE_WATER, fixedCodes.getValue(TYPE_WATER), at)
+        }
         if (s.remindMeds) Health.nextDose(health.medications, now)?.let { (at, slot) ->
             want(TYPE_MEDS, fixedCodes.getValue(TYPE_MEDS), at) {
                 putExtra(EXTRA_SLOT, slot)
@@ -117,6 +129,15 @@ object AlarmScheduler {
             }
         }
         if (s.remindCheckups) nextCheckupReminder(s, health, now)?.let { want(TYPE_CHECKUP, fixedCodes.getValue(TYPE_CHECKUP), it) }
+        health.reminders.mapNotNull { r -> CadenceSchedule.nextForReminder(r, now)?.let { r to it } }
+            .minByOrNull { it.second }
+            ?.let { (r, at) ->
+                want(TYPE_CUSTOM_REMINDER, fixedCodes.getValue(TYPE_CUSTOM_REMINDER), at) {
+                    putExtra(EXTRA_REMINDER_ID, r.id)
+                    putExtra(EXTRA_SLOT, r.minuteOfDay)
+                    putExtra(EXTRA_DAY, Format.localDate(at).toEpochDay())
+                }
+            }
 
         val am = context.getSystemService(AlarmManager::class.java)
         val allCodes = fixedCodes.values + FastingStages.all.indices.map { stageCode(it) }
@@ -146,14 +167,15 @@ object AlarmScheduler {
 
     private fun zone() = ZoneId.systemDefault()
 
-    /** Due date at 10:00; while something stays overdue, a gentle reminder at most once a week. */
+    /** Due date at configured time; repeats per checkup cadence (daily/weekly/monthly/yearly) while overdue. */
     private fun nextCheckupReminder(s: UserSettings, health: HealthSchedule, now: Long): Long? {
         val first = Health.dueItems(health.labResults, health.reports, s.lastTested, s.trackedAreas?.let { HealthProfile.tracked(s) }).firstOrNull() ?: return null
-        val at10 = { t: Long -> Format.localDate(t).atTime(10, 0).atZone(zone()).toInstant().toEpochMilli() }
-        val due = at10(first.dueTime)
+        val h = s.checkupMinuteOfDay / 60
+        val m = s.checkupMinuteOfDay % 60
+        val atTime = { t: Long -> Format.localDate(t).atTime(h, m).atZone(zone()).toInstant().toEpochMilli() }
+        val due = atTime(first.dueTime)
         if (due > now) return due
-        val weekAfterLast = at10(s.lastCheckupReminderAt + 7 * 24 * HOUR)
-        return maxOf(weekAfterLast, nextDaily(10 * 60, now))
+        return CadenceSchedule.nextOccurrence(s.checkupCadence, s.checkupMinuteOfDay, s.checkupDayOfWeek.toString(), s.checkupDayOfMonth, s.checkupMonthOfYear, now)
     }
 
     fun nextDaily(minuteOfDay: Int, now: Long): Long {

@@ -1,5 +1,6 @@
 package com.sano.fasting.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -48,6 +49,14 @@ data class MedicationEntity(
     val remind: Boolean = true,
     val active: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
+    /** "daily", "weekly", "monthly", "yearly", or "as_needed". */
+    @ColumnInfo(defaultValue = "'daily'") val frequency: String = "daily",
+    /** Comma-separated ISO weekdays 1..7 (Mon..Sun) when frequency is "weekly". */
+    @ColumnInfo(defaultValue = "''") val daysOfWeek: String = "",
+    /** Day of month (1..31) when frequency is "monthly" or "yearly". */
+    @ColumnInfo(defaultValue = "1") val dayOfMonth: Int = 1,
+    /** Month of year (1..12) when frequency is "yearly". */
+    @ColumnInfo(defaultValue = "1") val monthOfYear: Int = 1,
 )
 
 @Serializable
@@ -84,4 +93,25 @@ data class ReportFileEntity(
     val name: String,
     val mime: String,
     val size: Long,
+)
+
+/** Flexible health reminder (lab test, vital check, check-up, habit) supporting daily/weekly/monthly/yearly schedules. */
+@Serializable
+@Entity(tableName = "reminders", indices = [Index("enabled")])
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    /** "test", "vital", "med", "habit", or "other". */
+    val kind: String = "test",
+    /** "daily", "weekly", "monthly", or "yearly". */
+    val frequency: String = "daily",
+    val minuteOfDay: Int = 9 * 60,
+    /** Comma-separated ISO weekdays 1..7 when frequency is "weekly". */
+    val daysOfWeek: String = "1",
+    val dayOfMonth: Int = 1,
+    val monthOfYear: Int = 1,
+    val enabled: Boolean = true,
+    val notes: String = "",
+    val lastCompletedAt: Long? = null,
+    val lastNotifiedAt: Long? = null,
 )

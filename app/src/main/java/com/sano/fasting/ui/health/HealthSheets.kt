@@ -21,7 +21,14 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
+import com.sano.fasting.domain.CadenceSchedule
+import com.sano.fasting.domain.DayBucket
+import com.sano.fasting.domain.ReminderCadence
+import com.sano.fasting.ui.meds.CadenceControls
+import androidx.compose.runtime.mutableIntStateOf
+import java.time.LocalDate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -365,15 +372,43 @@ fun MedicationSheet(
     onDismiss: () -> Unit,
     onSave: (MedicationEntity) -> Unit,
     onDelete: ((MedicationEntity) -> Unit)? = null,
+    onTestReminder: ((MedicationEntity, Int) -> Unit)? = null,
 ) {
+    val today = remember { LocalDate.now() }
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var dose by remember { mutableStateOf(initial?.dose ?: "") }
     var purpose by remember { mutableStateOf(initial?.purpose ?: "") }
+    var cadence by remember { mutableStateOf(ReminderCadence.of(initial?.frequency ?: ReminderCadence.DAILY.key)) }
+    var daysOfWeek by remember {
+        mutableStateOf(
+            initial?.let { CadenceSchedule.parseDaysOfWeek(it.daysOfWeek) }?.ifEmpty { setOf(today.dayOfWeek.value) }
+                ?: setOf(today.dayOfWeek.value)
+        )
+    }
+    var dayOfMonth by remember { mutableIntStateOf(initial?.dayOfMonth ?: today.dayOfMonth) }
+    var monthOfYear by remember { mutableIntStateOf(initial?.monthOfYear ?: today.monthValue) }
     val times = remember { mutableStateListOf<Int>().apply { addAll(initial?.let { Health.parseTimes(it.times) } ?: listOf(8 * 60)) } }
     var instructions by remember { mutableStateOf(initial?.instructions ?: "") }
     var remind by remember { mutableStateOf(initial?.remind ?: true) }
     var active by remember { mutableStateOf(initial?.active ?: true) }
     var addTime by remember { mutableStateOf(false) }
+
+    fun buildDraft(): MedicationEntity {
+        val cleanTimes = if (cadence == ReminderCadence.AS_NEEDED) emptyList() else times.toList()
+        return (initial ?: MedicationEntity(name = "")).copy(
+            name = name.trim(),
+            dose = dose.trim(),
+            purpose = purpose,
+            times = Health.timesCsv(cleanTimes),
+            instructions = instructions.trim(),
+            remind = remind,
+            active = active,
+            frequency = cadence.key,
+            daysOfWeek = CadenceSchedule.daysOfWeekCsv(daysOfWeek),
+            dayOfMonth = dayOfMonth,
+            monthOfYear = monthOfYear,
+        )
+    }
 
     SheetScaffold(if (initial == null) "Add medicine" else "Edit medicine", onDismiss) {
         OutlinedTextField(
@@ -394,17 +429,49 @@ fun MedicationSheet(
                 )
             }
         }
-        Text("Times each day", style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            times.sorted().forEach { t ->
-                InputChip(
-                    selected = true, onClick = { times.remove(t) }, label = { Text(Format.minuteOfDay(t)) },
-                    trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.padding(0.dp)) },
-                )
+        CadenceControls(
+            cadence = cadence,
+            onCadenceChange = {
+                cadence = it
+                if (it != ReminderCadence.AS_NEEDED && times.isEmpty()) times.add(8 * 60)
+            },
+            daysOfWeek = daysOfWeek,
+            onDaysChange = { daysOfWeek = it },
+            dayOfMonth = dayOfMonth,
+            onDayOfMonthChange = { dayOfMonth = it },
+            monthOfYear = monthOfYear,
+            onMonthChange = { monthOfYear = it },
+            allowAsNeeded = true,
+        )
+        if (cadence != ReminderCadence.AS_NEEDED) {
+            Text("Times of day", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DayBucket.entries.forEach { bucket ->
+                    val hasSlot = times.any { DayBucket.forMinute(it) == bucket }
+                    FilterChip(
+                        selected = hasSlot,
+                        onClick = {
+                            if (hasSlot) times.removeAll { DayBucket.forMinute(it) == bucket }
+                            else if (bucket.defaultMinute !in times) times.add(bucket.defaultMinute)
+                        },
+                        label = { Text("${bucket.title} (${Format.minuteOfDay(bucket.defaultMinute)})") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                    )
+                }
             }
-            TextButton(onClick = { addTime = true }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("Add time") }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                times.sorted().forEach { t ->
+                    InputChip(
+                        selected = true, onClick = { times.remove(t) }, label = { Text(Format.minuteOfDay(t)) },
+                        trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.padding(0.dp)) },
+                    )
+                }
+                TextButton(onClick = { addTime = true }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("Custom time") }
+            }
+            if (times.isEmpty()) Text("Pick at least one time of day, or switch Repeat to As needed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text("As needed — log it whenever you take a dose.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (times.isEmpty()) Text("No set times — log it when you take it (as needed).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Instructions", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             instructionChips.forEach { i ->
@@ -413,17 +480,25 @@ fun MedicationSheet(
         }
         SwitchLine("Remind me", "Notification at each dose time with Taken / Skip buttons", remind) { remind = it }
         if (initial != null) SwitchLine("Currently taking", "Turn off to keep the history but stop scheduling doses", active) { active = it }
-        GradientButton("Save medicine", icon = Icons.Rounded.Check, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
-            onSave(
-                (initial ?: MedicationEntity(name = "")).copy(
-                    name = name.trim(), dose = dose.trim(), purpose = purpose, times = Health.timesCsv(times.toList()),
-                    instructions = instructions.trim(), remind = remind, active = active,
-                )
-            )
-        })
+        if (onTestReminder != null && name.isNotBlank() && times.isNotEmpty()) {
+            TextButton(
+                onClick = { onTestReminder(buildDraft(), times.minOrNull() ?: 8 * 60) },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.padding(end = 4.dp))
+                Text("Test dose reminder")
+            }
+        }
+        GradientButton(
+            "Save medicine",
+            icon = Icons.Rounded.Check,
+            enabled = name.isNotBlank() && (cadence == ReminderCadence.AS_NEEDED || times.isNotEmpty()),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onSave(buildDraft()) },
+        )
         if (initial != null && onDelete != null) DeleteButton("Delete medicine") { onDelete(initial) }
     }
-    if (addTime) TimeOfDayDialog(times.maxOrNull()?.let { (it + 12 * 60) % 1440 } ?: 8 * 60, "Dose time", onDismiss = { addTime = false }) {
+    if (addTime) TimeOfDayDialog(times.maxOrNull()?.let { (it + 4 * 60) % 1440 } ?: 8 * 60, "Dose time", onDismiss = { addTime = false }) {
         if (it !in times) times.add(it); addTime = false
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
@@ -81,7 +82,14 @@ private data class MealItem(val meal: MealEntity) : DayEntry { override val time
 private data class WeightItem(val weight: WeightEntity) : DayEntry { override val time get() = weight.time }
 
 @Composable
-fun JournalScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, onSheetHandled: () -> Unit, openSettings: () -> Unit) {
+fun JournalScreen(
+    vm: SanoViewModel,
+    s: UserSettings,
+    sheetRequest: SheetRequest?,
+    onSheetHandled: () -> Unit,
+    openSettings: () -> Unit,
+    onBack: (() -> Unit)? = null,
+) {
     val completed by vm.completed.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val meals by vm.meals.collectAsStateWithLifecycle()
@@ -121,11 +129,13 @@ fun JournalScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("Journal", style = MaterialTheme.typography.headlineMedium)
-                        Text("${stats.totalFasts} fasts · ${Format.hours(stats.totalMillis)} total", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Daily meals, weight & activity log", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { newFast = true }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("Past fast") }
                     IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
             }

@@ -9,7 +9,7 @@ import java.time.LocalDate
 @Serializable
 data class BackupData(
     val format: String = "sano-backup",
-    val version: Int = 2,
+    val version: Int = 3,
     val exportedAt: Long = System.currentTimeMillis(),
     val appVersion: String = "",
     val settings: UserSettings? = null,
@@ -24,6 +24,7 @@ data class BackupData(
     val medLogs: List<MedLogEntity> = emptyList(),
     val reports: List<ReportEntity> = emptyList(),
     val reportFiles: List<ReportFileEntity> = emptyList(),
+    val reminders: List<ReminderEntity> = emptyList(),
     /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
     val attachments: List<BackupAttachment> = emptyList(),
 )
@@ -52,6 +53,7 @@ class SanoRepository(private val db: SanoDatabase) {
     val medLogs: Flow<List<MedLogEntity>> = health.observeMedLogs(LocalDate.now().minusDays(60).toEpochDay())
     val reports: Flow<List<ReportEntity>> = health.observeReports()
     val reportFiles: Flow<List<ReportFileEntity>> = health.observeReportFiles()
+    val reminders: Flow<List<ReminderEntity>> = health.observeReminders()
 
     fun waterOn(date: LocalDate): Flow<Int> =
         waterDao.observeTotal(Format.startOfDay(date), Format.startOfDay(date.plusDays(1)))
@@ -106,6 +108,16 @@ class SanoRepository(private val db: SanoDatabase) {
     suspend fun medLogsFor(day: Long) = health.getMedLogs().filter { it.day == day }
     suspend fun filesForReport(reportId: Long) = health.getFilesForReport(reportId)
     suspend fun allReportFiles() = health.getReportFiles()
+    suspend fun getReminders() = health.getReminders()
+    suspend fun getReminder(id: Long) = health.getReminder(id)
+    suspend fun saveReminder(r: ReminderEntity) = health.upsertReminder(r)
+    suspend fun deleteReminder(r: ReminderEntity) = health.deleteReminder(r)
+    suspend fun markReminderDone(id: Long, at: Long = System.currentTimeMillis()) = db.withTransaction {
+        health.getReminder(id)?.let { health.upsertReminder(it.copy(lastCompletedAt = at)) }
+    }
+    suspend fun markReminderNotified(id: Long, at: Long = System.currentTimeMillis()) = db.withTransaction {
+        health.getReminder(id)?.let { health.upsertReminder(it.copy(lastNotifiedAt = at)) }
+    }
 
     /** Records (or clears, when [taken] is null) a dose. */
     suspend fun setDose(medId: Long, day: Long, slot: Int, taken: Boolean?) = db.withTransaction {
@@ -151,6 +163,7 @@ class SanoRepository(private val db: SanoDatabase) {
         medLogs = health.getMedLogs(),
         reports = health.getReports(),
         reportFiles = health.getReportFiles(),
+        reminders = health.getReminders(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -167,6 +180,7 @@ class SanoRepository(private val db: SanoDatabase) {
         health.insertMedLogs(data.medLogs)
         health.insertReports(data.reports)
         health.insertReportFiles(data.reportFiles)
+        health.insertReminders(data.reminders)
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
@@ -189,6 +203,6 @@ class SanoRepository(private val db: SanoDatabase) {
     private suspend fun clearAllInternal() {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
         health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
-        health.deleteAllReports(); health.deleteAllReportFiles()
+        health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders()
     }
 }

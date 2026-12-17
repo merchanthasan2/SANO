@@ -2,11 +2,11 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_fast"
-        android:shortcutId="toggle_fast"
-        android:shortcutShortLabel="@string/shortcut_start">
+        android:icon="@drawable/ic_notification"
+        android:shortcutId="open_meds"
+        android:shortcutShortLabel="@string/shortcut_meds">
         <intent
-            android:action="com.sano.fasting.action.TOGGLE_FAST"
+            android:action="com.sano.fasting.action.OPEN_MEDS"
             android:targetClass="com.sano.fasting.MainActivity"
             android:targetPackage="com.sano.fasting" />
     </shortcut>

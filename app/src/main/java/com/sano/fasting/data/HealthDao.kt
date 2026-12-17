@@ -58,4 +58,13 @@ interface HealthDao {
     @Insert suspend fun insertReportFiles(items: List<ReportFileEntity>)
     @Query("DELETE FROM report_files WHERE reportId = :reportId") suspend fun deleteFilesForReport(reportId: Long)
     @Query("DELETE FROM report_files") suspend fun deleteAllReportFiles()
+
+    // Reminders
+    @Query("SELECT * FROM reminders ORDER BY enabled DESC, minuteOfDay, id") fun observeReminders(): Flow<List<ReminderEntity>>
+    @Query("SELECT * FROM reminders ORDER BY minuteOfDay, id") suspend fun getReminders(): List<ReminderEntity>
+    @Query("SELECT * FROM reminders WHERE id = :id") suspend fun getReminder(id: Long): ReminderEntity?
+    @Upsert suspend fun upsertReminder(item: ReminderEntity): Long
+    @Insert suspend fun insertReminders(items: List<ReminderEntity>)
+    @Delete suspend fun deleteReminder(item: ReminderEntity)
+    @Query("DELETE FROM reminders") suspend fun deleteAllReminders()
 }

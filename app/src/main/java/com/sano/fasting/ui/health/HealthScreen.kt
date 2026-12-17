@@ -253,6 +253,7 @@ fun HealthScreen(
         is HealthSheet.Med -> MedicationSheet(
             sh.med, onDismiss = { sheet = null }, onSave = { vm.saveMed(it); sheet = null },
             onDelete = { vm.deleteMed(it); sheet = null },
+            onTestReminder = { med, slot -> vm.testMedicationReminder(med, slot) },
         )
         is HealthSheet.Report -> ReportSheet(vm, null, emptyList(), emptyList(), sh.checkup, onDismiss = { sheet = null })
         null -> Unit

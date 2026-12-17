@@ -13,9 +13,10 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 @Database(
     entities = [
         FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class,
-        VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class, ReportEntity::class, ReportFileEntity::class,
+        VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
+        ReportEntity::class, ReportFileEntity::class, ReminderEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -50,6 +51,24 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 3 adds medication schedules (daily/weekly/monthly/yearly) and flexible health reminders. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `frequency` TEXT NOT NULL DEFAULT 'daily'")
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `daysOfWeek` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `dayOfMonth` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `monthOfYear` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `kind` TEXT NOT NULL, `frequency` TEXT NOT NULL, " +
+                        "`minuteOfDay` INTEGER NOT NULL, `daysOfWeek` TEXT NOT NULL, `dayOfMonth` INTEGER NOT NULL, " +
+                        "`monthOfYear` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `notes` TEXT NOT NULL, " +
+                        "`lastCompletedAt` INTEGER, `lastNotifiedAt` INTEGER)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminders_enabled` ON `reminders` (`enabled`)")
+            }
+        }
+
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {
             System.loadLibrary("sqlcipher")
@@ -61,7 +80,7 @@ abstract class SanoDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(context, SanoDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

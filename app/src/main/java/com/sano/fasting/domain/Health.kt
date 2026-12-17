@@ -383,28 +383,37 @@ object Health {
         val skipped get() = log != null && !log.taken
     }
 
+    enum class DoseStatus { TAKEN, SKIPPED, OVERDUE, DUE_NOW, UPCOMING }
+
+    fun doseStatus(dose: Dose, nowMinute: Int): DoseStatus = when {
+        dose.taken -> DoseStatus.TAKEN
+        dose.skipped -> DoseStatus.SKIPPED
+        nowMinute > dose.slot + 30 -> DoseStatus.OVERDUE
+        kotlin.math.abs(nowMinute - dose.slot) <= 30 -> DoseStatus.DUE_NOW
+        else -> DoseStatus.UPCOMING
+    }
+
+    fun doseStatusLabel(dose: Dose, nowMinute: Int): String = when (doseStatus(dose, nowMinute)) {
+        DoseStatus.TAKEN -> dose.log?.let { "Taken · ${Format.time(it.time)}" } ?: "Taken"
+        DoseStatus.SKIPPED -> "Skipped"
+        DoseStatus.OVERDUE -> "Overdue · ${Format.duration((nowMinute - dose.slot) * 60_000L)} ago"
+        DoseStatus.DUE_NOW -> "Due now"
+        DoseStatus.UPCOMING -> "In ${Format.duration((dose.slot - nowMinute) * 60_000L)}"
+    }
+
     fun dosesOn(date: LocalDate, meds: List<MedicationEntity>, logs: List<MedLogEntity>): List<Dose> {
         val day = date.toEpochDay()
         val dayLogs = logs.filter { it.day == day }
-        return meds.filter { it.active }.flatMap { m ->
+        return meds.filter { m ->
+            m.active && CadenceSchedule.isScheduledOn(date, m.frequency, m.daysOfWeek, m.dayOfMonth, m.monthOfYear)
+        }.flatMap { m ->
             parseTimes(m.times).map { slot -> Dose(m, slot, dayLogs.firstOrNull { it.medId == m.id && it.slot == slot }) }
-        }.sortedBy { it.slot }
+        }.sortedWith(compareBy({ it.slot }, { it.med.name.lowercase() }))
     }
 
     /** The next dose time strictly after [now] among medications with reminders on, with its minute-of-day. */
-    fun nextDose(meds: List<MedicationEntity>, now: Long): Pair<Long, Int>? {
-        val slots = meds.filter { it.active && it.remind }.flatMap { parseTimes(it.times) }.distinct().sorted()
-        if (slots.isEmpty()) return null
-        val today = Format.localDate(now)
-        for (offset in 0..1) {
-            val date = today.plusDays(offset.toLong())
-            for (slot in slots) {
-                val at = date.atTime(LocalTime.of(slot / 60, slot % 60)).atZone(zone()).toInstant().toEpochMilli()
-                if (at > now) return at to slot
-            }
-        }
-        return null
-    }
+    fun nextDose(meds: List<MedicationEntity>, now: Long): Pair<Long, Int>? =
+        meds.mapNotNull { CadenceSchedule.nextForMedication(it, now) }.minByOrNull { it.first }
 
     fun adherence(meds: List<MedicationEntity>, logs: List<MedLogEntity>, days: Int = 7, today: LocalDate = LocalDate.now()): Float? {
         var due = 0; var taken = 0

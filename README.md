@@ -1,8 +1,9 @@
 # SANO — Your health. Your rhythm.
 
-*Sano* means **health** in Esperanto. Sano is a private, offline intermittent-fasting companion for Android that tracks
-your fasts, meals, weight and body measurements, plus your wider health: blood pressure, blood sugar, thyroid and other
-lab tests, medicines and medical reports. Everything has reminders, encrypted storage and backups.
+*Sano* means **health** in Esperanto. Sano is a private, offline personal health companion for Android that tracks
+your medications, daily-to-yearly reminders, vitals (blood pressure, blood glucose, heart rate, SpO₂, temperature),
+lab results, medical reports, body measurements, hydration and meals (plus optional intermittent fasting). Everything has
+reminders, encrypted storage, Google Health Connect / Samsung Health integration and backups.
 
 ## Install
 
@@ -29,6 +30,11 @@ Requires Android 8.0 (API 26) or newer.
 - Weight log with interactive trend chart (1M/3M/6M/1Y/All), goal line and goal progress
 - BMI with category, lowest weight, change since start
 - Body measurements: waist, hips, chest, arms, thighs, neck and body fat %, each with its own chart, plus waist-to-hip ratio
+
+**Medications & Reminders**
+- Full medication schedule grouped by **Morning**, **Afternoon**, **Evening** and **Night** with **Due now**, **Overdue**, **Taken** and **Skipped** status, 1-tap dose completion and 7-day / 30-day adherence
+- Flexible medication and health reminders supporting **Daily**, **Weekly**, **Monthly**, **Yearly** (and **As needed**) schedules for doses, lab tests, vital checks, weigh-ins and check-ups
+- Built-in **Test notification** buttons on medications, custom reminders and settings so you can verify alerts anytime
 
 **Health**
 - Vitals: blood pressure (with pulse), blood glucose (fasting / before / after meal / bedtime / random, mg/dL or mmol/L),

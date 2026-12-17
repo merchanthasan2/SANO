@@ -87,8 +87,11 @@ import com.sano.fasting.data.BackupData
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UnitSystem
 import com.sano.fasting.data.UserSettings
+import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.HealthArea
+import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.notify.AlarmScheduler
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
@@ -120,9 +123,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     openSetup: () -> Unit = {},
     openConnectedHealth: () -> Unit = {},
+    openReminders: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val tracked by vm.tracked.collectAsStateWithLifecycle()
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { resumeTick++; onPauseOrDispose { } }
@@ -195,16 +201,18 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.MonitorWeight, Brand.Teal, "Starting weight", s.startWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("start") }
                 }
             }
-            item {
-                Group("Fasting") {
-                    SettingRow(Icons.Rounded.Timer, Brand.Mint, "Fasting plan", "${s.plan.title} · ${s.plan.name}") { dialog = Dialog.Plan }
-                    SwitchRow(Icons.Rounded.NotificationsActive, Brand.Teal, "Live timer notification", "Countdown on your lock screen while fasting", s.ongoingNotification) { v ->
-                        vm.updateSettings { it.copy(ongoingNotification = v) }
+            if (HealthArea.FASTING in tracked) {
+                item {
+                    Group("Fasting") {
+                        SettingRow(Icons.Rounded.Timer, Brand.Mint, "Fasting plan", "${s.plan.title} · ${s.plan.name}") { dialog = Dialog.Plan }
+                        SwitchRow(Icons.Rounded.NotificationsActive, Brand.Teal, "Live timer notification", "Countdown on your lock screen while fasting", s.ongoingNotification) { v ->
+                            vm.updateSettings { it.copy(ongoingNotification = v) }
+                        }
                     }
                 }
             }
             item {
-                Group("Reminders") {
+                Group("Reminders & tests") {
                     if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so Sano can remind you", "Allow") {
                         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openAppNotificationSettings(context)
@@ -212,28 +220,90 @@ fun SettingsScreen(
                     if (!exactOk && Build.VERSION.SDK_INT >= 31) ActionRow(Icons.Rounded.Alarm, Brand.Amber, "Precise timing", "Allow exact alarms so reminders arrive on the minute", "Allow") {
                         runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }
                     }
-                    SwitchRow(Icons.Rounded.PlayArrow, Brand.Mint, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
-                        onClick = { dialog = Dialog.Time("fastStart") }) { v -> vm.updateSettings { it.copy(remindFastStart = v) } }
-                    SwitchRow(Icons.Rounded.Flag, Brand.Teal, "Goal reached", "Plus a heads-up 30 minutes before", s.remindFastEnd) { v -> vm.updateSettings { it.copy(remindFastEnd = v) } }
-                    SwitchRow(Icons.Rounded.LocalFireDepartment, Brand.Coral, "Fasting stages", "When you enter fat burning, ketosis and more", s.remindStages) { v -> vm.updateSettings { it.copy(remindStages = v) } }
-                    SwitchRow(Icons.Rounded.Schedule, Brand.Amber, "Eating window closing", "30 minutes before your window ends", s.remindEatingClosing) { v -> vm.updateSettings { it.copy(remindEatingClosing = v) } }
-                    SwitchRow(Icons.Rounded.Restaurant, Brand.Rose, "Meal reminders",
-                        "First meal ${Format.minuteOfDay(s.firstMealMinuteOfDay)} · last meal ${Format.minuteOfDay(s.lastMealMinuteOfDay)}", s.remindMeals,
-                        onClick = { dialog = Dialog.Time("firstMeal") }) { v -> vm.updateSettings { it.copy(remindMeals = v) } }
-                    if (s.remindMeals) SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Last meal time", Format.minuteOfDay(s.lastMealMinuteOfDay)) { dialog = Dialog.Time("lastMeal") }
-                    SwitchRow(Icons.Rounded.MonitorWeight, Brand.Lilac, "Weigh-in",
-                        (if (s.weighInWeekly) "Weekly on ${java.time.DayOfWeek.of(s.weighInDayOfWeek).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())}" else "Daily") +
-                            " at ${Format.minuteOfDay(s.weighInMinuteOfDay)}", s.remindWeighIn,
-                        onClick = { dialog = Dialog.Time("weighIn") }) { v -> vm.updateSettings { it.copy(remindWeighIn = v) } }
-                    if (s.remindWeighIn) SettingRow(Icons.Rounded.MonitorWeight, Brand.Lilac, "Weigh-in frequency",
-                        if (s.weighInWeekly) "Weekly" else "Daily") { dialog = Dialog.Choice("weighFreq") }
-                    SwitchRow(Icons.Rounded.WaterDrop, Brand.Sky, "Drink water", "Every ${s.waterIntervalHours}h from 8:00 to 21:00 until you hit your goal", s.remindWater,
-                        onClick = { dialog = Dialog.Choice("waterInterval") }) { v -> vm.updateSettings { it.copy(remindWater = v) } }
+                    ActionRow(
+                        Icons.Rounded.NotificationsActive,
+                        Brand.Mint,
+                        "Test reminder notification",
+                        "Verify notifications and alert sound immediately",
+                        "Test",
+                    ) { vm.sendTestNotification() }
+                    SettingRow(
+                        Icons.Rounded.EventAvailable,
+                        Brand.Lilac,
+                        "Custom reminders & lab tests",
+                        "${reminders.count { it.enabled }} active · daily, weekly, monthly or yearly",
+                    ) { openReminders() }
+                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    SwitchRow(
+                        Icons.Rounded.EventAvailable,
+                        Brand.Lilac,
+                        "Check-up & test reminders",
+                        "${ReminderCadence.of(s.checkupCadence).label} at ${Format.minuteOfDay(s.checkupMinuteOfDay)} when tests are due",
+                        s.remindCheckups,
+                        onClick = { dialog = Dialog.Time("checkup") },
+                    ) { v -> vm.updateSettings { it.copy(remindCheckups = v) } }
+                    if (s.remindCheckups) SettingRow(
+                        Icons.Rounded.EventAvailable,
+                        Brand.Lilac,
+                        "Check-up repeat",
+                        CadenceSchedule.scheduleSummary(s.checkupCadence, null, s.checkupDayOfWeek.toString(), s.checkupDayOfMonth, s.checkupMonthOfYear),
+                    ) { dialog = Dialog.Choice("checkupFreq") }
+
+                    val weighCadence = if (s.weighInWeekly && s.weighInCadence == "daily") "weekly" else s.weighInCadence
+                    SwitchRow(
+                        Icons.Rounded.MonitorWeight,
+                        Brand.Lilac,
+                        "Weigh-in",
+                        "${CadenceSchedule.scheduleSummary(weighCadence, s.weighInMinuteOfDay, s.weighInDayOfWeek.toString(), s.weighInDayOfMonth, s.weighInMonthOfYear)}",
+                        s.remindWeighIn,
+                        onClick = { dialog = Dialog.Time("weighIn") },
+                    ) { v -> vm.updateSettings { it.copy(remindWeighIn = v) } }
+                    if (s.remindWeighIn) SettingRow(
+                        Icons.Rounded.MonitorWeight,
+                        Brand.Lilac,
+                        "Weigh-in repeat",
+                        ReminderCadence.of(weighCadence).label,
+                    ) { dialog = Dialog.Choice("weighFreq") }
+
+                    SwitchRow(
+                        Icons.Rounded.Restaurant,
+                        Brand.Rose,
+                        "Meal reminders",
+                        "${ReminderCadence.of(s.mealCadence).label} · ${Format.minuteOfDay(s.firstMealMinuteOfDay)} & ${Format.minuteOfDay(s.lastMealMinuteOfDay)}",
+                        s.remindMeals,
+                        onClick = { dialog = Dialog.Time("firstMeal") },
+                    ) { v -> vm.updateSettings { it.copy(remindMeals = v) } }
+                    if (s.remindMeals) {
+                        SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Evening meal time", Format.minuteOfDay(s.lastMealMinuteOfDay)) { dialog = Dialog.Time("lastMeal") }
+                        SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Meal reminder repeat", ReminderCadence.of(s.mealCadence).label) { dialog = Dialog.Choice("mealFreq") }
+                    }
+
+                    SwitchRow(
+                        Icons.Rounded.WaterDrop,
+                        Brand.Sky,
+                        "Drink water",
+                        if (s.waterCadence == "daily") "Daily · every ${s.waterIntervalHours}h from 8:00 to 21:00"
+                        else CadenceSchedule.scheduleSummary(s.waterCadence, s.waterReminderMinuteOfDay, s.waterDayOfWeek.toString(), s.waterDayOfMonth, s.waterMonthOfYear),
+                        s.remindWater,
+                        onClick = { dialog = Dialog.Choice("waterFreq") },
+                    ) { v -> vm.updateSettings { it.copy(remindWater = v) } }
+                    if (s.remindWater && s.waterCadence == "daily") {
+                        SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Water interval", "Every ${s.waterIntervalHours}h") { dialog = Dialog.Choice("waterInterval") }
+                    } else if (s.remindWater) {
+                        SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Water reminder time", Format.minuteOfDay(s.waterReminderMinuteOfDay)) { dialog = Dialog.Time("waterTime") }
+                    }
+
+                    if (HealthArea.FASTING in tracked) {
+                        SwitchRow(Icons.Rounded.PlayArrow, Brand.Mint, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
+                            onClick = { dialog = Dialog.Time("fastStart") }) { v -> vm.updateSettings { it.copy(remindFastStart = v) } }
+                        SwitchRow(Icons.Rounded.Flag, Brand.Teal, "Goal reached", "Plus a heads-up 30 minutes before", s.remindFastEnd) { v -> vm.updateSettings { it.copy(remindFastEnd = v) } }
+                        SwitchRow(Icons.Rounded.LocalFireDepartment, Brand.Coral, "Fasting stages", "When you enter fat burning, ketosis and more", s.remindStages) { v -> vm.updateSettings { it.copy(remindStages = v) } }
+                        SwitchRow(Icons.Rounded.Schedule, Brand.Amber, "Eating window closing", "30 minutes before your window ends", s.remindEatingClosing) { v -> vm.updateSettings { it.copy(remindEatingClosing = v) } }
+                    }
                 }
             }
             item {
                 Group("Health") {
-                    val tracked by vm.tracked.collectAsStateWithLifecycle()
                     SettingRow(
                         Icons.Rounded.Tune, Brand.Mint, "Health profile · ${com.sano.fasting.domain.HealthProfile.percent(tracked)}%",
                         "Choose what Sano tracks (${tracked.size} of ${com.sano.fasting.domain.HealthArea.entries.size} areas)",
@@ -249,8 +319,6 @@ fun SettingsScreen(
                         syncSummary,
                     ) { openConnectedHealth() }
                     SettingRow(Icons.Rounded.Bloodtype, Brand.Amber, "Glucose unit", com.sano.fasting.domain.Health.glucoseUnit(s.glucoseUnit)) { dialog = Dialog.Choice("glucoseUnit") }
-                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
-                    SwitchRow(Icons.Rounded.EventAvailable, Brand.Lilac, "Check-up reminders", "When lab tests or your yearly check-up are due again", s.remindCheckups) { v -> vm.updateSettings { it.copy(remindCheckups = v) } }
                 }
             }
             item {
@@ -331,8 +399,8 @@ fun SettingsScreen(
             title = { Text("Restore this backup?") },
             text = {
                 Text(
-                    "From ${Format.dayTime(d.data.exportedAt)}:\n• ${d.data.fasts.size} fasts\n• ${d.data.meals.size} meals\n• ${d.data.weights.size} weigh-ins\n" +
-                        "• ${d.data.measurements.size} measurements\n• ${d.data.water.size} water logs\n\nYour current data will be replaced."
+                    "From ${Format.dayTime(d.data.exportedAt)}:\n• ${d.data.medications.size} medicines\n• ${d.data.vitals.size} vitals\n• ${d.data.reminders.size} reminders\n" +
+                        "• ${d.data.weights.size} weigh-ins\n• ${d.data.meals.size} meals\n• ${d.data.fasts.size} fasts\n\nYour current data will be replaced."
                 )
             },
             confirmButton = { TextButton(onClick = { vm.restore(d.data); dialog = null }) { Text("Restore") } },
@@ -354,6 +422,8 @@ fun SettingsScreen(
                 "fastStart" -> "Start fasting at" to s.fastStartMinuteOfDay
                 "firstMeal" -> "First meal at" to s.firstMealMinuteOfDay
                 "lastMeal" -> "Last meal at" to s.lastMealMinuteOfDay
+                "checkup" -> "Check-up reminder at" to s.checkupMinuteOfDay
+                "waterTime" -> "Water reminder at" to s.waterReminderMinuteOfDay
                 else -> "Weigh-in at" to s.weighInMinuteOfDay
             }
             TimeOfDayDialog(value, title, onDismiss = { dialog = null }) { m ->
@@ -362,6 +432,8 @@ fun SettingsScreen(
                         "fastStart" -> it.copy(fastStartMinuteOfDay = m, remindFastStart = true)
                         "firstMeal" -> it.copy(firstMealMinuteOfDay = m, remindMeals = true)
                         "lastMeal" -> it.copy(lastMealMinuteOfDay = m)
+                        "checkup" -> it.copy(checkupMinuteOfDay = m, remindCheckups = true)
+                        "waterTime" -> it.copy(waterReminderMinuteOfDay = m, remindWater = true)
                         else -> it.copy(weighInMinuteOfDay = m, remindWeighIn = true)
                     }
                 }
@@ -385,9 +457,33 @@ fun SettingsScreen(
                 }
             }
             "weighFreq" -> {
-                val opts = listOf("Daily") + java.time.DayOfWeek.values().map { "Weekly on " + it.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) }
-                ChoiceDialog("Weigh-in frequency", opts, if (s.weighInWeekly) s.weighInDayOfWeek else 0, { dialog = null }) { i ->
-                    vm.updateSettings { if (i == 0) it.copy(weighInWeekly = false) else it.copy(weighInWeekly = true, weighInDayOfWeek = i) }; dialog = null
+                val opts = ReminderCadence.repeating
+                val cur = ReminderCadence.of(if (s.weighInWeekly && s.weighInCadence == "daily") "weekly" else s.weighInCadence)
+                ChoiceDialog("Weigh-in frequency", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
+                    val chosen = opts[i]
+                    vm.updateSettings { it.copy(weighInCadence = chosen.key, weighInWeekly = chosen == ReminderCadence.WEEKLY, remindWeighIn = true) }
+                    dialog = null
+                }
+            }
+            "mealFreq" -> {
+                val opts = ReminderCadence.repeating
+                val cur = ReminderCadence.of(s.mealCadence)
+                ChoiceDialog("Meal reminder repeat", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
+                    vm.updateSettings { it.copy(mealCadence = opts[i].key, remindMeals = true) }; dialog = null
+                }
+            }
+            "waterFreq" -> {
+                val opts = ReminderCadence.repeating
+                val cur = ReminderCadence.of(s.waterCadence)
+                ChoiceDialog("Hydration reminder repeat", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
+                    vm.updateSettings { it.copy(waterCadence = opts[i].key, remindWater = true) }; dialog = null
+                }
+            }
+            "checkupFreq" -> {
+                val opts = ReminderCadence.repeating
+                val cur = ReminderCadence.of(s.checkupCadence)
+                ChoiceDialog("Check-up reminder repeat", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
+                    vm.updateSettings { it.copy(checkupCadence = opts[i].key, remindCheckups = true) }; dialog = null
                 }
             }
             else -> {

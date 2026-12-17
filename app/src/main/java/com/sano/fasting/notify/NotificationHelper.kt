@@ -18,10 +18,13 @@ import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.durationMillis
 import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.targetMillis
+import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.ReminderKind
 
 object NotificationHelper {
     const val CHANNEL_STATUS = "fasting_status"
@@ -49,14 +52,14 @@ object NotificationHelper {
                 NotificationChannel(CHANNEL_ALERTS, "Fasting milestones", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Goal reached and fasting stage alerts"
                 },
-                NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Fast start, meals, weigh-ins and water reminders"
+                NotificationChannel(CHANNEL_REMINDERS, "Health reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Daily, weekly, monthly and yearly reminders for checks, vitals and habits"
                 },
                 NotificationChannel(CHANNEL_MEDS, "Medication reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Reminders to take your medicines on time"
                 },
-                NotificationChannel(CHANNEL_HEALTH, "Health check-ups", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "When lab tests or a check-up are due again"
+                NotificationChannel(CHANNEL_HEALTH, "Lab tests & check-ups", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "When lab tests or check-ups are due"
                 },
             )
         )
@@ -184,6 +187,44 @@ object NotificationHelper {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_HEALTH, 34))
+        )
+    }
+
+    fun customReminder(context: Context, reminder: ReminderEntity, isTest: Boolean = false) {
+        val kind = ReminderKind.of(reminder.kind)
+        val channel = if (kind == ReminderKind.TEST) CHANNEL_HEALTH else CHANNEL_REMINDERS
+        val id = if (isTest) 4999 else 4000 + (reminder.id % 900).toInt()
+        val cadenceText = CadenceSchedule.scheduleSummary(
+            reminder.frequency, reminder.minuteOfDay, reminder.daysOfWeek, reminder.dayOfMonth, reminder.monthOfYear,
+        )
+        val body = buildString {
+            if (isTest) append("[Test] ")
+            append(kind.label)
+            append(" · ")
+            append(cadenceText)
+            if (reminder.notes.isNotBlank()) append("\n${reminder.notes}")
+        }
+        val b = base(context, channel)
+            .setContentTitle(reminder.title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_MEDS, 35))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+        if (!isTest && reminder.id > 0L) {
+            b.addAction(0, "Mark done", FastActionReceiver.reminderDoneIntent(context, reminder.id))
+        }
+        post(context, id, b)
+    }
+
+    fun sendTestNotification(context: Context) {
+        post(
+            context,
+            4998,
+            base(context, CHANNEL_REMINDERS)
+                .setContentTitle("Sano reminders are working ✓")
+                .setContentText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this."))
+                .setPriority(NotificationCompat.PRIORITY_HIGH),
         )
     }
 

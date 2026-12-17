@@ -30,9 +30,11 @@ import com.sano.fasting.domain.VitalType
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedLogEntity
 import com.sano.fasting.data.MedicationEntity
+import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.health.HealthConnectSync
 import com.sano.fasting.health.HealthSyncCategory
 import com.sano.fasting.health.HealthSyncReport
@@ -85,15 +87,30 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val medLogs: StateFlow<List<MedLogEntity>> = c.fromDb { medLogs }.state(emptyList())
     val reports: StateFlow<List<ReportEntity>> = c.fromDb { reports }.state(emptyList())
     val reportFiles: StateFlow<List<ReportFileEntity>> = c.fromDb { reportFiles }.state(emptyList())
+    val reminders: StateFlow<List<ReminderEntity>> = c.fromDb { reminders }.state(emptyList())
 
     /** Areas that already hold data — kept visible for people who have not chosen their areas yet. */
-    private val areasWithData = combine(vitals, labResults, medications, reports, measurements) { v, l, m, r, me ->
+    private val areasWithData = combine(
+        combine(vitals, labResults, medications, reports, measurements) { v, l, m, r, me -> listOf(v, l, m, r, me) },
+        completed, active,
+    ) { lists, f, a ->
+        @Suppress("UNCHECKED_CAST")
+        val v = lists[0] as List<VitalEntity>
+        @Suppress("UNCHECKED_CAST")
+        val l = lists[1] as List<LabResultEntity>
+        @Suppress("UNCHECKED_CAST")
+        val m = lists[2] as List<MedicationEntity>
+        @Suppress("UNCHECKED_CAST")
+        val r = lists[3] as List<ReportEntity>
+        @Suppress("UNCHECKED_CAST")
+        val me = lists[4] as List<MeasurementEntity>
         buildSet<HealthArea> {
             v.mapNotNullTo(this) { VitalType.of(it.type)?.let(HealthArea::forVital) }
             l.mapTo(this) { HealthArea.forLabGroup(LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER) }
             if (m.isNotEmpty()) add(HealthArea.MEDICINES)
             if (r.isNotEmpty()) add(HealthArea.CHECKUPS)
             if (me.isNotEmpty()) add(HealthArea.MEASUREMENTS)
+            if (f.isNotEmpty() || a != null) add(HealthArea.FASTING)
         }
     }
 
@@ -190,7 +207,48 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun deleteMed(m: MedicationEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteMed(m); toast("${m.name} removed") }
     fun setDose(dose: Health.Dose, taken: Boolean?) = viewModelScope.launch(Dispatchers.IO) {
         repo.setDose(dose.med.id, LocalDate.now().toEpochDay(), dose.slot, taken)
-        com.sano.fasting.notify.NotificationHelper.cancel(c.appContextForUi, com.sano.fasting.notify.NotificationHelper.medId(dose.med.id, dose.slot))
+        NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(dose.med.id, dose.slot))
+    }
+    fun takeAllDueMeds(doses: List<Health.Dose>) = viewModelScope.launch(Dispatchers.IO) {
+        val day = LocalDate.now().toEpochDay()
+        doses.filter { !it.taken && !it.skipped }.forEach { d ->
+            repo.setDose(d.med.id, day, d.slot, true)
+            NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(d.med.id, d.slot))
+        }
+        if (doses.isNotEmpty()) toast("Marked ${doses.count { !it.taken && !it.skipped }} doses taken")
+    }
+    fun testMedicationReminder(med: MedicationEntity, slot: Int) {
+        if (!NotificationHelper.canNotify(c.appContextForUi)) {
+            toast("Enable notifications in Settings first")
+            return
+        }
+        NotificationHelper.medication(c.appContextForUi, med, LocalDate.now().toEpochDay(), slot)
+        toast("Test dose reminder sent")
+    }
+
+    // ---- Flexible Reminders (Daily / Weekly / Monthly / Yearly) ----
+    fun saveReminder(r: ReminderEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveReminder(r); toast("Reminder saved") }
+    fun deleteReminder(r: ReminderEntity) = viewModelScope.launch(Dispatchers.IO) { repo.deleteReminder(r); toast("Reminder deleted") }
+    fun toggleReminder(r: ReminderEntity, enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) { repo.saveReminder(r.copy(enabled = enabled)) }
+    fun markReminderDone(r: ReminderEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.markReminderDone(r.id)
+        toast("${r.title} marked done")
+    }
+    fun testReminder(r: ReminderEntity) {
+        if (!NotificationHelper.canNotify(c.appContextForUi)) {
+            toast("Enable notifications in Settings first")
+            return
+        }
+        NotificationHelper.customReminder(c.appContextForUi, r, isTest = true)
+        toast("Test reminder sent")
+    }
+    fun sendTestNotification() {
+        if (!NotificationHelper.canNotify(c.appContextForUi)) {
+            toast("Enable notifications in Settings first")
+            return
+        }
+        NotificationHelper.sendTestNotification(c.appContextForUi)
+        toast("Test notification sent")
     }
 
     val reportStore get() = c.reportStore

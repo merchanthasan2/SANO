@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -41,7 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.domain.Achievement
 import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.domain.Stats
+import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.BarChart
@@ -52,6 +61,7 @@ import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.SegmentedChoice
 import com.sano.fasting.ui.components.StatTile
+import com.sano.fasting.ui.health.HealthVisuals
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import java.time.LocalDate
@@ -64,11 +74,25 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
     val active by vm.active.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val achievements by vm.achievements.collectAsStateWithLifecycle()
+    val tracked by vm.tracked.collectAsStateWithLifecycle()
+    val meds by vm.medications.collectAsStateWithLifecycle()
+    val logs by vm.medLogs.collectAsStateWithLifecycle()
+    val vitals by vm.vitals.collectAsStateWithLifecycle()
+    val water by vm.water.collectAsStateWithLifecycle()
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    val dueItems by vm.dueItems.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf("Week") }
     var badge by remember { mutableStateOf<Achievement?>(null) }
 
     val all = completed + listOfNotNull(active)
     val today = LocalDate.now()
+    val adherence7 = remember(meds, logs, today) { Health.adherence(meds, logs, 7, today) }
+    val adherence30 = remember(meds, logs, today) { Health.adherence(meds, logs, 30, today) }
+    val activeMeds = meds.count { it.active }
+    val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+    val waterPerDay = remember(water, days) {
+        days.map { d -> water.filter { Format.localDate(it.time) == d }.sumOf { it.ml }.toFloat() }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
@@ -78,97 +102,155 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Insights", style = MaterialTheme.typography.headlineMedium)
-                    Text("Your rhythm, in numbers", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Your health trends & consistency", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
             }
         }
         item {
+            val pct = adherence7 ?: 1f
             HeroCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("TOTAL TIME FASTED", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
-                        Text(String.format(Locale.getDefault(), "%,.0f h", stats.totalMillis / 3_600_000.0), style = MaterialTheme.typography.displaySmall, color = Color.White)
-                        Text("across ${stats.totalFasts} completed fasts", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+                        Text("HEALTH SUMMARY", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
+                        Text(
+                            if (adherence7 != null) "${(adherence7 * 100).toInt()}% adherence" else "${vitals.size} vitals logged",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = Color.White,
+                        )
+                        Text(
+                            listOfNotNull(
+                                if (activeMeds > 0) "$activeMeds active medicine${if (activeMeds == 1) "" else "s"}" else null,
+                                "${reminders.count { it.enabled }} active reminders",
+                                if (dueItems.any { it.dueTime < System.currentTimeMillis() }) "${dueItems.count { it.dueTime < System.currentTimeMillis() }} checks overdue" else "Checks up to date",
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
                     }
-                    ProgressRing(stats.successRate / 100f, Sano.extras.fastColors, Modifier.size(96.dp), strokeWidth = 10.dp,
-                        trackColor = Color.White.copy(alpha = 0.12f), tickColor = Color.Transparent) {
+                    ProgressRing(
+                        progress = pct,
+                        colors = listOf(Brand.Teal, Brand.Mint, Brand.Lime),
+                        modifier = Modifier.size(92.dp),
+                        strokeWidth = 10.dp,
+                        trackColor = Color.White.copy(alpha = 0.12f),
+                        tickColor = Color.Transparent,
+                    ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${stats.successRate}%", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                            Text("on goal", style = MaterialTheme.typography.labelSmall, color = Brand.MintSoft)
+                            Text(
+                                if (adherence7 != null) "${(adherence7 * 100).toInt()}%" else "${tracked.size}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                            )
+                            Text(
+                                if (adherence7 != null) "7-day meds" else "areas",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Brand.MintSoft,
+                            )
                         }
                     }
                 }
             }
         }
         item {
-            SanoCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fasting hours", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            val latestBp = vitals.lastOrNull { it.type == VitalType.BLOOD_PRESSURE.key }
+            val latestGl = vitals.lastOrNull { it.type == VitalType.GLUCOSE.key }
+            val latestHr = vitals.lastOrNull { it.type == VitalType.HEART_RATE.key }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatTile(
+                        Icons.Rounded.Medication,
+                        adherence30?.let { "${(it * 100).toInt()}%" } ?: "$activeMeds",
+                        if (adherence30 != null) "30-day med adherence" else "Active medicines",
+                        Brand.Teal,
+                        Modifier.weight(1f),
+                    )
+                    StatTile(
+                        Icons.Rounded.NotificationsActive,
+                        "${reminders.count { it.enabled }}",
+                        "Scheduled reminders",
+                        Brand.Lilac,
+                        Modifier.weight(1f),
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                SegmentedChoice(listOf("Week", "12 weeks"), period, { it }, { period = it })
-                Spacer(Modifier.height(14.dp))
-                if (period == "Week") {
-                    val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
-                    val hours = remember(all, today) { Stats.hoursPerDay(all, days) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatTile(
+                        Icons.Rounded.MonitorHeart,
+                        latestBp?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: "—",
+                        latestBp?.let { HealthVisuals.assess(it)?.label ?: "Latest BP" } ?: "Blood pressure",
+                        Brand.Rose,
+                        Modifier.weight(1f),
+                    )
+                    StatTile(
+                        Icons.Rounded.Bloodtype,
+                        latestGl?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: (latestHr?.let { "${it.value.toInt()} bpm" } ?: "—"),
+                        if (latestGl != null) "Latest glucose (${HealthVisuals.unit(VitalType.GLUCOSE, s.unitSystem, s.glucoseUnit)})" else "Heart rate",
+                        Brand.Coral,
+                        Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        if (HealthArea.WATER in tracked || water.isNotEmpty()) {
+            item {
+                SanoCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.WaterDrop, Sano.extras.water, size = 36.dp)
+                        Spacer(Modifier.size(10.dp))
+                        Text("Hydration · last 7 days", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Spacer(Modifier.height(14.dp))
                     BarChart(
-                        values = hours,
+                        values = waterPerDay,
                         labels = days.map { it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) },
-                        colors = Sano.extras.fastColors,
-                        goal = s.plan.fastHours.toFloat().coerceAtMost(24f),
-                        valueLabel = { String.format(Locale.getDefault(), "%.1fh", it) },
+                        colors = listOf(Sano.extras.water, Brand.Mint),
+                        goal = s.waterGoalMl.toFloat(),
+                        valueLabel = { Format.water(it.toInt(), s.unitSystem) },
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Average ${String.format(Locale.getDefault(), "%.1f", hours.average())}h a day this week · dashed line is your ${s.plan.title} goal",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Daily average ${Format.water(waterPerDay.average().toInt(), s.unitSystem)} · goal ${Format.water(s.waterGoalMl, s.unitSystem)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    val weekStarts = (11 downTo 0).map { today.minusWeeks(it.toLong()).minusDays(6) }
-                    val avg = remember(all, today) {
-                        weekStarts.map { start -> Stats.hoursPerDay(all, (0..6).map { start.plusDays(it.toLong()) }).sum() / 7f }
+                }
+            }
+        }
+        if (HealthArea.FASTING in tracked || completed.isNotEmpty()) {
+            item {
+                SanoCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Fasting hours", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     }
-                    BarChart(
-                        values = avg,
-                        labels = weekStarts.mapIndexed { i, d -> if (i % 3 == 2 || i == 11) Format.shortDate(Format.startOfDay(d.plusDays(6))) else "" },
-                        colors = listOf(Brand.Teal, Brand.Sky),
-                        valueLabel = { String.format(Locale.getDefault(), "%.1fh/day", it) },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Average fasting hours per day, by week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(Icons.Rounded.Timer, Format.duration(stats.averageMillis), "Average fast", Brand.Mint, Modifier.weight(1f))
-                    StatTile(Icons.AutoMirrored.Rounded.TrendingUp, Format.duration(stats.longestMillis), "Longest fast", Brand.Lilac, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(Icons.Rounded.LocalFireDepartment, "${stats.currentStreak} days", "Current streak", Brand.Coral, Modifier.weight(1f))
-                    StatTile(Icons.Rounded.EmojiEvents, "${stats.bestStreak} days", "Best streak", Brand.Amber, Modifier.weight(1f))
-                }
-            }
-        }
-        val moods = completed.mapNotNull { it.mood }
-        if (moods.isNotEmpty()) item {
-            SanoCard(Modifier.fillMaxWidth()) {
-                Text("How fasting feels", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Average mood: ${Visuals.moods[moods.average().toInt().coerceIn(0, 4)]} ${Visuals.moodLabels[moods.average().toInt().coerceIn(0, 4)]}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Visuals.moods.forEachIndexed { i, e ->
-                        val n = moods.count { it == i }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(e, fontSize = 26.sp)
-                            Text("$n", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedChoice(listOf("Week", "12 weeks"), period, { it }, { period = it })
+                    Spacer(Modifier.height(14.dp))
+                    if (period == "Week") {
+                        val hours = remember(all, today) { Stats.hoursPerDay(all, days) }
+                        BarChart(
+                            values = hours,
+                            labels = days.map { it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) },
+                            colors = Sano.extras.fastColors,
+                            goal = s.plan.fastHours.toFloat().coerceAtMost(24f),
+                            valueLabel = { String.format(Locale.getDefault(), "%.1fh", it) },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Average ${String.format(Locale.getDefault(), "%.1f", hours.average())}h/day · ${stats.currentStreak} day streak",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        val weekStarts = (11 downTo 0).map { today.minusWeeks(it.toLong()).minusDays(6) }
+                        val avg = remember(all, today) {
+                            weekStarts.map { start -> Stats.hoursPerDay(all, (0..6).map { start.plusDays(it.toLong()) }).sum() / 7f }
                         }
+                        BarChart(
+                            values = avg,
+                            labels = weekStarts.mapIndexed { i, d -> if (i % 3 == 2 || i == 11) Format.shortDate(Format.startOfDay(d.plusDays(6))) else "" },
+                            colors = listOf(Brand.Teal, Brand.Sky),
+                            valueLabel = { String.format(Locale.getDefault(), "%.1fh/day", it) },
+                        )
                     }
                 }
             }

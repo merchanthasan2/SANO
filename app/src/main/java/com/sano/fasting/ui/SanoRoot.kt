@@ -10,16 +10,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.MonitorWeight
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
-import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -61,9 +62,11 @@ import com.sano.fasting.ui.health.LabDetailScreen
 import com.sano.fasting.ui.health.ReportDetailScreen
 import com.sano.fasting.ui.health.VitalDetailScreen
 import com.sano.fasting.ui.fast.FastScreen
+import com.sano.fasting.ui.home.HomeScreen
 import com.sano.fasting.ui.insights.InsightsScreen
 import com.sano.fasting.ui.journal.JournalScreen
 import com.sano.fasting.ui.lock.LockScreen
+import com.sano.fasting.ui.meds.MedsScreen
 import com.sano.fasting.ui.onboarding.OnboardingScreen
 import com.sano.fasting.ui.settings.SettingsScreen
 import com.sano.fasting.ui.theme.SanoTheme
@@ -75,8 +78,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val tabs = listOf(
-    Tab("fast", "Fast", Icons.Outlined.Timer, Icons.Rounded.Timer),
-    Tab("journal", "Journal", Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth),
+    Tab("today", "Today", Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab("meds", "Meds", Icons.Outlined.Medication, Icons.Rounded.Medication),
     Tab("health", "Health", Icons.Outlined.MonitorHeart, Icons.Rounded.MonitorHeart),
     Tab("body", "Body", Icons.Outlined.MonitorWeight, Icons.Rounded.MonitorWeight),
     Tab("insights", "Insights", Icons.Outlined.Insights, Icons.Rounded.Insights),
@@ -130,6 +133,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     val snackbar = remember { SnackbarHostState() }
     var sheetRequest by remember { mutableStateOf<SheetRequest?>(null) }
     var healthRequest by remember { mutableStateOf<HealthSheet?>(null) }
+    var medsSection by remember { mutableIntStateOf(0) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
 
@@ -151,6 +155,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
             MainActivity.ACTION_TOGGLE_FAST -> { go("fast"); vm.toggleFast() }
             MainActivity.ACTION_ADD_WATER -> { vm.addWater(); vm.toast("Water added 💧") }
             MainActivity.ACTION_OPEN_HEALTH -> go("health")
+            MainActivity.ACTION_OPEN_MEDS -> { medsSection = 0; go("meds") }
             MainActivity.ACTION_HEALTH_RATIONALE,
             MainActivity.ACTION_VIEW_HEALTH_USAGE -> nav.navigate("connected_health") { launchSingleTop = true }
         }
@@ -182,15 +187,45 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "fast", modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = "today", modifier = Modifier.padding(padding)) {
+            composable("today") {
+                HomeScreen(
+                    vm = vm,
+                    s = s,
+                    openSettings = { nav.navigate("settings") },
+                    openMeds = { sec -> medsSection = sec; go("meds") },
+                    openHealth = { go("health") },
+                    openVital = { nav.navigate("health/vital/${it.key}") },
+                    openBody = { go("body") },
+                    openJournal = { nav.navigate("journal") },
+                    openConnectedHealth = { nav.navigate("connected_health") },
+                    openSetup = openSetup,
+                    openFasting = { nav.navigate("fast") },
+                )
+            }
+            composable("meds") {
+                MedsScreen(
+                    vm = vm,
+                    s = s,
+                    openSettings = { nav.navigate("settings") },
+                    initialSection = medsSection,
+                    onSectionConsumed = { medsSection = 0 },
+                )
+            }
             composable("fast") {
                 FastScreen(
-                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { go("journal") }, openBody = { go("body") },
+                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { nav.navigate("journal") }, openBody = { go("body") },
                     openHealth = { go("health") }, openSetup = openSetup,
                 )
             }
             composable("journal") {
-                JournalScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
+                JournalScreen(
+                    vm, s,
+                    sheetRequest = sheetRequest,
+                    onSheetHandled = { sheetRequest = null },
+                    openSettings = { nav.navigate("settings") },
+                    onBack = { nav.popBackStack() },
+                )
             }
             composable("body") {
                 BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
@@ -228,6 +263,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     onBack = { nav.popBackStack() },
                     openSetup = openSetup,
                     openConnectedHealth = { nav.navigate("connected_health") },
+                    openReminders = { medsSection = 1; nav.popBackStack(); go("meds") },
                 )
             }
         }

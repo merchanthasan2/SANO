@@ -32,15 +32,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -67,17 +68,15 @@ import androidx.compose.ui.unit.dp
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UnitSystem
 import com.sano.fasting.data.UserSettings
-import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.DecimalField
 import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.ProgressRing
 import com.sano.fasting.ui.components.SegmentedChoice
-import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
-import com.sano.fasting.ui.fast.PlanCard
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.SanoTheme
 import kotlinx.coroutines.launch
@@ -101,12 +100,22 @@ private fun Content(vm: SanoViewModel, s: UserSettings) {
     var height by rememberSaveable { mutableStateOf("") }
     var weight by rememberSaveable { mutableStateOf("") }
     var goal by rememberSaveable { mutableStateOf("") }
-    var planId by rememberSaveable { mutableStateOf(s.planId) }
-    var startMinute by rememberSaveable { mutableIntStateOf(s.fastStartMinuteOfDay) }
-    var remindStart by rememberSaveable { mutableStateOf(true) }
-    var remindStages by rememberSaveable { mutableStateOf(true) }
+    var selectedFocus by rememberSaveable {
+        mutableStateOf(
+            listOf(
+                HealthArea.MEDICINES.key,
+                HealthArea.BLOOD_PRESSURE.key,
+                HealthArea.GLUCOSE.key,
+                HealthArea.VITALS.key,
+                HealthArea.WATER.key,
+                HealthArea.WEIGHT.key,
+                HealthArea.CHECKUPS.key,
+            )
+        )
+    }
+    var remindMeds by rememberSaveable { mutableStateOf(true) }
+    var remindCheckups by rememberSaveable { mutableStateOf(true) }
     var remindWater by rememberSaveable { mutableStateOf(false) }
-    var pickTime by rememberSaveable { mutableStateOf(false) }
     var notifGranted by rememberSaveable { mutableStateOf(NotificationHelper.canNotify(context)) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifGranted = it }
 
@@ -119,8 +128,14 @@ private fun Content(vm: SanoViewModel, s: UserSettings) {
         val goalKg = parseDecimal(goal)?.let { Format.weightToKg(it, units) }
         vm.completeOnboarding(
             s.copy(
-                name = name.trim(), unitSystem = units, heightCm = heightCm, goalWeightKg = goalKg, planId = planId,
-                fastStartMinuteOfDay = startMinute, remindFastStart = remindStart, remindStages = remindStages, remindWater = remindWater,
+                name = name.trim(),
+                unitSystem = units,
+                heightCm = heightCm,
+                goalWeightKg = goalKg,
+                trackedAreas = selectedFocus.distinct(),
+                remindMeds = remindMeds,
+                remindCheckups = remindCheckups,
+                remindWater = remindWater,
                 waterGoalMl = if (units == UnitSystem.IMPERIAL) 2366 else s.waterGoalMl,
                 glassSizeMl = if (units == UnitSystem.IMPERIAL) 237 else s.glassSizeMl,
             ),
@@ -140,10 +155,27 @@ private fun Content(vm: SanoViewModel, s: UserSettings) {
                     when (page) {
                         0 -> Welcome()
                         1 -> {
-                            Header("Choose your rhythm", "Pick a plan to start with. Most people begin with 13:11 or 16:8.")
-                            FastingPlans.presets.chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                                    row.forEach { p -> PlanCard(p, p.id == planId, Modifier.weight(1f)) { planId = p.id } }
+                            Header("Your health priorities", "Pick what you want to track. You can change or add areas anytime.")
+                            val choices = listOf(
+                                HealthArea.MEDICINES,
+                                HealthArea.BLOOD_PRESSURE,
+                                HealthArea.GLUCOSE,
+                                HealthArea.VITALS,
+                                HealthArea.CHECKUPS,
+                                HealthArea.THYROID,
+                                HealthArea.CHOLESTEROL,
+                                HealthArea.WEIGHT,
+                                HealthArea.WATER,
+                                HealthArea.MEALS,
+                            )
+                            choices.chunked(2).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                                    row.forEach { area ->
+                                        val active = area.key in selectedFocus
+                                        FocusTile(area, active, Modifier.weight(1f)) {
+                                            selectedFocus = if (active && selectedFocus.size > 1) selectedFocus - area.key else if (active) selectedFocus else selectedFocus + area.key
+                                        }
+                                    }
                                     if (row.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
@@ -175,11 +207,10 @@ private fun Content(vm: SanoViewModel, s: UserSettings) {
                             }
                         }
                         else -> {
-                            Header("Stay on rhythm", "Gentle nudges at the right moments. You can fine-tune everything later.")
-                            ToggleRow(Icons.Rounded.Schedule, "Remind me to start fasting", "Daily at ${Format.minuteOfDay(startMinute)} · tap to change", remindStart,
-                                onClick = { pickTime = true }) { remindStart = it }
-                            ToggleRow(Icons.Rounded.NotificationsActive, "Stage & goal alerts", "Fat burning, ketosis and when you hit your goal", remindStages) { remindStages = it }
-                            ToggleRow(Icons.Rounded.WaterDrop, "Water reminders", "Every 2 hours during the day", remindWater) { remindWater = it }
+                            Header("Stay on schedule", "Get reminders for medicines, lab tests, vitals and daily habits — daily, weekly, monthly or yearly.")
+                            ToggleRow(Icons.Rounded.Medication, "Medication reminders", "Dose alerts with Taken & Skip buttons", remindMeds) { remindMeds = it }
+                            ToggleRow(Icons.Rounded.EventAvailable, "Lab tests & check-up alerts", "Know when tests or annual checks are due", remindCheckups) { remindCheckups = it }
+                            ToggleRow(Icons.Rounded.WaterDrop, "Hydration reminders", "Gentle water reminders during the day", remindWater) { remindWater = it }
                             Spacer(Modifier.height(16.dp))
                             if (!notifGranted && Build.VERSION.SDK_INT >= 33) {
                                 FilledTonalButton(onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -222,15 +253,34 @@ private fun Content(vm: SanoViewModel, s: UserSettings) {
             }
         }
     }
-    if (pickTime) TimeOfDayDialog(startMinute, "Start fasting at", onDismiss = { pickTime = false }) { startMinute = it; remindStart = true; pickTime = false }
+}
+
+@Composable
+private fun FocusTile(area: HealthArea, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) Brand.Mint.copy(alpha = 0.24f) else Color(0x19FFFFFF))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(area.emoji)
+            Spacer(Modifier.weight(1f))
+            if (selected) Icon(Icons.Rounded.Check, null, tint = Brand.Mint, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(area.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1)
+        Text(area.blurb, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
+    }
 }
 
 @Composable
 private fun Welcome() {
     Spacer(Modifier.height(12.dp))
-    ProgressRing(0.72f, listOf(Brand.Teal, Brand.Mint, Brand.Lime), Modifier.size(168.dp), strokeWidth = 14.dp,
+    ProgressRing(0.78f, listOf(Brand.Teal, Brand.Mint, Brand.Lime), Modifier.size(168.dp), strokeWidth = 14.dp,
         trackColor = Color.White.copy(alpha = 0.1f), tickColor = Color.White.copy(alpha = 0.2f)) {
-        Icon(Icons.Rounded.Eco, null, tint = Color.White, modifier = Modifier.size(56.dp))
+        Icon(Icons.Rounded.HealthAndSafety, null, tint = Color.White, modifier = Modifier.size(56.dp))
     }
     Spacer(Modifier.height(24.dp))
     Text("SANO", style = MaterialTheme.typography.displayMedium, color = Color.White)
@@ -238,16 +288,16 @@ private fun Welcome() {
     Spacer(Modifier.height(16.dp))
     Box(Modifier.fillMaxWidth(0.85f).height(1.dp).background(Color.White.copy(alpha = 0.18f)))
     Spacer(Modifier.height(18.dp))
-    Text("Make health a habit.", style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
+    Text("Your personal health hub.", style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
     Spacer(Modifier.height(6.dp))
     Text(
-        "A smarter, simpler way to fast, understand your body and build healthier habits.",
+        "Manage medications, vitals, lab tests, flexible reminders and Google / Samsung Health sync — privately on your phone.",
         style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(22.dp))
     val features = listOf(
-        Icons.Rounded.Timer to "Fasting", Icons.Rounded.Restaurant to "Meals", Icons.Rounded.MonitorWeight to "Weight",
-        Icons.Rounded.MonitorHeart to "Health", Icons.Rounded.Insights to "Insights", Icons.Rounded.Shield to "Private",
+        Icons.Rounded.Medication to "Medicines", Icons.Rounded.MonitorHeart to "Vitals", Icons.Rounded.NotificationsActive to "Reminders",
+        Icons.Rounded.Science to "Lab tests", Icons.Rounded.Sync to "Health sync", Icons.Rounded.Shield to "Private",
     )
     features.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
