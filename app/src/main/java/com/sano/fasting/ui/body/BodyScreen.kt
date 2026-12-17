@@ -115,65 +115,69 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
             }
         }
         item {
-            HeroCard(Modifier.fillMaxWidth()) {
-                Text("CURRENT WEIGHT", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
+            SanoCard(Modifier.fillMaxWidth()) {
+                Text("CURRENT WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(latest?.let { Format.weight(it.kg, units, withUnit = false) } ?: "—", style = MaterialTheme.typography.displayMedium, color = Color.White)
+                    Text(latest?.let { Format.weight(it.kg, units, withUnit = false) } ?: "—", style = MaterialTheme.typography.displayMedium)
                     Spacer(Modifier.width(6.dp))
-                    Text(Format.weightUnit(units), style = MaterialTheme.typography.titleLarge, color = Brand.MintSoft, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(Format.weightUnit(units), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     Spacer(Modifier.weight(1f))
                     if (latest != null && start != null) {
                         val d = latest.kg - start
                         Text(
                             "${Format.weightDelta(d, units)} since start",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (d <= 0) Brand.Mint else Brand.Amber,
-                            modifier = Modifier.padding(bottom = 10.dp),
+                            color = if (d <= 0) Sano.extras.success else Sano.extras.warning,
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 val goal = s.goalWeightKg
                 if (goal != null && start != null && latest != null) {
                     val progress = if (start == goal) 1f else ((start - latest.kg) / (start - goal)).toFloat()
                     Row {
-                        Text("Start ${Format.weight(start, units)}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.weight(1f))
-                        Text("Goal ${Format.weight(goal, units)}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f),
+                        Text("Start ${Format.weight(start, units)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text("Goal ${Format.weight(goal, units)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.clickable { editGoal = true })
                     }
                     Spacer(Modifier.height(6.dp))
-                    LinearMeter(progress, Brand.Mint, track = Color.White.copy(alpha = 0.12f))
+                    LinearMeter(progress, MaterialTheme.colorScheme.primary, height = 6.dp)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (progress >= 1f) "Goal reached — incredible! 🎉" else "${(progress.coerceIn(0f, 1f) * 100).toInt()}% of the way · ${Format.weight(abs(latest.kg - goal), units)} to go",
-                        style = MaterialTheme.typography.labelLarge, color = Color.White,
+                        if (progress >= 1f) "Goal reached" else "${(progress.coerceIn(0f, 1f) * 100).toInt()}% of goal · ${Format.weight(abs(latest.kg - goal), units)} remaining",
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 } else {
                     Row(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(Sano.extras.heroTile).clickable { editGoal = true }.padding(12.dp),
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { editGoal = true }
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Flag, null, tint = Brand.Mint)
+                        Icon(Icons.Rounded.Flag, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("Set a goal weight to track progress", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Text("Set a goal weight to track progress", style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val bmi = if (latest != null && s.heightCm != null) Format.bmi(latest.kg, s.heightCm) else null
-                    HeroStat("BMI", bmi?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Add height",
+                    BodyStatTile("BMI", bmi?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Add height",
                         bmi?.let { Format.bmiCategory(it) } ?: "Tap to set", Modifier.weight(1f)) { if (bmi == null) editHeight = true }
                     val low = weights.minByOrNull { it.kg }
-                    HeroStat("Lowest", low?.let { Format.weight(it.kg, units) } ?: "—", low?.let { Format.shortDate(it.time) } ?: "", Modifier.weight(1f))
-                    HeroStat("Entries", "${weights.size}", "weigh-ins", Modifier.weight(1f))
+                    BodyStatTile("Lowest", low?.let { Format.weight(it.kg, units) } ?: "—", low?.let { Format.shortDate(it.time) } ?: "", Modifier.weight(1f))
+                    BodyStatTile("Entries", "${weights.size}", "weigh-ins", Modifier.weight(1f))
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GradientButton("Log weight", onClick = { logWeight = true }, icon = Icons.Rounded.MonitorWeight, modifier = Modifier.weight(1f))
-                FilledTonalButton(onClick = { logMeasure = true }, modifier = Modifier.weight(1f).height(58.dp)) {
-                    Icon(Icons.Rounded.Straighten, null); Spacer(Modifier.width(8.dp)); Text("Measure", style = MaterialTheme.typography.titleMedium)
+                FilledTonalButton(onClick = { logMeasure = true }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Rounded.Straighten, null); Spacer(Modifier.width(6.dp)); Text("Measure", style = MaterialTheme.typography.titleSmall)
                 }
             }
         }
@@ -299,14 +303,14 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
 }
 
 @Composable
-private fun HeroStat(label: String, value: String, sub: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
+private fun BodyStatTile(label: String, value: String, sub: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Sano.extras.heroTile)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(12.dp)
+        modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(10.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Brand.MintSoft)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
-        Text(sub, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

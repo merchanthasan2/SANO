@@ -14,9 +14,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [
         FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class,
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
-        ReportEntity::class, ReportFileEntity::class, ReminderEntity::class,
+        ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -69,6 +69,18 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 4 adds period & cycle tracking. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `cycle_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`epochDay` INTEGER NOT NULL, `flow` TEXT, `symptoms` TEXT NOT NULL, `mood` TEXT, " +
+                        "`ovulationTest` TEXT, `basalTempC` REAL, `note` TEXT)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_cycle_entries_epochDay` ON `cycle_entries` (`epochDay`)")
+            }
+        }
+
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {
             System.loadLibrary("sqlcipher")
@@ -80,7 +92,7 @@ abstract class SanoDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(context, SanoDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
         }
     }

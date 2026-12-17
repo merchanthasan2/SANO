@@ -109,14 +109,13 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
         }
         item {
             val pct = adherence7 ?: 1f
-            HeroCard(Modifier.fillMaxWidth()) {
+            SanoCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("HEALTH SUMMARY", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
+                        Text("HEALTH SUMMARY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             if (adherence7 != null) "${(adherence7 * 100).toInt()}% adherence" else "${vitals.size} vitals logged",
-                            style = MaterialTheme.typography.displaySmall,
-                            color = Color.White,
+                            style = MaterialTheme.typography.headlineMedium,
                         )
                         Text(
                             listOfNotNull(
@@ -124,28 +123,25 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
                                 "${reminders.count { it.enabled }} active reminders",
                                 if (dueItems.any { it.dueTime < System.currentTimeMillis() }) "${dueItems.count { it.dueTime < System.currentTimeMillis() }} checks overdue" else "Checks up to date",
                             ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     ProgressRing(
                         progress = pct,
-                        colors = listOf(Brand.Teal, Brand.Mint, Brand.Lime),
-                        modifier = Modifier.size(92.dp),
-                        strokeWidth = 10.dp,
-                        trackColor = Color.White.copy(alpha = 0.12f),
-                        tickColor = Color.Transparent,
+                        colors = Sano.extras.fastColors,
+                        modifier = Modifier.size(80.dp),
+                        strokeWidth = 8.dp,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 if (adherence7 != null) "${(adherence7 * 100).toInt()}%" else "${tracked.size}",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
                                 if (adherence7 != null) "7-day meds" else "areas",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Brand.MintSoft,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

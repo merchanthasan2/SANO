@@ -148,7 +148,7 @@ fun TodayCard(vm: SanoViewModel, s: UserSettings, openHealth: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("Today", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        if (allDone) "All done — brilliant day! 🎉" else "$doneCount of ${checks.size} done · tap to log",
+                        if (allDone) "All daily targets completed" else "$doneCount of ${checks.size} done · tap to log",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -169,8 +169,8 @@ fun TodayCard(vm: SanoViewModel, s: UserSettings, openHealth: () -> Unit) {
                                 vm.addWater()
                                 val after = water + s.glassSizeMl
                                 if (after >= s.waterGoalMl && water < s.waterGoalMl) {
-                                    vm.toast("Water goal reached! 💧🎉"); celebrate = (celebrate ?: 0) + 1
-                                } else vm.toast("+${Format.water(s.glassSizeMl, s.unitSystem)} 💧")
+                                    vm.toast("Daily water goal reached"); celebrate = (celebrate ?: 0) + 1
+                                } else vm.toast("+${Format.water(s.glassSizeMl, s.unitSystem)}")
                             }
                             HealthArea.MEDICINES -> openHealth()
                             HealthArea.VITALS -> { vitalType = VitalType.HEART_RATE; sheet = c.area }
@@ -224,7 +224,12 @@ private fun Bubble(c: Check, onClick: () -> Unit) {
                 drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
                 if (p > 0f) drawArc(color, -90f, 360f * p, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            Text(c.area.emoji, fontSize = 24.sp)
+            Icon(
+                HealthVisuals.areaIcon(c.area),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(22.dp),
+            )
             if (c.done) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(20.dp).clip(CircleShape).background(color),

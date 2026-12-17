@@ -53,12 +53,15 @@ import com.sano.fasting.MainActivity
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UserSettings
 import android.net.Uri
+import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.body.BodyScreen
 import com.sano.fasting.ui.health.ConnectedHealthScreen
+import com.sano.fasting.ui.health.CycleScreen
 import com.sano.fasting.ui.health.HealthScreen
 import com.sano.fasting.ui.health.HealthSheet
 import com.sano.fasting.ui.health.LabDetailScreen
+import com.sano.fasting.ui.health.PanelDetailScreen
 import com.sano.fasting.ui.health.ReportDetailScreen
 import com.sano.fasting.ui.health.VitalDetailScreen
 import com.sano.fasting.ui.fast.FastScreen
@@ -100,7 +103,7 @@ fun SanoRoot(
     val s = settings ?: return
     var overlay by rememberSaveable { mutableStateOf(false) }
     SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor) {
-        val dark = if (!s.onboardingDone || overlay) true else when (s.themeMode) {
+        val dark = if (overlay) true else when (s.themeMode) {
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
@@ -201,6 +204,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openConnectedHealth = { nav.navigate("connected_health") },
                     openSetup = openSetup,
                     openFasting = { nav.navigate("fast") },
+                    openCycle = { nav.navigate("health/cycle") },
                 )
             }
             composable("meds") {
@@ -235,10 +239,27 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     vm, s, openSettings = { nav.navigate("settings") },
                     openVital = { nav.navigate("health/vital/${it.key}") },
                     openLab = { nav.navigate("health/lab/${Uri.encode(it)}") },
+                    openPanel = { g -> nav.navigate("health/panel/${g.name}") },
+                    openCycle = { nav.navigate("health/cycle") },
+                    openFasting = { nav.navigate("fast") },
                     openReport = { nav.navigate("health/report/$it") },
                     request = healthRequest, onRequestHandled = { healthRequest = null },
                     openSetup = openSetup,
                     openConnectedHealth = { nav.navigate("connected_health") },
+                )
+            }
+            composable("health/cycle") {
+                CycleScreen(vm, s, onBack = { nav.popBackStack() })
+            }
+            composable("health/panel/{group}") { entry ->
+                val raw = entry.arguments?.getString("group")
+                val group = raw?.let { runCatching { LabGroup.valueOf(it) }.getOrNull() } ?: LabGroup.THYROID
+                PanelDetailScreen(
+                    vm = vm,
+                    s = s,
+                    group = group,
+                    onBack = { nav.popBackStack() },
+                    openLab = { nav.navigate("health/lab/${Uri.encode(it)}") },
                 )
             }
             composable("connected_health") {

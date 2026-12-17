@@ -67,4 +67,14 @@ interface HealthDao {
     @Insert suspend fun insertReminders(items: List<ReminderEntity>)
     @Delete suspend fun deleteReminder(item: ReminderEntity)
     @Query("DELETE FROM reminders") suspend fun deleteAllReminders()
+
+    // Period & cycle
+    @Query("SELECT * FROM cycle_entries ORDER BY epochDay ASC") fun observeCycleEntries(): Flow<List<CycleEntryEntity>>
+    @Query("SELECT * FROM cycle_entries ORDER BY epochDay ASC") suspend fun getCycleEntries(): List<CycleEntryEntity>
+    @Query("SELECT * FROM cycle_entries WHERE epochDay = :epochDay LIMIT 1") suspend fun getCycleEntry(epochDay: Long): CycleEntryEntity?
+    @Upsert suspend fun upsertCycleEntry(item: CycleEntryEntity): Long
+    @Insert suspend fun insertCycleEntries(items: List<CycleEntryEntity>)
+    @Delete suspend fun deleteCycleEntry(item: CycleEntryEntity)
+    @Query("DELETE FROM cycle_entries WHERE epochDay = :epochDay") suspend fun deleteCycleEntryByDay(epochDay: Long)
+    @Query("DELETE FROM cycle_entries") suspend fun deleteAllCycleEntries()
 }

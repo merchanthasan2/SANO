@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
@@ -293,6 +294,15 @@ fun SettingsScreen(
                         SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Water reminder time", Format.minuteOfDay(s.waterReminderMinuteOfDay)) { dialog = Dialog.Time("waterTime") }
                     }
 
+                    if (HealthArea.CYCLE in tracked) {
+                        SwitchRow(
+                            Icons.Rounded.CalendarMonth,
+                            Brand.Rose,
+                            "Period & cycle reminder",
+                            "${s.periodReminderDaysBefore} days before estimated start (${s.cycleLengthDays}d cycle)",
+                            s.remindPeriod,
+                        ) { v -> vm.updateSettings { it.copy(remindPeriod = v) } }
+                    }
                     if (HealthArea.FASTING in tracked) {
                         SwitchRow(Icons.Rounded.PlayArrow, Brand.Mint, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
                             onClick = { dialog = Dialog.Time("fastStart") }) { v -> vm.updateSettings { it.copy(remindFastStart = v) } }

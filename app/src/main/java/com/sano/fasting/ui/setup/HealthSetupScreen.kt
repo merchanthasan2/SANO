@@ -370,9 +370,10 @@ private fun AreaTile(area: HealthArea, selected: Boolean, modifier: Modifier, on
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(bg).border(1.5.dp, edge, shape)
             .clickable(onClick = onClick).padding(14.dp),
     ) {
+        // No emoji characters: render clean vector badge
         Column {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(color.copy(alpha = if (selected) 0.30f else 0.14f)), contentAlignment = Alignment.Center) {
-                Text(area.emoji, fontSize = 22.sp)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = if (selected) 0.25f else 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(HealthVisuals.areaIcon(area), null, tint = color, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.height(10.dp))
             Text(area.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -405,7 +406,7 @@ private fun Question(step: Step, s: UserSettings, vm: SanoViewModel, onAnswered:
         Spacer(Modifier.height(28.dp))
         Box(Modifier.size(104.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             Box(Modifier.size(78.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                Text(area.emoji, fontSize = 40.sp)
+                Icon(HealthVisuals.areaIcon(area), null, tint = color, modifier = Modifier.size(38.dp))
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -535,7 +536,7 @@ private fun Done(selected: Set<HealthArea>, percent: Int, onTrackAll: () -> Unit
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(a.emoji, fontSize = 14.sp, modifier = Modifier.graphicsLayer { alpha = if (on) 1f else 0.35f })
+                    Icon(HealthVisuals.areaIcon(a), null, tint = HealthVisuals.areaColor(a), modifier = Modifier.size(16.dp).graphicsLayer { alpha = if (on) 1f else 0.35f })
                     Spacer(Modifier.width(6.dp))
                     Text(a.title, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = if (on) 1f else 0.4f))
                 }

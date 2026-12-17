@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.sano.fasting.data.CycleEntryEntity
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.targetMillis
@@ -13,6 +14,7 @@ import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.domain.CadenceSchedule
+import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
@@ -24,12 +26,13 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** Health data the scheduler needs for medication, test, and custom health reminders. */
+/** Health data the scheduler needs for medication, test, cycle and custom health reminders. */
 data class HealthSchedule(
     val medications: List<MedicationEntity> = emptyList(),
     val labResults: List<LabResultEntity> = emptyList(),
     val reports: List<ReportEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),
+    val cycleEntries: List<CycleEntryEntity> = emptyList(),
 )
 
 /** Computes and (re)schedules every alarm from the current state. Safe to call as often as needed. */
@@ -52,11 +55,12 @@ object AlarmScheduler {
     const val TYPE_MEDS = "meds"
     const val TYPE_CHECKUP = "checkup"
     const val TYPE_CUSTOM_REMINDER = "custom_reminder"
+    const val TYPE_PERIOD = "period"
 
     private val fixedCodes = mapOf(
         TYPE_FAST_END_SOON to 101, TYPE_FAST_END to 102, TYPE_EATING_CLOSING to 103, TYPE_FAST_START to 104,
         TYPE_FIRST_MEAL to 105, TYPE_LAST_MEAL to 106, TYPE_WEIGH_IN to 107, TYPE_WATER to 108,
-        TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111,
+        TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111, TYPE_PERIOD to 112,
     )
     private fun stageCode(i: Int) = 120 + i
 
@@ -129,6 +133,14 @@ object AlarmScheduler {
             }
         }
         if (s.remindCheckups) nextCheckupReminder(s, health, now)?.let { want(TYPE_CHECKUP, fixedCodes.getValue(TYPE_CHECKUP), it) }
+        if (s.remindPeriod) {
+            val summary = CycleTracker.summarize(health.cycleEntries, s.cycleLengthDays, s.periodLengthDays, Format.localDate(now))
+            summary.nextPeriodStart?.let { nextStart ->
+                val remindDate = nextStart.minusDays(s.periodReminderDaysBefore.coerceIn(0, 7).toLong())
+                val at = remindDate.atTime(9, 0).atZone(zone()).toInstant().toEpochMilli()
+                if (at > now) want(TYPE_PERIOD, fixedCodes.getValue(TYPE_PERIOD), at)
+            }
+        }
         health.reminders.mapNotNull { r -> CadenceSchedule.nextForReminder(r, now)?.let { r to it } }
             .minByOrNull { it.second }
             ?.let { (r, at) ->

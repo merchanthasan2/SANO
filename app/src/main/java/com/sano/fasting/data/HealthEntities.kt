@@ -115,3 +115,21 @@ data class ReminderEntity(
     val lastCompletedAt: Long? = null,
     val lastNotifiedAt: Long? = null,
 )
+
+/** Daily menstrual cycle log keyed by local epoch day. */
+@Serializable
+@Entity(tableName = "cycle_entries", indices = [Index(value = ["epochDay"], unique = true)])
+data class CycleEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    /** "spotting", "light", "medium", "heavy", or null when logging symptoms only. */
+    val flow: String? = null,
+    /** Comma-separated [com.sano.fasting.domain.CycleSymptom] keys. */
+    val symptoms: String = "",
+    /** [com.sano.fasting.domain.CycleMood] key or null. */
+    val mood: String? = null,
+    /** "negative", "high", "peak", or null. */
+    val ovulationTest: String? = null,
+    val basalTempC: Double? = null,
+    val note: String? = null,
+)

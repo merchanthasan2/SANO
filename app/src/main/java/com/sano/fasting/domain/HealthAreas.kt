@@ -34,6 +34,7 @@ enum class HealthArea(
     CHOLESTEROL("lipids", "Cholesterol", "🫀", "LDL, HDL & triglycerides", AreaGroup.LABS),
     ORGANS("organs", "Kidney & liver", "🧪", "Creatinine, eGFR, ALT…", AreaGroup.LABS),
     VITAMINS("vitamins", "Vitamins & blood", "☀️", "Vitamin D, B12, iron, Hb", AreaGroup.LABS),
+    CYCLE("cycle", "Period & cycle", "🌸", "Period calendar, symptoms & predictions", AreaGroup.CARE),
     MEDICINES("meds", "Medicines", "💊", "Schedules & reminders", AreaGroup.CARE),
     CHECKUPS("checkups", "Check-ups & reports", "📋", "Full body check-up files", AreaGroup.CARE);
 
@@ -67,8 +68,8 @@ enum class HealthArea(
         fun forLabGroup(g: LabGroup): HealthArea = entries.firstOrNull { g in it.labGroups } ?: CHECKUPS
         fun forVital(t: VitalType): HealthArea = entries.first { t in it.vitalTypes }
 
-        /** What a fresh install starts with: the core personal health essentials. */
-        val CORE: Set<HealthArea> = setOf(MEDICINES, BLOOD_PRESSURE, WATER, WEIGHT)
+        /** What a fresh install starts with: personal health essentials including fasting, medicines, vitals & daily body tracking. */
+        val CORE: Set<HealthArea> = setOf(FASTING, MEDICINES, BLOOD_PRESSURE, WATER, WEIGHT)
     }
 }
 

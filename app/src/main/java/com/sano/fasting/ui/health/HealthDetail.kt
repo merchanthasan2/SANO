@@ -22,7 +22,13 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Share
+import com.sano.fasting.data.ReminderEntity
+import com.sano.fasting.domain.ReminderCadence
+import com.sano.fasting.domain.ReminderKind
+import com.sano.fasting.ui.meds.ReminderSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -64,6 +70,7 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChartPoint
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.LabRangeBar
 import com.sano.fasting.ui.components.LineChart
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SectionTitle
@@ -251,6 +258,200 @@ private fun LegendDot(label: String, color: androidx.compose.ui.graphics.Color) 
     Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Canvas(Modifier.padding(end = 6.dp).width(10.dp).height(10.dp)) { drawCircle(color) }
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+@Composable
+fun PanelDetailScreen(
+    vm: SanoViewModel,
+    s: UserSettings,
+    group: LabGroup,
+    onBack: () -> Unit,
+    openLab: (String) -> Unit,
+) {
+    val allLabs by vm.labResults.collectAsStateWithLifecycle()
+    val meds by vm.medications.collectAsStateWithLifecycle()
+    val dueItems by vm.dueItems.collectAsStateWithLifecycle()
+    val groupMarkers = remember(group) { LabCatalog.inGroup(group) }
+    val groupResults = remember(allLabs, group) {
+        allLabs.filter { (LabCatalog.of(it.marker)?.group ?: LabGroup.OTHER) == group }
+    }
+    val customResults = remember(groupResults) {
+        groupResults.filter { LabCatalog.of(it.marker) == null }
+    }
+    val due = dueItems.firstOrNull { it.group == group }
+    val color = HealthVisuals.groupColor(group)
+
+    var logMarkerKey by remember { mutableStateOf<String?>(null) }
+    var showAddAny by remember { mutableStateOf(false) }
+    var reminderDraft by remember { mutableStateOf<ReminderEntity?>(null) }
+
+    val thyroidMeds = if (group == LabGroup.THYROID) {
+        meds.filter {
+            it.name.contains("thyro", ignoreCase = true) ||
+                it.purpose.contains("thyroid", ignoreCase = true)
+        }
+    } else emptyList()
+
+    DetailScaffold(
+        title = group.title,
+        onBack = onBack,
+        actions = listOf(
+            Triple(Icons.Rounded.NotificationsActive, "Schedule reminder") {
+                reminderDraft = ReminderEntity(
+                    title = "${group.title} lab panel",
+                    kind = ReminderKind.TEST.key,
+                    frequency = ReminderCadence.MONTHLY.key,
+                    minuteOfDay = 9 * 60,
+                    notes = groupMarkers.take(3).joinToString(", ") { it.name },
+                )
+            },
+            Triple(Icons.Rounded.Add, "Log result") { showAddAny = true },
+        ),
+    ) {
+        item {
+            val recordedCount = groupMarkers.count { m -> groupResults.any { it.marker == m.key } }
+            val latestTime = groupResults.maxOfOrNull { it.time }
+            SanoCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(HealthVisuals.groupIcon(group), color, size = 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "$recordedCount of ${groupMarkers.size} markers tracked",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val sub = listOfNotNull(
+                            latestTime?.let { "Last tested ${Health.ago(it)}" } ?: "No results recorded yet",
+                            due?.let { Health.dueLabel(it.dueTime) },
+                        ).joinToString(" · ")
+                        Text(
+                            sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (due != null && due.dueTime < System.currentTimeMillis()) Brand.Coral else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (thyroidMeds.isNotEmpty()) {
+            item {
+                SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Medication, Brand.Teal, size = 34.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Linked thyroid medication", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                thyroidMeds.joinToString(", ") { "${it.name}${if (it.dose.isNotBlank()) " ${it.dose}" else ""}" },
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionTitle("Panel markers") }
+        items(groupMarkers, key = { it.key }) { marker ->
+            val history = groupResults.filter { it.marker == marker.key }.sortedBy { it.time }
+            val latest = history.lastOrNull()
+            SanoCard(
+                Modifier.fillMaxWidth(),
+                onClick = { if (latest != null) openLab(marker.key) else logMarkerKey = marker.key },
+                contentPadding = PaddingValues(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(marker.name, style = MaterialTheme.typography.titleSmall)
+                        if (latest != null) {
+                            val dec = marker.decimals
+                            Text(
+                                "${Health.number(latest.value, dec)} ${latest.unit} · Ref ${Health.range(latest.refLow ?: marker.low, latest.refHigh ?: marker.high, dec)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                "Tested ${Health.ago(latest.time)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Text(
+                                "Ref ${Health.range(marker.low, marker.high, marker.decimals)} ${marker.unit}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                marker.about,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    if (latest != null) {
+                        AssessmentPill(Health.lab(latest))
+                    }
+                    IconButton(onClick = { logMarkerKey = marker.key }) {
+                        Icon(Icons.Rounded.Add, "Log ${marker.name}")
+                    }
+                }
+                if (latest != null) {
+                    val (lo, hi) = Health.rangeOf(latest)
+                    if (lo != null || hi != null) {
+                        Spacer(Modifier.height(6.dp))
+                        LabRangeBar(
+                            value = latest.value,
+                            low = lo,
+                            high = hi,
+                            indicatorColor = HealthVisuals.levelColor(Health.lab(latest).level),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (customResults.isNotEmpty()) {
+            item { SectionTitle("Custom markers") }
+            val latestCustom = customResults.groupBy { labKey(it) }.mapValues { it.value.maxBy { r -> r.time } }.values.toList()
+            items(latestCustom, key = { it.id }) { r ->
+                SanoCard(Modifier.fillMaxWidth(), onClick = { openLab(labKey(r)) }, contentPadding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${Health.number(r.value, 2)} ${r.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        AssessmentPill(Health.lab(r))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(Health.DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
+        }
+    }
+
+    logMarkerKey?.let { key ->
+        LabResultSheet(key, null, onDismiss = { logMarkerKey = null }, onSave = { vm.saveLab(it); logMarkerKey = null })
+    }
+    if (showAddAny) {
+        LabResultSheet(groupMarkers.firstOrNull()?.key, null, onDismiss = { showAddAny = false }, onSave = { vm.saveLab(it); showAddAny = false })
+    }
+    reminderDraft?.let { draft ->
+        ReminderSheet(
+            initial = draft,
+            onDismiss = { reminderDraft = null },
+            onSave = { vm.saveReminder(it); reminderDraft = null },
+            onTest = { vm.testReminder(it) },
+        )
     }
 }
 

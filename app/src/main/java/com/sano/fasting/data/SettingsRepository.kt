@@ -93,6 +93,11 @@ data class UserSettings(
     val healthConnectTypes: List<String> = com.sano.fasting.health.HealthSyncCategory.DEFAULT_KEYS,
     val lastHealthSyncAt: Long = 0L,
     val lastSamsungImportAt: Long = 0L,
+    // Period & cycle tracker
+    val cycleLengthDays: Int = 28,
+    val periodLengthDays: Int = 5,
+    val remindPeriod: Boolean = false,
+    val periodReminderDaysBefore: Int = 2,
 ) {
     val plan get() = com.sano.fasting.domain.FastingPlans.resolve(planId, customFastHours)
 }

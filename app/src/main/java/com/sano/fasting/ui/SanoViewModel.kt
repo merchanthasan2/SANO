@@ -27,6 +27,7 @@ import com.sano.fasting.domain.HealthProfile
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.VitalType
+import com.sano.fasting.data.CycleEntryEntity
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedLogEntity
 import com.sano.fasting.data.MedicationEntity
@@ -34,6 +35,8 @@ import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.domain.CycleSummary
+import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.health.HealthConnectSync
 import com.sano.fasting.health.HealthSyncCategory
@@ -88,12 +91,17 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val reports: StateFlow<List<ReportEntity>> = c.fromDb { reports }.state(emptyList())
     val reportFiles: StateFlow<List<ReportFileEntity>> = c.fromDb { reportFiles }.state(emptyList())
     val reminders: StateFlow<List<ReminderEntity>> = c.fromDb { reminders }.state(emptyList())
+    val cycleEntries: StateFlow<List<CycleEntryEntity>> = c.fromDb { cycleEntries }.state(emptyList())
+
+    val cycleSummary: StateFlow<CycleSummary> = combine(cycleEntries, c.settings.settings) { entries, s ->
+        CycleTracker.summarize(entries, s.cycleLengthDays, s.periodLengthDays)
+    }.state(CycleTracker.summarize(emptyList()))
 
     /** Areas that already hold data — kept visible for people who have not chosen their areas yet. */
     private val areasWithData = combine(
         combine(vitals, labResults, medications, reports, measurements) { v, l, m, r, me -> listOf(v, l, m, r, me) },
-        completed, active,
-    ) { lists, f, a ->
+        completed, active, cycleEntries,
+    ) { lists, f, a, cyc ->
         @Suppress("UNCHECKED_CAST")
         val v = lists[0] as List<VitalEntity>
         @Suppress("UNCHECKED_CAST")
@@ -111,6 +119,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             if (r.isNotEmpty()) add(HealthArea.CHECKUPS)
             if (me.isNotEmpty()) add(HealthArea.MEASUREMENTS)
             if (f.isNotEmpty() || a != null) add(HealthArea.FASTING)
+            if (cyc.isNotEmpty()) add(HealthArea.CYCLE)
         }
     }
 
@@ -268,6 +277,16 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         val ids = repo.deleteReport(r); c.reportStore.delete(ids); toast("Report deleted")
     }
 
+    // ---- Period & cycle ----
+    fun saveCycleEntry(entry: CycleEntryEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.saveCycleEntry(entry)
+        toast("Cycle log saved")
+    }
+    fun deleteCycleDay(epochDay: Long) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteCycleDay(epochDay)
+        toast("Cycle entry cleared")
+    }
+
     // ---- Health profile ----
     fun setTracked(areas: Set<HealthArea>) = updateSettings { s ->
         s.copy(trackedAreas = HealthArea.entries.filter { it in areas }.map { it.key })
@@ -285,9 +304,31 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Settings ----
     fun updateSettings(transform: (UserSettings) -> UserSettings) = viewModelScope.launch(Dispatchers.IO) { c.settings.update(transform) }
 
-    fun completeOnboarding(s: UserSettings, currentWeightKg: Double?) = viewModelScope.launch(Dispatchers.IO) {
-        c.settings.update { s.copy(onboardingDone = true, startWeightKg = currentWeightKg ?: s.startWeightKg) }
-        if (currentWeightKg != null) repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = currentWeightKg))
+    fun completeOnboarding(
+        s: UserSettings,
+        currentWeightKg: Double?,
+        lastPeriodStart: LocalDate? = null,
+    ) = viewModelScope.launch(Dispatchers.IO) {
+        c.settings.update {
+            s.copy(
+                onboardingDone = true,
+                healthSetupDone = true,
+                startWeightKg = currentWeightKg ?: s.startWeightKg,
+            )
+        }
+        if (currentWeightKg != null) {
+            repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = currentWeightKg))
+        }
+        if (lastPeriodStart != null) {
+            val today = LocalDate.now()
+            val len = s.periodLengthDays.coerceIn(2, 10)
+            for (offset in 0 until len) {
+                val d = lastPeriodStart.plusDays(offset.toLong())
+                if (!d.isAfter(today)) {
+                    repo.saveCycleEntry(CycleEntryEntity(epochDay = d.toEpochDay(), flow = "medium"))
+                }
+            }
+        }
     }
 
     // ---- Backup ----

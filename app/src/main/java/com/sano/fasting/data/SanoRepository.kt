@@ -25,6 +25,7 @@ data class BackupData(
     val reports: List<ReportEntity> = emptyList(),
     val reportFiles: List<ReportFileEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),
+    val cycleEntries: List<CycleEntryEntity> = emptyList(),
     /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
     val attachments: List<BackupAttachment> = emptyList(),
 )
@@ -54,6 +55,7 @@ class SanoRepository(private val db: SanoDatabase) {
     val reports: Flow<List<ReportEntity>> = health.observeReports()
     val reportFiles: Flow<List<ReportFileEntity>> = health.observeReportFiles()
     val reminders: Flow<List<ReminderEntity>> = health.observeReminders()
+    val cycleEntries: Flow<List<CycleEntryEntity>> = health.observeCycleEntries()
 
     fun waterOn(date: LocalDate): Flow<Int> =
         waterDao.observeTotal(Format.startOfDay(date), Format.startOfDay(date.plusDays(1)))
@@ -119,6 +121,21 @@ class SanoRepository(private val db: SanoDatabase) {
         health.getReminder(id)?.let { health.upsertReminder(it.copy(lastNotifiedAt = at)) }
     }
 
+    // ---- Period & cycle ----
+    suspend fun getCycleEntries() = health.getCycleEntries()
+    suspend fun saveCycleEntry(entry: CycleEntryEntity) = db.withTransaction {
+        val isEmpty = entry.flow == null && entry.symptoms.isBlank() && entry.mood == null &&
+            entry.ovulationTest == null && entry.basalTempC == null && entry.note.isNullOrBlank()
+        val existing = health.getCycleEntry(entry.epochDay)
+        if (isEmpty) {
+            if (existing != null) health.deleteCycleEntry(existing)
+        } else {
+            health.upsertCycleEntry(entry.copy(id = existing?.id ?: entry.id))
+        }
+    }
+    suspend fun deleteCycleEntry(entry: CycleEntryEntity) = health.deleteCycleEntry(entry)
+    suspend fun deleteCycleDay(epochDay: Long) = health.deleteCycleEntryByDay(epochDay)
+
     /** Records (or clears, when [taken] is null) a dose. */
     suspend fun setDose(medId: Long, day: Long, slot: Int, taken: Boolean?) = db.withTransaction {
         val existing = health.findMedLog(medId, day, slot)
@@ -164,6 +181,7 @@ class SanoRepository(private val db: SanoDatabase) {
         reports = health.getReports(),
         reportFiles = health.getReportFiles(),
         reminders = health.getReminders(),
+        cycleEntries = health.getCycleEntries(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -181,6 +199,7 @@ class SanoRepository(private val db: SanoDatabase) {
         health.insertReports(data.reports)
         health.insertReportFiles(data.reportFiles)
         health.insertReminders(data.reminders)
+        health.insertCycleEntries(data.cycleEntries)
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
@@ -203,6 +222,6 @@ class SanoRepository(private val db: SanoDatabase) {
     private suspend fun clearAllInternal() {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
         health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
-        health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders()
+        health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders(); health.deleteAllCycleEntries()
     }
 }

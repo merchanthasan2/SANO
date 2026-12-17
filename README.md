@@ -36,13 +36,12 @@ Requires Android 8.0 (API 26) or newer.
 - Flexible medication and health reminders supporting **Daily**, **Weekly**, **Monthly**, **Yearly** (and **As needed**) schedules for doses, lab tests, vital checks, weigh-ins and check-ups
 - Built-in **Test notification** buttons on medications, custom reminders and settings so you can verify alerts anytime
 
-**Health**
+**Trackers, Period & Labs**
+- **Period & Cycle tracker**: monthly calendar showing logged flow (spotting/light/medium/heavy), fertile window & ovulation estimate, predicted next period dates, symptoms, mood, ovulation test log, cycle history, and advance cycle prediction reminders
+- **Organized Condition Panels**: dedicated drill-down views with clinical reference-range bars for **Thyroid** (TSH, Free T4, Free T3, Total T4/T3, Anti-TPO), **Diabetes & HbA1c**, **Heart & Cholesterol**, **Kidney**, **Liver**, **Blood Count**, **Vitamins & Minerals**, and **Inflammation** (plus custom markers)
 - Vitals: blood pressure (with pulse), blood glucose (fasting / before / after meal / bedtime / random, mg/dL or mmol/L),
   resting heart rate, SpO₂, blood ketones and temperature. Each has a trend chart with the normal range shaded,
   average / lowest / highest, and a colour-coded reading (for example "High · stage 1" for blood pressure)
-- Lab results with typical reference ranges for 40+ tests: diabetes (HbA1c, fasting and post-meal glucose, insulin),
-  thyroid (TSH, free T4/T3, total T4/T3, anti-TPO), cholesterol, kidney, liver, blood count, vitamins and minerals,
-  inflammation, plus any custom test. You can enter the range printed on your own report instead
 - "When was my last test?": each area shows when it was last tested and when it's due again. That's 3 months after
   an out-of-range result, otherwise yearly, and a yearly full-body check-up. A reminder arrives when a test is due
 - Full-body check-ups: enter a whole report at once (grouped panel form) and attach the PDF or photograph the pages
@@ -95,6 +94,8 @@ Always discuss results and medicines with your doctor.*
 ## Building
 
 The GitHub Actions workflow (`.github/workflows/android.yml`) builds and publishes a release on every push to `main`.
+
+> Native iOS (SwiftUI + HealthKit + `UNUserNotificationCenter` + Keychain/Face ID) is planned for a future milestone in [docs/iOS-PLAN.md](docs/iOS-PLAN.md).
 
 Locally: install Android Studio (or the Android SDK with platform 35) and JDK 17, then run
 

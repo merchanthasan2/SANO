@@ -164,52 +164,46 @@ fun MedsScreen(
 
             if (section == 0) {
                 item {
-                    HeroCard(Modifier.fillMaxWidth()) {
+                    SanoCard(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(Icons.Rounded.Medication, MaterialTheme.colorScheme.primary, size = 38.dp)
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("TODAY'S DOSES", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
-                                Spacer(Modifier.height(4.dp))
+                                Text("TODAY'S DOSES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     if (doses.isEmpty()) "No doses due today" else "$takenCount of ${doses.size} taken",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleLarge,
                                 )
                                 Text(
                                     when {
                                         dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} dose${if (dueOrOverdue.size == 1) "" else "s"} due now"
                                         nextDoseInfo != null -> "Next: ${nextDoseInfo.first.name} (${CadenceSchedule.nextBadge(nextDoseInfo.second, nowMs)})"
                                         adherence != null -> "7-day adherence: ${(adherence * 100).toInt()}%"
-                                        else -> "Add morning, afternoon, evening or night doses"
+                                        else -> "Schedule morning, afternoon, evening or night doses"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Brand.MintSoft,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             if (doses.isNotEmpty()) {
-                                ProgressRing(
-                                    progress = takenCount.toFloat() / doses.size.coerceAtLeast(1),
-                                    colors = listOf(Brand.Teal, Brand.Mint, Brand.Lime),
-                                    modifier = Modifier.size(84.dp),
-                                    strokeWidth = 9.dp,
-                                    trackColor = Color.White.copy(alpha = 0.14f),
-                                    tickColor = Color.Transparent,
-                                ) {
-                                    Text(
-                                        "${(takenCount * 100) / doses.size}%",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White,
-                                    )
-                                }
+                                Pill("${(takenCount * 100) / doses.size}%", MaterialTheme.colorScheme.primary)
                             }
                         }
+                        if (doses.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearMeter(takenCount.toFloat() / doses.size.coerceAtLeast(1), MaterialTheme.colorScheme.primary, height = 6.dp)
+                        }
                         if (dueOrOverdue.isNotEmpty()) {
-                            Spacer(Modifier.height(14.dp))
-                            GradientButton(
-                                text = "Mark ${dueOrOverdue.size} due dose${if (dueOrOverdue.size == 1) "" else "s"} taken",
+                            Spacer(Modifier.height(12.dp))
+                            androidx.compose.material3.Button(
                                 onClick = { vm.takeAllDueMeds(dueOrOverdue) },
                                 modifier = Modifier.fillMaxWidth(),
-                                icon = Icons.Rounded.Check,
-                            )
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Rounded.Check, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Mark ${dueOrOverdue.size} due dose${if (dueOrOverdue.size == 1) "" else "s"} taken")
+                            }
                         }
                     }
                 }
@@ -293,33 +287,35 @@ fun MedsScreen(
                     val activeReminders = reminders.filter { it.enabled }
                     val nextRem = activeReminders.mapNotNull { r -> CadenceSchedule.nextForReminder(r, nowMs)?.let { r to it } }
                         .minByOrNull { it.second }
-                    HeroCard(Modifier.fillMaxWidth()) {
-                        Text("REMINDERS & TESTS", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
+                    SanoCard(Modifier.fillMaxWidth()) {
+                        Text("REMINDERS & TESTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (activeReminders.isEmpty()) "No active reminders" else "${activeReminders.size} active reminder${if (activeReminders.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White,
+                            style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
                             nextRem?.let { (r, at) -> "Next: ${r.title} (${CadenceSchedule.nextBadge(at, nowMs)})" }
                                 ?: "Schedule daily, weekly, monthly or yearly alerts for lab tests, vitals & habits.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Brand.MintSoft,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GradientButton(
-                                text = "Add reminder",
+                            androidx.compose.material3.Button(
                                 onClick = { newReminder = ReminderEntity(title = "") },
                                 modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Add,
-                            )
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Add reminder")
+                            }
                             FilledTonalButton(
                                 onClick = { vm.sendTestNotification() },
-                                modifier = Modifier.height(58.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                             ) {
-                                Icon(Icons.Rounded.NotificationsActive, null)
+                                Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Test")
                             }
@@ -405,7 +401,7 @@ fun MedsScreen(
     val remToEdit = editReminder ?: newReminder
     if (remToEdit != null) {
         ReminderSheet(
-            initial = editReminder,
+            initial = remToEdit,
             onDismiss = { editReminder = null; newReminder = null },
             onSave = { vm.saveReminder(it); editReminder = null; newReminder = null },
             onDelete = editReminder?.let { r -> { vm.deleteReminder(r); editReminder = null } },

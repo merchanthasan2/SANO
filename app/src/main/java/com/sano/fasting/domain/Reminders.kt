@@ -72,6 +72,7 @@ object ReminderPresets {
         ReminderPreset("HbA1c blood test", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Lab check for 3-month glucose average"),
         ReminderPreset("Thyroid panel (TSH)", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "TSH, Free T4 / T3"),
         ReminderPreset("Cholesterol & lipid panel", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "Fasting 10–12 hours before blood draw"),
+        ReminderPreset("Period & cycle review", ReminderKind.HABIT, ReminderCadence.MONTHLY, 9 * 60, "Review cycle symptoms & predicted dates"),
         ReminderPreset("Annual full-body check-up", ReminderKind.TEST, ReminderCadence.YEARLY, 10 * 60, "Comprehensive blood work & doctor review"),
     )
 }

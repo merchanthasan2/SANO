@@ -5,16 +5,23 @@ import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vaccines
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -48,9 +55,29 @@ object HealthVisuals {
         com.sano.fasting.domain.HealthArea.THYROID -> Brand.Lilac
         com.sano.fasting.domain.HealthArea.CHOLESTEROL -> Color(0xFFFF9E7A)
         com.sano.fasting.domain.HealthArea.ORGANS -> Color(0xFF9AD0FF)
-        com.sano.fasting.domain.HealthArea.VITAMINS -> Color(0xFFFFD36E)
+        com.sano.fasting.domain.HealthArea.VITAMINS -> Color(0xFFD69E2E)
+        com.sano.fasting.domain.HealthArea.CYCLE -> Brand.Rose
         com.sano.fasting.domain.HealthArea.MEDICINES -> Brand.Teal
         com.sano.fasting.domain.HealthArea.CHECKUPS -> Brand.Sky
+    }
+
+    fun areaIcon(area: com.sano.fasting.domain.HealthArea): ImageVector = when (area) {
+        com.sano.fasting.domain.HealthArea.FASTING -> Icons.Rounded.Timer
+        com.sano.fasting.domain.HealthArea.MEALS -> Icons.Rounded.Restaurant
+        com.sano.fasting.domain.HealthArea.WATER -> Icons.Rounded.WaterDrop
+        com.sano.fasting.domain.HealthArea.WEIGHT -> Icons.Rounded.MonitorWeight
+        com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Icons.Rounded.Straighten
+        com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Icons.Rounded.MonitorHeart
+        com.sano.fasting.domain.HealthArea.GLUCOSE -> Icons.Rounded.Bloodtype
+        com.sano.fasting.domain.HealthArea.VITALS -> Icons.Rounded.Favorite
+        com.sano.fasting.domain.HealthArea.KETONES -> Icons.Rounded.Bolt
+        com.sano.fasting.domain.HealthArea.THYROID -> Icons.Rounded.Biotech
+        com.sano.fasting.domain.HealthArea.CHOLESTEROL -> Icons.Rounded.Favorite
+        com.sano.fasting.domain.HealthArea.ORGANS -> Icons.Rounded.Science
+        com.sano.fasting.domain.HealthArea.VITAMINS -> Icons.Rounded.WbSunny
+        com.sano.fasting.domain.HealthArea.CYCLE -> Icons.Rounded.CalendarMonth
+        com.sano.fasting.domain.HealthArea.MEDICINES -> Icons.Rounded.Medication
+        com.sano.fasting.domain.HealthArea.CHECKUPS -> Icons.Rounded.EventAvailable
     }
 
     val Critical = Color(0xFFFF5D6C)

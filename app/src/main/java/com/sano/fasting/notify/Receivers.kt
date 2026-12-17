@@ -95,6 +95,19 @@ class ReminderReceiver : BroadcastReceiver() {
                         c.repository.markReminderNotified(r.id, now)
                     }
                 }
+                AlarmScheduler.TYPE_PERIOD -> if (s.remindPeriod) {
+                    val summary = com.sano.fasting.domain.CycleTracker.summarize(
+                        c.repository.getCycleEntries(), s.cycleLengthDays, s.periodLengthDays,
+                    )
+                    val msg = when (val days = summary.daysUntilNextPeriod) {
+                        null -> "Log your cycle status in Sano."
+                        0 -> "Your next period is expected to start today."
+                        1 -> "Your next period is expected tomorrow."
+                        else -> if (days < 0) "Your period is ${-days} day${if (days == -1) "" else "s"} later than average."
+                        else "Your next period is expected in $days days."
+                    }
+                    NotificationHelper.reminder(context, 7, "Period & cycle update", msg)
+                }
                 AlarmScheduler.TYPE_WATER -> {
                     val drunk = c.repository.waterTotalOn(LocalDate.now())
                     if (drunk < s.waterGoalMl || s.waterCadence != "daily") NotificationHelper.reminder(
