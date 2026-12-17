@@ -27,7 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.ZipInputStream
 import kotlin.math.roundToInt
 
-/** Parsed records from a Samsung Health ZIP archive or CSV file, ready for preview and deduplicated import. */
+/** Parsed records from a Samsung Health, WHOOP, Oura, Garmin, Fitbit, or generic wearable ZIP/CSV export. */
 data class SamsungParsedData(
     val weights: List<WeightEntity> = emptyList(),
     val measurements: List<MeasurementEntity> = emptyList(),
@@ -35,13 +35,14 @@ data class SamsungParsedData(
     val meals: List<MealEntity> = emptyList(),
     val vitals: List<VitalEntity> = emptyList(),
     val filesMatched: Int = 0,
+    val detectedSources: Set<String> = emptySet(),
 ) {
     val totalCount: Int get() = weights.size + measurements.size + water.size + meals.size + vitals.size
     val isEmpty: Boolean get() = totalCount == 0
 }
 
 /**
- * Offline parser and importer for Samsung Health "Download personal data" exports (.zip or .csv).
+ * Offline parser and importer for Samsung Health, WHOOP, Oura, Garmin, Fitbit, and generic wearable exports (.zip or .csv).
  */
 object SamsungHealthImporter {
     private val TIMESTAMP_FORMATS = listOf(
@@ -49,6 +50,64 @@ object SamsungHealthImporter {
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS"),
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"),
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
+        DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss"),
+        DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm"),
+    )
+
+    private val DATE_FORMATS = listOf(
+        DateTimeFormatter.ISO_LOCAL_DATE,
+        DateTimeFormatter.ofPattern("yyyy/MM/dd"),
+        DateTimeFormatter.ofPattern("MM/dd/yyyy"),
+    )
+
+    private const val LBS_TO_KG = 0.45359237
+
+    private val KNOWN_HEADER_COLUMNS = setOf(
+        "start_time",
+        "create_time",
+        "systolic",
+        "weight",
+        "weight_kg",
+        "weight (kg)",
+        "weight_lbs",
+        "weight (lbs)",
+        "body_fat",
+        "body_fat_pct",
+        "body fat (%)",
+        "cycle start time",
+        "wake onset",
+        "sleep onset",
+        "recovery score %",
+        "resting heart rate (bpm)",
+        "heart rate variability (ms)",
+        "skin temp (celsius)",
+        "blood oxygen %",
+        "date",
+        "timestamp",
+        "time",
+        "day",
+        "resting_heart_rate",
+        "resting heart rate",
+        "resting hr",
+        "rhr",
+        "lowest_heart_rate",
+        "heart_rate",
+        "avg_hr",
+        "bpm",
+        "hrv",
+        "rmssd",
+        "spo2",
+        "blood_oxygen",
+        "average_spo2",
+        "skin_temperature",
+        "skin_temp",
+        "temperature",
+        "temp_c",
+        "body_temperature",
+        "glucose",
+        "blood_glucose",
+        "amount",
     )
 
     suspend fun parseUri(context: Context, uri: Uri): Result<SamsungParsedData> = withContext(Dispatchers.IO) {
@@ -150,17 +209,20 @@ object SamsungHealthImporter {
     }
 
     internal enum class TableKind {
-        WEIGHT, WATER, FOOD, BLOOD_PRESSURE, BLOOD_GLUCOSE, HEART_RATE, SPO2, TEMPERATURE
+        WEIGHT, WATER, FOOD, BLOOD_PRESSURE, BLOOD_GLUCOSE, HEART_RATE, SPO2, TEMPERATURE, WEARABLE_MULTI
     }
 
     internal fun parseCsvStream(name: String, stream: InputStream, acc: Accumulator) {
         val reader = BufferedReader(InputStreamReader(stream, Charsets.UTF_8))
         val firstLine = reader.readLine()?.removePrefix("\uFEFF") ?: return
-        var kind = detectTable(name) ?: detectTable(firstLine)
+        val firstFields = splitCsvLine(firstLine)
+        val firstIsHeader = looksLikeHeader(firstFields)
+        val isSamsungMeta = "com.samsung." in firstLine.lowercase() || "shealth." in name.lowercase() || "com.samsung." in name.lowercase()
+
+        var kind = detectTable(name) ?: if (!firstIsHeader || isSamsungMeta) detectTable(firstLine) else null
 
         // Samsung Health CSVs put a metadata line first, then the column headers on line 2.
-        val firstFields = splitCsvLine(firstLine)
-        val headerFields: List<String> = if (looksLikeHeader(firstFields)) {
+        val headerFields: List<String> = if (firstIsHeader) {
             firstFields
         } else {
             val secondLine = reader.readLine()?.removePrefix("\uFEFF") ?: return
@@ -169,9 +231,14 @@ object SamsungHealthImporter {
         }
         if (headerFields.isEmpty()) return
         val cols = headerFields.mapIndexed { idx, col -> col.trim().lowercase() to idx }.toMap()
+        if (!isSamsungMeta && shouldUseWearableMulti(kind, cols.keys)) {
+            kind = TableKind.WEARABLE_MULTI
+        }
         if (kind == null) kind = inferTableFromColumns(cols.keys) ?: return
 
+        val sourceLabel = detectSourceLabel(name, firstLine, cols.keys)
         acc.filesMatched++
+        acc.detectedSources += sourceLabel
         val hrDailyMin = mutableMapOf<LocalDate, Pair<Long, Double>>()
 
         reader.forEachLine { raw ->
@@ -187,14 +254,26 @@ object SamsungHealthImporter {
             }
 
             val time = parseTimestamp(
-                col("start_time", "time", "create_time", "update_time"),
+                col(
+                    "cycle start time",
+                    "wake onset",
+                    "sleep onset",
+                    "start_time",
+                    "timestamp",
+                    "time",
+                    "date",
+                    "day",
+                    "create_time",
+                    "update_time",
+                ),
             ) ?: return@forEachLine
 
             when (kind) {
                 TableKind.WEIGHT -> {
-                    val kg = col("weight", "weight_kg")?.toDoubleOrNull()?.takeIf { it in 20.0..350.0 }
+                    val kg = parseWeightKg { names -> col(*names) }
                     if (kg != null) acc.weights += WeightEntity(time = time, kg = kg)
-                    val bf = col("body_fat", "body_fat_mass")?.toDoubleOrNull()?.takeIf { it in 2.0..75.0 }
+                    val bf = col("body_fat", "body_fat_pct", "body fat (%)", "body_fat_mass")
+                        ?.toDoubleOrNull()?.takeIf { it in 2.0..75.0 }
                     if (bf != null) acc.measurements += MeasurementEntity(time = time, bodyFatPct = bf)
                 }
                 TableKind.WATER -> {
@@ -250,12 +329,98 @@ object SamsungHealthImporter {
                     val c = if (rawTemp > 50.0) (rawTemp - 32.0) * 5.0 / 9.0 else rawTemp
                     if (c in 30.0..45.0) acc.vitals += VitalEntity(time = time, type = VitalType.TEMPERATURE.key, value = c)
                 }
+                TableKind.WEARABLE_MULTI -> parseWearableMultiRow(time, sourceLabel, acc) { names -> col(*names) }
             }
         }
 
         hrDailyMin.values.forEach { (time, bpm) ->
             acc.vitals += VitalEntity(time = time, type = VitalType.HEART_RATE.key, value = bpm)
         }
+    }
+
+    private fun parseWearableMultiRow(
+        time: Long,
+        sourceLabel: String,
+        acc: Accumulator,
+        col: (Array<out String>) -> String?,
+    ) {
+        val hr = col(
+            arrayOf(
+                "resting heart rate (bpm)",
+                "resting_heart_rate",
+                "resting heart rate",
+                "resting hr",
+                "rhr",
+                "lowest_heart_rate",
+                "heart_rate",
+                "avg_hr",
+                "average hr (bpm)",
+                "bpm",
+            ),
+        )?.toDoubleOrNull()?.takeIf { it in 25.0..240.0 }
+        if (hr != null) {
+            val recoveryPct = col(arrayOf("recovery score %", "recovery_score", "readiness_score", "readiness"))
+                ?.toDoubleOrNull()?.roundToInt()?.takeIf { it in 0..100 }
+            val hrvMs = col(arrayOf("heart rate variability (ms)", "hrv", "rmssd", "hrv_ms", "average_hrv"))
+                ?.toDoubleOrNull()?.roundToInt()?.takeIf { it in 1..400 }
+            val note = buildList {
+                add(sourceLabel)
+                if (recoveryPct != null) add("Recovery $recoveryPct%")
+                if (hrvMs != null) add("HRV $hrvMs ms")
+            }.joinToString(" · ")
+            acc.vitals += VitalEntity(
+                time = time,
+                type = VitalType.HEART_RATE.key,
+                value = hr,
+                note = note,
+            )
+        }
+
+        val spo2 = col(
+            arrayOf("blood oxygen %", "spo2", "blood_oxygen", "average_spo2", "oxygen_saturation", "saturation"),
+        )?.toDoubleOrNull()?.takeIf { it in 50.0..100.0 }
+        if (spo2 != null) {
+            acc.vitals += VitalEntity(
+                time = time,
+                type = VitalType.SPO2.key,
+                value = spo2,
+                note = sourceLabel,
+            )
+        }
+
+        val rawTemp = col(
+            arrayOf("skin temp (celsius)", "skin_temperature", "skin_temp", "temperature", "temp_c", "body_temperature"),
+        )?.toDoubleOrNull()
+        if (rawTemp != null) {
+            val tempC = if (rawTemp > 50.0) (rawTemp - 32.0) * 5.0 / 9.0 else rawTemp
+            if (tempC in 28.0..45.0) {
+                acc.vitals += VitalEntity(
+                    time = time,
+                    type = VitalType.TEMPERATURE.key,
+                    value = tempC,
+                    note = sourceLabel,
+                )
+            }
+        }
+
+        val weightKg = parseWeightKg { names -> col(names) }
+        if (weightKg != null) {
+            acc.weights += WeightEntity(time = time, kg = weightKg)
+        }
+
+        val bodyFat = col(arrayOf("body_fat", "body_fat_pct", "body fat (%)", "body_fat_mass"))
+            ?.toDoubleOrNull()?.takeIf { it in 2.0..75.0 }
+        if (bodyFat != null) {
+            acc.measurements += MeasurementEntity(time = time, bodyFatPct = bodyFat)
+        }
+    }
+
+    private fun parseWeightKg(col: (Array<out String>) -> String?): Double? {
+        val unit = col(arrayOf("unit", "weight_unit"))?.lowercase().orEmpty()
+        val kg = col(arrayOf("weight_kg", "weight (kg)"))?.toDoubleOrNull()
+            ?: col(arrayOf("weight_lbs", "weight (lbs)"))?.toDoubleOrNull()?.times(LBS_TO_KG)
+            ?: col(arrayOf("weight"))?.toDoubleOrNull()?.let { if ("lb" in unit) it * LBS_TO_KG else it }
+        return kg?.takeIf { it in 20.0..350.0 }
     }
 
     internal class Accumulator {
@@ -265,6 +430,7 @@ object SamsungHealthImporter {
         val meals = mutableListOf<MealEntity>()
         val vitals = mutableListOf<VitalEntity>()
         var filesMatched = 0
+        val detectedSources = linkedSetOf<String>()
 
         fun build() = SamsungParsedData(
             weights = weights.sortedBy { it.time },
@@ -273,6 +439,7 @@ object SamsungHealthImporter {
             meals = meals.sortedBy { it.time },
             vitals = vitals.sortedBy { it.time },
             filesMatched = filesMatched,
+            detectedSources = detectedSources.toSet(),
         )
     }
 
@@ -287,26 +454,80 @@ object SamsungHealthImporter {
             "heart_rate" in h -> TableKind.HEART_RATE
             "oxygen_saturation" in h || "spo2" in h -> TableKind.SPO2
             "body_temperature" in h -> TableKind.TEMPERATURE
+            "physiological_cycles" in h || h.endsWith("sleeps.csv") || h == "sleeps" ||
+                "cycle start time" in h || "recovery score %" in h || "resting heart rate (bpm)" in h ||
+                "oura" in h || "garmin" in h || "fitbit" in h -> TableKind.WEARABLE_MULTI
             else -> null
         }
+    }
+
+    private fun shouldUseWearableMulti(detectedKind: TableKind?, cols: Set<String>): Boolean {
+        if (detectedKind == TableKind.WEARABLE_MULTI) return true
+        val hasWhoopCols = "cycle start time" in cols || "recovery score %" in cols ||
+            "resting heart rate (bpm)" in cols || "skin temp (celsius)" in cols ||
+            "blood oxygen %" in cols || "heart rate variability (ms)" in cols
+        if (hasWhoopCols) return true
+
+        val domains = listOf(
+            cols.any { it in HR_COLS } || "hrv" in cols || "rmssd" in cols || "average_hrv" in cols,
+            cols.any { it in SPO2_COLS },
+            cols.any { it in TEMP_COLS },
+            cols.any { it in WEIGHT_COLS } || cols.any { it in BODY_FAT_COLS },
+        ).count { it }
+        if (domains >= 2) return true
+
+        val hasGenericWearableAlias = cols.any {
+            it in setOf(
+                "date", "day", "timestamp", "wake onset", "sleep onset",
+                "resting heart rate", "resting hr", "rhr", "avg_hr", "lowest_heart_rate",
+                "hrv", "rmssd", "hrv_ms", "average_hrv",
+                "blood_oxygen", "average_spo2",
+                "skin_temperature", "skin_temp", "temp_c",
+                "weight_kg", "weight (kg)", "weight_lbs", "weight (lbs)",
+                "body_fat_pct", "body fat (%)",
+            )
+        }
+        return detectedKind == null && hasGenericWearableAlias && domains >= 1
     }
 
     private fun inferTableFromColumns(cols: Set<String>): TableKind? = when {
         "systolic" in cols && "diastolic" in cols -> TableKind.BLOOD_PRESSURE
         "glucose" in cols || "blood_glucose" in cols -> TableKind.BLOOD_GLUCOSE
+        "amount" in cols && "unit_amount" in cols -> TableKind.WATER
+        "calorie" in cols && "meal_type" in cols -> TableKind.FOOD
+        shouldUseWearableMulti(null, cols) -> TableKind.WEARABLE_MULTI
         "spo2" in cols || "oxygen_saturation" in cols -> TableKind.SPO2
         "body_temperature" in cols -> TableKind.TEMPERATURE
         "weight" in cols && ("start_time" in cols || "create_time" in cols) -> TableKind.WEIGHT
-        "amount" in cols && "unit_amount" in cols -> TableKind.WATER
-        "calorie" in cols && "meal_type" in cols -> TableKind.FOOD
         "resting_heart_rate" in cols || ("heart_rate" in cols && "min" in cols) -> TableKind.HEART_RATE
         else -> null
     }
 
-    private fun looksLikeHeader(fields: List<String>): Boolean {
-        val lower = fields.map { it.trim().lowercase() }
-        return "start_time" in lower || "create_time" in lower || "systolic" in lower || "weight" in lower
+    private fun detectSourceLabel(name: String, firstLine: String, cols: Set<String>): String {
+        val n = name.lowercase()
+        val f = firstLine.lowercase()
+        return when {
+            "com.samsung." in n || "com.samsung." in f || "shealth." in n || "shealth." in f || "samsung" in n -> "Samsung Health"
+            "whoop" in n || "physiological_cycles" in n || "cycle start time" in cols ||
+                "recovery score %" in cols || "resting heart rate (bpm)" in cols -> "WHOOP"
+            "oura" in n || "average_spo2" in cols || "readiness_score" in cols || "lowest_heart_rate" in cols -> "Oura"
+            "garmin" in n -> "Garmin"
+            "fitbit" in n -> "Fitbit"
+            else -> "Wearable CSV"
+        }
     }
+
+    private val HR_COLS = setOf(
+        "resting heart rate (bpm)", "resting_heart_rate", "resting heart rate",
+        "resting hr", "rhr", "lowest_heart_rate", "heart_rate", "avg_hr", "average hr (bpm)", "bpm",
+    )
+    private val SPO2_COLS = setOf("blood oxygen %", "spo2", "blood_oxygen", "average_spo2", "oxygen_saturation", "saturation")
+    private val TEMP_COLS = setOf("skin temp (celsius)", "skin_temperature", "skin_temp", "temperature", "temp_c", "body_temperature")
+    private val WEIGHT_COLS = setOf("weight", "weight_kg", "weight (kg)", "weight_lbs", "weight (lbs)")
+    private val BODY_FAT_COLS = setOf("body_fat", "body_fat_pct", "body fat (%)", "body_fat_mass")
+
+    private fun looksLikeHeader(fields: List<String>): Boolean =
+        fields.any { it.trim().lowercase() in KNOWN_HEADER_COLUMNS }
 
     internal fun splitCsvLine(line: String): List<String> {
         val out = mutableListOf<String>()
@@ -345,8 +566,13 @@ object SamsungHealthImporter {
         runCatching { return OffsetDateTime.parse(text).toInstant().toEpochMilli() }
         for (fmt in TIMESTAMP_FORMATS) {
             runCatching {
-                // Samsung Health stores start_time / create_time in UTC.
+                // Samsung Health and wearable CSV exports store naive timestamps in UTC unless offset is specified.
                 return LocalDateTime.parse(text, fmt).toInstant(ZoneOffset.UTC).toEpochMilli()
+            }
+        }
+        for (fmt in DATE_FORMATS) {
+            runCatching {
+                return LocalDate.parse(text, fmt).atTime(8, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
             }
         }
         return null

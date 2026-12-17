@@ -44,6 +44,7 @@ class AppContainer(context: Context) {
     val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
     val reportStore = com.sano.fasting.health.ReportStore(appContext, secureStore)
     val healthSyncStore = com.sano.fasting.health.HealthSyncStore(appContext)
+    val bleHeartRate by lazy { com.sano.fasting.health.BleHeartRateMonitor(appContext) }
 
     /** Keeps alarms, the live notification, the widget and auto-backup in step with data and settings. */
     fun start() {

@@ -15,7 +15,7 @@ enum class HealthSyncCategory(val key: String, val title: String, val subtitle: 
     MEALS("meals", "Meals", "Meal times, names and calories"),
     BLOOD_PRESSURE("bp", "Blood pressure", "Systolic and diastolic readings"),
     GLUCOSE("glucose", "Blood glucose", "Blood sugar and meal timing"),
-    HEART_RATE("heart_rate", "Resting heart rate", "Resting BPM readings"),
+    HEART_RATE("heart_rate", "Heart rate & resting BPM", "Continuous watch & band HR + resting BPM"),
     VITALS("vitals", "SpO₂ & temperature", "Blood oxygen and body temperature");
 
     companion object {

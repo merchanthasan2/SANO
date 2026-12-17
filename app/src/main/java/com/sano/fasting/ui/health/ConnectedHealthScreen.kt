@@ -4,23 +4,31 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bloodtype
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
@@ -35,6 +43,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,10 +70,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -72,20 +84,25 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.domain.Format
+import com.sano.fasting.health.BleConnectionStatus
 import com.sano.fasting.health.HealthConnectStatus
 import com.sano.fasting.health.HealthConnectSync
 import com.sano.fasting.health.HealthSyncCategory
 import com.sano.fasting.health.SamsungParsedData
+import com.sano.fasting.health.WearableBand
+import com.sano.fasting.health.WearableRegistry
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.HeroCard
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoBrandCrest
+import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.KairoSyncConduit
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.theme.Brand
 import kotlinx.coroutines.launch
@@ -102,10 +119,16 @@ fun ConnectedHealthScreen(
     val lastReport by vm.lastSyncReport.collectAsStateWithLifecycle()
 
     var resumeTick by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { resumeTick++; onPauseOrDispose { } }
+    LifecycleResumeEffect(Unit) {
+        resumeTick++
+        vm.refreshBleCapabilities()
+        onPauseOrDispose { }
+    }
 
     val sdkStatus = remember(resumeTick) { HealthConnectSync.sdkStatus(context) }
     val samsungInstalled = remember(resumeTick) { HealthConnectSync.isSamsungHealthInstalled(context) }
+    val installedBands = remember(resumeTick) { WearableRegistry.installedBands(context) }
+    val bleState by vm.bleState.collectAsStateWithLifecycle()
     var granted by remember { mutableStateOf<Set<String>>(emptySet()) }
     var historySupported by remember { mutableStateOf(false) }
 
@@ -158,6 +181,8 @@ fun ConnectedHealthScreen(
     }
 
     var showDirectionDialog by remember { mutableStateOf(false) }
+    var showBleDialog by remember { mutableStateOf(false) }
+    var selectedBandGuide by remember { mutableStateOf<WearableBand?>(null) }
     val hasAnyGranted = neededPermissions.any { it in granted }
     val missingCount = neededPermissions.count { it !in granted }
     val historyGranted = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
@@ -197,15 +222,15 @@ fun ConnectedHealthScreen(
                         IconBadge(Icons.Rounded.HealthAndSafety, Brand.Mint, size = 44.dp)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Google Health & Samsung Health", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("Health Connect & Wearables", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(
-                        "Private on-device sync · zero internet access",
+                        "On-device Health Connect, live BLE (0x180D) & band exports",
                         style = MaterialTheme.typography.bodySmall,
                         color = Brand.MintSoft,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Connect through Android Health Connect to exchange weight, hydration, meals and vitals with Google Health / Fit and Samsung Health — or import a Samsung Health export archive directly.",
+                        "Sync weight, hydration, meals, and continuous heart rate (HeartRateRecord + RestingHeartRateRecord) via Health Connect, stream live Bluetooth HR from WHOOP, Polar, Garmin or Watch broadcasts, or import Samsung, WHOOP, Oura, Garmin and Fitbit exports.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Brand.MintSoft,
                     )
@@ -287,13 +312,43 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Samsung Health") {
+                Group("Live Bluetooth monitor (0x180D)") {
+                    val bleSubtitle = when (bleState.status) {
+                        BleConnectionStatus.STREAMING -> buildString {
+                            append("Streaming ${bleState.liveBpm ?: "--"} bpm")
+                            bleState.connectedName?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                        }
+                        BleConnectionStatus.CONNECTING -> "Connecting to ${bleState.connectedName ?: "Bluetooth band"}…"
+                        BleConnectionStatus.SCANNING -> "Scanning for 0x180D heart rate bands…"
+                        else -> "Connect WHOOP, Polar, Garmin, Watch HR broadcast"
+                    }
+                    val bleActionLabel = when (bleState.status) {
+                        BleConnectionStatus.STREAMING, BleConnectionStatus.CONNECTING -> "Live"
+                        else -> "Scan"
+                    }
+                    SettingRow(
+                        Icons.Rounded.BluetoothSearching,
+                        Brand.Rose,
+                        "Direct Bluetooth Heart Rate",
+                        bleSubtitle,
+                        trailing = {
+                            FilledTonalButton(onClick = { showBleDialog = true }) {
+                                Text(bleActionLabel)
+                            }
+                        },
+                        onClick = { showBleDialog = true },
+                    )
+                }
+            }
+
+            item {
+                Group("Samsung Health & band exports") {
                     if (samsungInstalled) {
                         SettingRow(
                             Icons.Rounded.Favorite,
                             Brand.Teal,
                             "Live sync with Samsung Health",
-                            "Open Samsung Health → Settings → Health Connect and enable sync for two-way updates.",
+                            "Open Samsung Health -> Settings -> Health Connect and enable Heart rate & Resting heart rate (Kairo reads continuous HeartRateRecord series + daily baseline).",
                             trailing = {
                                 FilledTonalButton(onClick = {
                                     if (!HealthConnectSync.openSamsungHealth(context)) {
@@ -308,18 +363,18 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Favorite,
                             Brand.Teal,
                             "Live sync with Samsung Health",
-                            "In Samsung Health, turn on Settings → Health Connect so readings flow through Health Connect automatically.",
+                            "In Samsung Health, turn on Settings -> Health Connect and enable Heart rate & Resting heart rate so continuous HeartRateRecord series + daily baseline sync automatically.",
                             onClick = null,
                         )
                     }
                     SettingRow(
                         Icons.Rounded.FolderZip,
                         Brand.Sky,
-                        if (samsungParsing) "Reading Samsung Health export…" else "Import Samsung Health export",
+                        if (samsungParsing) "Reading band export…" else "Import band export (.zip / .csv)",
                         if (s.lastSamsungImportAt > 0L) {
-                            "Import .zip or .csv from Download personal data · last ${Format.dayTime(s.lastSamsungImportAt)}"
+                            "Samsung Health, WHOOP physiological_cycles.csv, Oura, Garmin, or Fitbit · last ${Format.dayTime(s.lastSamsungImportAt)}"
                         } else {
-                            "Select a .zip archive or .csv file from Samsung Health → Settings → Download personal data"
+                            "Samsung Health, WHOOP physiological_cycles.csv, Oura, Garmin, or Fitbit"
                         },
                         trailing = {
                             if (samsungParsing) {
@@ -340,6 +395,29 @@ fun ConnectedHealthScreen(
                             }
                         },
                     )
+                }
+            }
+
+            item {
+                Group("Supported wearable ecosystems") {
+                    WearableBand.entries.forEach { band ->
+                        val isInstalled = band in installedBands
+                        val caps = buildList {
+                            if (band.supportsHealthConnect) add("HC")
+                            if (band.supportsBleHr) add("BLE")
+                            if (band.supportsFileExport) add("Export")
+                        }.joinToString(" · ")
+                        SettingRow(
+                            icon = Icons.Rounded.Watch,
+                            tint = if (isInstalled) Brand.Mint else Brand.Sky,
+                            title = band.displayName,
+                            subtitle = "${band.subtitle} · $caps",
+                            trailing = if (isInstalled) {
+                                { Pill("Installed", Brand.Mint) }
+                            } else null,
+                            onClick = { selectedBandGuide = band },
+                        )
+                    }
                 }
             }
 
@@ -418,7 +496,7 @@ fun ConnectedHealthScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Privacy guarantee", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Health Connect exchanges data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database. Network access is never used for health records (only optional app update checks).",
+                                "Health Connect and direct Bluetooth (0x180D) exchange data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database. Network access is never used for health records (only optional app update checks).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -460,10 +538,13 @@ fun ConnectedHealthScreen(
         AlertDialog(
             onDismissRequest = { samsungPreview = null },
             icon = { IconBadge(Icons.Rounded.CheckCircle, Brand.Mint) },
-            title = { Text("Import Samsung Health data?") },
+            title = { Text("Import wearable export data?") },
             text = {
                 Text(
                     buildString {
+                        if (data.detectedSources.isNotEmpty()) {
+                            append("Sources: ${data.detectedSources.joinToString(", ")}\n")
+                        }
                         append("Matched ${data.filesMatched} table${if (data.filesMatched == 1) "" else "s"}:\n")
                         if (data.weights.isNotEmpty()) append("• ${data.weights.size} weigh-ins\n")
                         if (data.measurements.isNotEmpty()) append("• ${data.measurements.size} body fat readings\n")
@@ -485,6 +566,366 @@ fun ConnectedHealthScreen(
             },
         )
     }
+
+    selectedBandGuide?.let { band ->
+        BandGuideDialog(
+            band = band,
+            isInstalled = band in installedBands,
+            onOpenApp = {
+                if (!WearableRegistry.openBandApp(context, band)) {
+                    vm.toast("Could not open ${band.displayName}")
+                }
+            },
+            onConnectBle = {
+                selectedBandGuide = null
+                showBleDialog = true
+            },
+            onDismiss = { selectedBandGuide = null },
+        )
+    }
+
+    if (showBleDialog) {
+        BleHeartRateDialog(vm = vm, onDismiss = { showBleDialog = false })
+    }
+}
+
+@Composable
+fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
+    val bleState by vm.bleState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        vm.refreshBleCapabilities()
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        vm.refreshBleCapabilities()
+        if (vm.hasBlePermissions()) {
+            vm.startBleScan()
+        } else {
+            vm.toast("Bluetooth permission is required to scan for bands")
+        }
+    }
+
+    fun requestOrStartScan() {
+        vm.refreshBleCapabilities()
+        if (vm.hasBlePermissions()) {
+            vm.startBleScan()
+        } else {
+            permLauncher.launch(vm.bleRequiredPermissions())
+        }
+    }
+
+    val isLive = bleState.status == BleConnectionStatus.CONNECTING || bleState.status == BleConnectionStatus.STREAMING
+    val scanning = bleState.status == BleConnectionStatus.SCANNING
+    val connectedBand = remember(bleState.connectedName) {
+        WearableRegistry.inferBandFromDeviceName(bleState.connectedName)
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (scanning) vm.stopBleScan()
+            onDismiss()
+        },
+        icon = {
+            IconBadge(
+                icon = if (isLive) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothSearching,
+                tint = if (isLive) Brand.Mint else Brand.Rose,
+            )
+        },
+        title = {
+            Text(
+                when {
+                    bleState.status == BleConnectionStatus.STREAMING -> bleState.connectedName ?: "Live Heart Rate"
+                    bleState.status == BleConnectionStatus.CONNECTING -> "Connecting…"
+                    else -> "Bluetooth Heart Rate (0x180D)"
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (isLive) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Pill(
+                            text = if (bleState.status == BleConnectionStatus.STREAMING) "Streaming 0x180D" else "Connecting",
+                            color = if (bleState.status == BleConnectionStatus.STREAMING) Brand.Mint else Brand.Amber,
+                        )
+                        connectedBand?.let { Pill(it.displayName, Brand.Teal) }
+                        bleState.sensorContact?.let { contact ->
+                            Pill(
+                                text = if (contact) "Sensor contact" else "No skin contact",
+                                color = if (contact) Brand.Mint else Brand.Amber,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        KairoRollingText(
+                            text = bleState.liveBpm?.toString() ?: "--",
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "bpm",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BleStatChip(
+                            label = "Min",
+                            value = bleState.minBpm?.let { "$it bpm" } ?: "--",
+                            modifier = Modifier.weight(1f),
+                        )
+                        BleStatChip(
+                            label = "Avg",
+                            value = bleState.avgBpm?.let { "$it bpm" } ?: "--",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BleStatChip(
+                            label = "HRV (RMSSD)",
+                            value = bleState.hrvRmssdMs?.let { "$it ms" } ?: "--",
+                            modifier = Modifier.weight(1f),
+                        )
+                        BleStatChip(
+                            label = "Battery",
+                            value = bleState.batteryPct?.let { "$it%" } ?: "--",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    SanoPrimaryButton(
+                        text = "Save reading",
+                        onClick = { vm.saveBleHeartRate(useAverage = false) },
+                        enabled = bleState.liveBpm != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (bleState.avgBpm != null && bleState.sampleCount >= 3) {
+                        SanoTonalButton(
+                            text = "Save avg (${bleState.avgBpm} bpm)",
+                            onClick = { vm.saveBleHeartRate(useAverage = true) },
+                            accent = Brand.Teal,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { vm.disconnectBle() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Disconnect")
+                    }
+                } else {
+                    when {
+                        !bleState.bluetoothSupported -> {
+                            Text(
+                                "Bluetooth is not supported on this device.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        !bleState.bluetoothEnabled -> {
+                            Text(
+                                "Bluetooth is turned off. Enable Bluetooth in device settings to scan for heart rate wearables.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Brand.Amber,
+                            )
+                        }
+                        bleState.errorMessage != null -> {
+                            Text(
+                                bleState.errorMessage ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
+                    if (scanning) {
+                        SanoTonalButton(
+                            text = "Stop scan",
+                            onClick = { vm.stopBleScan() },
+                            accent = Brand.Rose,
+                            icon = Icons.Rounded.BluetoothSearching,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        SanoPrimaryButton(
+                            text = "Scan for bands",
+                            onClick = { requestOrStartScan() },
+                            icon = Icons.Rounded.BluetoothSearching,
+                            enabled = bleState.bluetoothSupported && bleState.bluetoothEnabled,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    if (bleState.devices.isEmpty()) {
+                        Text(
+                            if (scanning) {
+                                "Scanning for nearby 0x180D heart rate monitors…"
+                            } else {
+                                "Turn on HR Broadcast in WHOOP, Garmin, Polar, or Watch settings."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            bleState.devices.forEach { device ->
+                                val inferredBand = WearableRegistry.inferBandFromDeviceName(device.name)
+                                SanoCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { vm.connectBleDevice(device.address) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                device.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                inferredBand?.let { Pill(it.displayName, Brand.Teal) }
+                                                if (device.hasHrService) Pill("0x180D HR", Brand.Rose)
+                                            }
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        FilledTonalButton(onClick = { vm.connectBleDevice(device.address) }) {
+                                            Text("Connect")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (scanning) vm.stopBleScan()
+                onDismiss()
+            }) { Text("Close") }
+        },
+    )
+}
+
+@Composable
+private fun BleStatChip(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun BandGuideDialog(
+    band: WearableBand,
+    isInstalled: Boolean,
+    onOpenApp: () -> Unit,
+    onConnectBle: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { IconBadge(Icons.Rounded.Watch, if (isInstalled) Brand.Mint else Brand.Teal) },
+        title = { Text(band.displayName) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (isInstalled) Pill("Installed", Brand.Mint)
+                    if (band.supportsHealthConnect) Pill("Health Connect", Brand.Teal)
+                    if (band.supportsBleHr) Pill("BLE 0x180D", Brand.Rose)
+                    if (band.supportsFileExport) Pill("File export", Brand.Sky)
+                }
+                Text(
+                    band.setupGuide,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            if (isInstalled || band.supportsBleHr) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isInstalled) {
+                        TextButton(onClick = onOpenApp) { Text("Open app") }
+                    }
+                    if (band.supportsBleHr) {
+                        TextButton(onClick = onConnectBle) { Text("Connect live BLE") }
+                    }
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        dismissButton = if (isInstalled || band.supportsBleHr) {
+            { TextButton(onClick = onDismiss) { Text("Close") } }
+        } else {
+            null
+        },
+    )
 }
 
 private fun categoryIcon(cat: HealthSyncCategory): ImageVector = when (cat) {

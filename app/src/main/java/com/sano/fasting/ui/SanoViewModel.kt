@@ -38,6 +38,7 @@ import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.CycleSummary
 import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.notify.NotificationHelper
+import com.sano.fasting.health.BleMonitorState
 import com.sano.fasting.health.HealthConnectSync
 import com.sano.fasting.health.HealthSyncCategory
 import com.sano.fasting.health.HealthSyncReport
@@ -367,8 +368,41 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun setBackupPassword(pw: String?) { c.backups.backupPassword = pw; toast(if (pw.isNullOrEmpty()) "Backups will not be encrypted" else "Backups will be encrypted") }
 
-    // ---- Connected Health (Health Connect & Samsung Health) ----
+    // ---- Connected Health (Health Connect, BLE & Wearable Exports) ----
     val appContext get() = c.appContextForUi
+    val bleState: StateFlow<BleMonitorState> get() = c.bleHeartRate.state
+
+    fun bleRequiredPermissions(): Array<String> = c.bleHeartRate.requiredPermissions()
+
+    fun hasBlePermissions(): Boolean = c.bleHeartRate.hasPermissions()
+
+    fun refreshBleCapabilities() = c.bleHeartRate.refreshCapabilities()
+
+    fun startBleScan() = c.bleHeartRate.startScan()
+
+    fun stopBleScan() = c.bleHeartRate.stopScan()
+
+    fun connectBleDevice(address: String) = c.bleHeartRate.connect(address)
+
+    fun disconnectBle() = c.bleHeartRate.disconnect()
+
+    fun saveBleHeartRate(useAverage: Boolean = false) {
+        val st = bleState.value
+        val bpm = (if (useAverage) st.avgBpm else st.liveBpm) ?: st.liveBpm ?: st.avgBpm ?: return
+        val band = st.connectedName?.takeIf { it.isNotBlank() } ?: "Bluetooth band"
+        val note = buildList {
+            add("BLE · $band")
+            st.hrvRmssdMs?.let { add("HRV $it ms") }
+        }.joinToString(" · ")
+        saveVital(
+            VitalEntity(
+                time = System.currentTimeMillis(),
+                type = VitalType.HEART_RATE.key,
+                value = bpm.toDouble(),
+                note = note,
+            )
+        )
+    }
 
     fun syncHealthConnectNow(silent: Boolean = false) {
         if (_healthSyncing.value) return
@@ -531,6 +565,11 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun syncReminders() = viewModelScope.launch(Dispatchers.IO) { c.controller.sync() }
+
+    override fun onCleared() {
+        super.onCleared()
+        c.bleHeartRate.disconnect()
+    }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

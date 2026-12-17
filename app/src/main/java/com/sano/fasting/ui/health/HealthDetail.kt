@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Medication
@@ -131,6 +132,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     var span by rememberSaveable { mutableStateOf(Span.M1) }
     var ctx by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var showBleDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<VitalEntity?>(null) }
     val units = s.unitSystem; val gu = s.glucoseUnit
     val unit = HealthVisuals.unit(type, units, gu)
@@ -150,7 +152,14 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     val cutoff = span.days?.let { System.currentTimeMillis() - it * 86_400_000L } ?: Long.MIN_VALUE
     val shown = list.filter { it.time >= cutoff && (ctx == null || it.context == ctx) }
 
-    DetailScaffold(type.title, onBack, listOf(Triple(Icons.Rounded.Add, "Add reading") { adding = true })) {
+    val actions = buildList {
+        if (type == VitalType.HEART_RATE) {
+            add(Triple(Icons.Rounded.BluetoothSearching, "Connect live band") { showBleDialog = true })
+        }
+        add(Triple(Icons.Rounded.Add, "Add reading") { adding = true })
+    }
+
+    DetailScaffold(type.title, onBack, actions) {
         val last = list.lastOrNull()
         item {
             SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = color) {
@@ -253,6 +262,9 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     if (adding) VitalSheet(type, units, gu, null, onDismiss = { adding = false }, onSave = { vm.saveVital(it); adding = false })
     editing?.let { e ->
         VitalSheet(type, units, gu, e, onDismiss = { editing = null }, onSave = { vm.saveVital(it); editing = null }, onDelete = { vm.deleteVital(it); editing = null })
+    }
+    if (showBleDialog) {
+        BleHeartRateDialog(vm = vm, onDismiss = { showBleDialog = false })
     }
 }
 
