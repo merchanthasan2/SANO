@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -78,7 +77,7 @@ import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SectionTitle
-import com.sano.fasting.ui.components.SheetScaffold
+import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Sano
 import java.time.LocalDate
@@ -534,16 +533,13 @@ private fun CycleDaySheet(
 
     SheetScaffold(
         title = fmt.format(date),
-        subtitle = "Record menstrual flow, symptoms and mood",
         onDismiss = onDismiss,
-        trailing = onDelete?.let { del ->
-            {
-                IconButton(onClick = del) {
-                    Icon(Icons.Rounded.Delete, "Clear day", tint = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
     ) {
+        Text(
+            "Record menstrual flow, symptoms and mood",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text("Flow", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = flow == null, onClick = { flow = null }, label = { Text("None") })
@@ -618,6 +614,9 @@ private fun CycleDaySheet(
                 )
             },
         )
+        if (onDelete != null) {
+            DeleteButton("Clear day log") { onDelete() }
+        }
     }
 }
 

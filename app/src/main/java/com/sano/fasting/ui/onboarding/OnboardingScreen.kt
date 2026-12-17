@@ -599,7 +599,7 @@ private fun BaselinesStep(
             Text("Choose your preferred fasting rhythm (optional, editable anytime).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FastingPlans.all.filter { !it.isCustom }.take(4).forEach { p ->
+                FastingPlans.presets.filter { it.id in listOf("14_10", "16_8", "18_6", "20_4") }.forEach { p ->
                     FilterChip(
                         selected = planId == p.id,
                         onClick = { onPlanChange(p.id) },
