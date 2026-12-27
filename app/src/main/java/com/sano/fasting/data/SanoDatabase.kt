@@ -15,8 +15,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class,
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
         ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
+        EmergencyCardEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -109,7 +110,14 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val texts = listOf("name", "bloodGroup", "allergies", "conditions", "notes", "contactName", "contactPhone", "contact2Name", "contact2Phone")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `emergency_card` (`id` INTEGER NOT NULL, " + texts.joinToString("") { "`$it` TEXT NOT NULL, " } + "PRIMARY KEY(`id`))")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {

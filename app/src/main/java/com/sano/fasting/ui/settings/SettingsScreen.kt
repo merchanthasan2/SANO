@@ -240,7 +240,7 @@ fun SettingsScreen(
             }
             item {
                 Group("Reminders & tests") {
-                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so Kairo can remind you", "Allow") {
+                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so VitaSync can remind you", "Allow") {
                         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openAppNotificationSettings(context)
                     }
@@ -260,7 +260,8 @@ fun SettingsScreen(
                         "Custom reminders & lab tests",
                         "${reminders.count { it.enabled }} active · daily, weekly, monthly or yearly",
                     ) { openReminders() }
-                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken, In 10 min and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    if (s.remindMeds) SwitchRow(Icons.Rounded.Alarm, Brand.Teal, "Repeat until answered", "Every 10 minutes for up to an hour", s.repeatMedReminders) { v -> vm.updateSettings { it.copy(repeatMedReminders = v) } }
                     SwitchRow(
                         Icons.Rounded.EventAvailable,
                         Brand.Lilac,
@@ -341,8 +342,8 @@ fun SettingsScreen(
             item {
                 Group("Health") {
                     SettingRow(
-                        Icons.Rounded.Tune, Brand.Mint, "Health profile · ${com.sano.fasting.domain.HealthProfile.percent(tracked)}%",
-                        "Choose what Sano tracks (${tracked.size} of ${com.sano.fasting.domain.HealthArea.entries.size} areas)",
+                        Icons.Rounded.Tune, Brand.Mint, "What I track",
+                        "${tracked.size} things chosen",
                     ) { openSetup() }
                     val syncSummary = when {
                         s.healthConnectEnabled && s.lastHealthSyncAt > 0L -> "Health Connect on · synced ${Format.dayTime(s.lastHealthSyncAt)}"
@@ -365,26 +366,27 @@ fun SettingsScreen(
             }
             item {
                 Group("Appearance") {
+                    SwitchRow(Icons.Rounded.Height, Brand.Teal, "Simple mode", "Bigger text and buttons, and a shorter Today screen", s.simpleMode) { v -> vm.updateSettings { it.copy(simpleMode = v) } }
                     SettingRow(Icons.Rounded.Brightness6, Brand.Amber, "Theme", when (s.themeMode) {
                         ThemeMode.SYSTEM -> "Match system"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"
                     }) { dialog = Dialog.Choice("theme") }
-                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of Kairo emerald", s.dynamicColor) { v ->
+                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of VitaSync emerald", s.dynamicColor) { v ->
                         vm.updateSettings { it.copy(dynamicColor = v) }
                     }
                 }
             }
             item {
                 Group("Privacy & security") {
-                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open Kairo", s.appLock) { v ->
+                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open VitaSync", s.appLock) { v ->
                         if (v && !canUseDeviceAuth(context)) vm.toast("Set up a screen lock on your phone first")
                         else vm.updateSettings { it.copy(appLock = v) }
                     }
                     if (s.appLock) SettingRow(Icons.Rounded.Lock, Brand.Mint, "Lock after", lockLabel(s.lockTimeoutSec)) { dialog = Dialog.Choice("lockTimeout") }
-                    SwitchRow(Icons.Rounded.VisibilityOff, Brand.Lilac, "Hide in recent apps", "Blocks screenshots and blanks the app preview", s.secureScreen) { v ->
-                        vm.updateSettings { it.copy(secureScreen = v) }
+                    SwitchRow(Icons.Rounded.VisibilityOff, Brand.Lilac, "Block screenshots", "Also hides the app's picture in recent apps", s.blockScreenshots) { v ->
+                        vm.updateSettings { it.copy(blockScreenshots = v) }
                     }
                     SettingRow(Icons.Rounded.Shield, Brand.Teal, "Your data stays yours",
-                        "Health data is encrypted on this device (AES-256 / SQLCipher, key in Android Keystore) and never uploaded. Network access is used solely for optional in-app update checks.", null)
+                        "Your health records are stored encrypted on this phone and never uploaded. The internet is only used to check for app updates.", null)
                 }
             }
             item {
@@ -408,7 +410,7 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.Key, Brand.Rose, "Backup password",
                         if (hasBackupPassword) "On — backups are encrypted with AES-256" else "Off — set one to encrypt your backup files") { dialog = Dialog.Text("backupPassword") }
                     SettingRow(Icons.Rounded.Description, Brand.Lilac, "Export spreadsheet (CSV)", "Fasts, meals, weight, measurements and water as a ZIP of CSV files") {
-                        exportCsv.launch("kairo-export-${java.time.LocalDate.now()}.zip")
+                        exportCsv.launch("vitasync-export-${java.time.LocalDate.now()}.zip")
                     }
                 }
             }
@@ -492,7 +494,7 @@ fun SettingsScreen(
                                     )
                                 } else {
                                     SanoPrimaryButton(
-                                        text = "Install Kairo v${st.info.version}",
+                                        text = "Install VitaSync v${st.info.version}",
                                         onClick = { vm.installDownloadedUpdate() },
                                         icon = Icons.Rounded.Download,
                                         modifier = Modifier.fillMaxWidth(),
@@ -545,7 +547,7 @@ fun SettingsScreen(
                         Icons.Rounded.Sync,
                         Brand.Mint,
                         "Auto-check on launch",
-                        "Checks quietly for new Kairo releases once every 12 hours",
+                        "Checks quietly for new VitaSync releases once every 12 hours",
                         s.autoCheckUpdates,
                     ) { v -> vm.updateSettings { it.copy(autoCheckUpdates = v) } }
                     SettingRow(
@@ -560,7 +562,7 @@ fun SettingsScreen(
                 Group("About") {
                     ListItem(
                         leadingContent = { KairoBrandCrest(size = 38.dp, animated = true) },
-                        headlineContent = { Text("Kairo ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
+                        headlineContent = { Text("VitaSync ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
                         supportingContent = { Text("Your health rhythm. Private on-device storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
@@ -724,7 +726,7 @@ fun SettingsScreen(
                 "Update source URL",
                 s.updateSourceUrl,
                 "GitHub releases URL or custom JSON/webpage URL",
-                supporting = "Paste a GitHub repo/releases link, custom JSON manifest, or webpage URL. Leave blank to reset to Kairo GitHub Releases.",
+                supporting = "Paste a GitHub repo/releases link, custom JSON manifest, or webpage URL. Leave blank to reset to VitaSync GitHub Releases.",
                 onDismiss = { dialog = null },
             ) { t -> vm.setUpdateSourceUrl(t); dialog = null }
             else -> TextInputDialog(

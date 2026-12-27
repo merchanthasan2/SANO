@@ -10,10 +10,7 @@ enum class AreaGroup(val title: String, val subtitle: String) {
     CARE("Care & records", "Medicines and check-up reports"),
 }
 
-/**
- * Everything Kairo can track. The health profile score is the share of these that are switched on:
- * tracking all of them is 100 %.
- */
+/** Everything the app can track. */
 enum class HealthArea(
     val key: String,
     val title: String,
@@ -68,8 +65,8 @@ enum class HealthArea(
         fun forLabGroup(g: LabGroup): HealthArea = entries.firstOrNull { g in it.labGroups } ?: CHECKUPS
         fun forVital(t: VitalType): HealthArea = entries.first { t in it.vitalTypes }
 
-        /** What a fresh install starts with: personal health essentials including fasting, medicines, vitals & daily body tracking. */
-        val CORE: Set<HealthArea> = setOf(FASTING, MEDICINES, BLOOD_PRESSURE, WATER, WEIGHT)
+        /** What a fresh install starts with: medicines first, then the readings most people keep. Fasting is only ever added by choice. */
+        val CORE: Set<HealthArea> = setOf(MEDICINES, BLOOD_PRESSURE, GLUCOSE, WEIGHT, CHECKUPS)
     }
 }
 
@@ -81,19 +78,6 @@ object HealthProfile {
     fun tracked(s: UserSettings, hasData: (HealthArea) -> Boolean = { false }): Set<HealthArea> =
         s.trackedAreas?.mapNotNull { HealthArea.of(it) }?.toSet()
             ?: (HealthArea.CORE + HealthArea.entries.filter(hasData))
-
-    fun score(tracked: Set<HealthArea>): Float = tracked.size.toFloat() / HealthArea.entries.size
-
-    fun percent(tracked: Set<HealthArea>): Int = Math.round(score(tracked) * 100)
-
-    /** A cheerful line for the current score. */
-    fun cheer(percent: Int): String = when {
-        percent >= 100 -> "Complete coverage — every health area is active"
-        percent >= 75 -> "Almost there — just a few more to reach 100%"
-        percent >= 50 -> "Halfway there — steady momentum"
-        percent >= 25 -> "Good start — keep adding what matters to you"
-        else -> "Tap the areas you'd like Kairo to look after"
-    }
 
     /** Answers for "When was your last … test?" and the date each one stands for (months ago). */
     val lastTestChoices: List<Pair<String, Double?>> = listOf(

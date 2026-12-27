@@ -19,7 +19,10 @@ import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import java.time.Period
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -652,6 +655,28 @@ object HealthConnectSync {
         RecordKind.HEART_RATE -> RestingHeartRateRecord::class
         RecordKind.SPO2 -> OxygenSaturationRecord::class
         RecordKind.TEMPERATURE -> BodyTemperatureRecord::class
+    }
+
+    // ---- Steps (read when shown, never stored) ---------------------------------------------------------------------------
+
+    val STEPS_PERMISSION: String = HealthPermission.getReadPermission(StepsRecord::class)
+
+    /** Steps for each of the last [days] days, today last, or null without permission. Counts from several apps are merged by Health Connect. */
+    suspend fun dailySteps(context: Context, days: Int = 7, today: LocalDate = LocalDate.now()): List<Pair<LocalDate, Long>>? = withContext(Dispatchers.IO) {
+        if (sdkStatus(context) != HealthConnectStatus.AVAILABLE) return@withContext null
+        runCatching {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (STEPS_PERMISSION !in client.permissionController.getGrantedPermissions()) return@runCatching null
+            val first = today.minusDays(days - 1L)
+            val counts = client.aggregateGroupByPeriod(
+                AggregateGroupByPeriodRequest(
+                    setOf(StepsRecord.COUNT_TOTAL),
+                    TimeRangeFilter.between(first.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                    Period.ofDays(1),
+                ),
+            ).associate { it.startTime.toLocalDate() to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+            (0 until days).map { first.plusDays(it.toLong()) }.map { it to (counts[it] ?: 0L) }
+        }.getOrNull()
     }
 
     // ---- Cleaning up what older versions duplicated -------------------------------------------------------------------

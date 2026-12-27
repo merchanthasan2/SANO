@@ -1,6 +1,23 @@
 package com.sano.fasting.ui
 
 import android.app.Activity
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.fast.FastingCheckDialog
+import com.sano.fasting.ui.more.EmergencyScreen
+import com.sano.fasting.ui.more.MoreScreen
+import com.sano.fasting.ui.share.ShareScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -42,15 +59,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
-import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -124,10 +137,9 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab("today", "Today", Icons.Outlined.Home, Icons.Rounded.Home),
-    Tab("meds", "Meds", Icons.Outlined.Medication, Icons.Rounded.Medication),
+    Tab("meds", "Medicines", Icons.Outlined.Medication, Icons.Rounded.Medication),
     Tab("health", "Health", Icons.Outlined.MonitorHeart, Icons.Rounded.MonitorHeart),
-    Tab("body", "Body", Icons.Outlined.MonitorWeight, Icons.Rounded.MonitorWeight),
-    Tab("insights", "Insights", Icons.Outlined.Insights, Icons.Rounded.Insights),
+    Tab("more", "More", Icons.Rounded.Menu, Icons.Rounded.Menu),
 )
 
 /** Requests that a screen opens one of its sheets (from shortcuts or notifications). */
@@ -157,7 +169,7 @@ fun SanoRoot(
         if (s.autoCheckUpdates) vm.checkForUpdates(manual = false)
     }
 
-    SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor) {
+    SanoTheme(mode = s.themeMode, dynamic = s.dynamicColor, simple = s.simpleMode) {
         val dark = if (overlay || showSplash) true else when (s.themeMode) {
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
             ThemeMode.DARK -> true
@@ -179,6 +191,8 @@ fun SanoRoot(
             )
             if (!s.onboardingDone) OnboardingScreen(vm, s)
             else MainScaffold(vm, s, pendingAction, consumeAction, onOverlay = { overlay = it })
+            val fastingCheck by vm.fastingCheck.collectAsStateWithLifecycle()
+            if (fastingCheck != null && !locked) FastingCheckDialog(vm::answerFastingCheck)
             AnimatedVisibility(visible = locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
                 LockScreen(onUnlock)
             }
@@ -241,7 +255,7 @@ private fun KairoSplashOverlay() {
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                "KAIRO",
+                "VITASYNC",
                 style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 5.sp),
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -278,17 +292,25 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
         restoreState = true
     }
 
-    LaunchedEffect(Unit) { vm.events.collect { snackbar.showSnackbar(it) } }
+    fun page(r: String) = nav.navigate(r) { launchSingleTop = true }
+    val back: () -> Unit = { nav.popBackStack() }
+
+    LaunchedEffect(Unit) { vm.events.collect { m ->
+        val result = snackbar.showSnackbar(m.text, actionLabel = if (m.undo != null) "Undo" else null,
+            duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) m.undo?.invoke()
+    }  }
     LifecycleResumeEffect(Unit) {
         vm.autoSyncOnResumeIfNeeded()
+        vm.refreshSteps()
         vm.resumeUpdateInstallIfPermitted()
         onPauseOrDispose { }
     }
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
-            MainActivity.ACTION_LOG_MEAL -> { go("journal"); sheetRequest = SheetRequest.MEAL }
-            MainActivity.ACTION_LOG_WEIGHT -> { go("body"); sheetRequest = SheetRequest.WEIGHT }
-            MainActivity.ACTION_TOGGLE_FAST -> { go("fast"); vm.toggleFast() }
+            MainActivity.ACTION_LOG_MEAL -> { page("journal"); sheetRequest = SheetRequest.MEAL }
+            MainActivity.ACTION_LOG_WEIGHT -> { page("body"); sheetRequest = SheetRequest.WEIGHT }
+            MainActivity.ACTION_TOGGLE_FAST -> { page("fast"); vm.toggleFast() }
             MainActivity.ACTION_ADD_WATER -> { vm.addWater(); vm.toast("Water added") }
             MainActivity.ACTION_OPEN_HEALTH -> go("health")
             MainActivity.ACTION_OPEN_MEDS -> { medsSection = 0; go("meds") }
@@ -358,16 +380,13 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 HomeScreen(
                     vm = vm,
                     s = s,
-                    openSettings = { nav.navigate("settings") },
                     openMeds = { sec -> medsSection = sec; go("meds") },
-                    openHealth = { go("health") },
                     openVital = { nav.navigate("health/vital/${it.key}") },
-                    openBody = { go("body") },
-                    openJournal = { nav.navigate("journal") },
-                    openConnectedHealth = { nav.navigate("connected_health") },
-                    openSetup = openSetup,
-                    openFasting = { nav.navigate("fast") },
-                    openCycle = { nav.navigate("health/cycle") },
+                    openBody = { page("body") },
+                    openFasting = { page("fast") },
+                    openCycle = { page("health/cycle") },
+                    openShare = { page("share") },
+                    openEmergency = { page("emergency") },
                 )
             }
             composable("meds") {
@@ -380,10 +399,9 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 )
             }
             composable("fast") {
-                FastScreen(
-                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { nav.navigate("journal") }, openBody = { go("body") },
-                    openHealth = { go("health") }, openSetup = openSetup,
-                )
+                WithBack(back) { FastScreen(
+                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { nav.navigate("journal") }, openBody = { page("body") },
+                ) }
             }
             composable("journal") {
                 JournalScreen(
@@ -395,7 +413,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 )
             }
             composable("body") {
-                BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") })
+                WithBack(back) { BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") }) }
             }
             composable("health") {
                 HealthScreen(
@@ -440,7 +458,10 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 val id = entry.arguments?.getString("id")?.toLongOrNull() ?: -1L
                 ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
-            composable("insights") { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) }
+            composable("insights") { WithBack(back) { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }) } }
+            composable("more") { MoreScreen(vm, s, open = { page(it) }, openSetup = openSetup) }
+            composable("emergency") { WithBack(back) { EmergencyScreen(vm, s) } }
+            composable("share") { WithBack(back) { ShareScreen(vm, s) } }
             composable("settings") {
                 SettingsScreen(
                     vm, s,
@@ -462,101 +483,35 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
     }
 }
 
+/** Adds a back button to screens opened from More that have none of their own. */
 @Composable
-private fun KairoNavDock(
-    tabs: List<Tab>,
-    currentRoute: String,
-    onSelect: (String) -> Unit,
-) {
-    val activeIdx = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-    val haptic = LocalHapticFeedback.current
-    val dockShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    val extras = Sano.extras
-    val rimBrush = Brush.verticalGradient(
-        listOf(extras.cardRimTop, Color.Transparent),
-    )
+private fun WithBack(onBack: () -> Unit, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+    SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+    Box(Modifier.weight(1f)) { content() }
+}
 
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .shadow(14.dp, dockShape, ambientColor = Color.Black.copy(alpha = 0.25f))
-            .clip(dockShape)
-            .background(
-                if (extras.isDark) Color(0xF0101614) else Color(0xF7FFFFFF),
-                dockShape,
-            )
-            .border(0.9.dp, rimBrush, dockShape)
-            .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp)) {
-            val slotW = maxWidth / tabs.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = slotW * activeIdx,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-                label = "dockPill",
-            )
-            Box(
-                Modifier
-                    .offset(x = indicatorOffset + (slotW - 64.dp) / 2f)
-                    .width(64.dp)
-                    .fillMaxHeight()
-                    .padding(vertical = 2.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = if (extras.isDark) 0.20f else 0.12f),
-                        RoundedCornerShape(18.dp),
-                    )
-                    .border(
-                        0.8.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = if (extras.isDark) 0.42f else 0.25f),
-                        RoundedCornerShape(18.dp),
-                    ),
-            )
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                tabs.forEachIndexed { idx, tab ->
-                    val selected = idx == activeIdx
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                        label = "tabScale$idx",
-                    )
-                    val color by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(180),
-                        label = "tabColor$idx",
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(tab.route)
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = color,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
-                        )
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface else color,
-                            maxLines = 1,
-                        )
-                    }
+/** Bottom bar. It grows with the text size instead of cutting labels off. */
+@Composable
+private fun KairoNavDock(tabs: List<Tab>, currentRoute: String, onSelect: (String) -> Unit) {
+    // Four words have to share the width, so labels stop growing at the largest size where "Medicines" still fits.
+    val largest = with(LocalDensity.current) { 16.5.dp.toSp() }
+    val labelStyle = MaterialTheme.typography.labelMedium.let { if (it.fontSize.value > largest.value) it.copy(fontSize = largest) else it }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup()) {
+            tabs.forEach { tab ->
+                val selected = tab.route == currentRoute
+                val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                        .selectable(selected, role = Role.Tab) { onSelect(tab.route) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = color, modifier = Modifier.size(26.dp))
+                    Text(tab.label, color = color, style = labelStyle, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 }
             }
         }

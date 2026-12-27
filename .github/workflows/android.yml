@@ -1,4 +1,4 @@
-name: Build Kairo
+name: Build VitaSync
 
 on:
   push:
@@ -52,14 +52,14 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Kairo-${SANO_VERSION_NAME}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Kairo-debug.apk
-          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/Kairo-debug-androidTest.apk
+          cp app/build/outputs/apk/release/app-release.apk "dist/VitaSync-${SANO_VERSION_NAME}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk dist/VitaSync-debug.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/VitaSync-debug-androidTest.apk
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kairo-apks
+          name: vitasync-apks
           path: dist/
 
       - name: Publish release
@@ -67,8 +67,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.SANO_VERSION_NAME }}
-          name: Kairo ${{ env.SANO_VERSION_NAME }}
+          name: VitaSync ${{ env.SANO_VERSION_NAME }}
           body: |
-            Install **Kairo-${{ env.SANO_VERSION_NAME }}.apk** on your Android phone (Android 8.0 or newer).
-            Updates install over previous Kairo / Sano builds and keep all your data.
-          files: dist/Kairo-${{ env.SANO_VERSION_NAME }}.apk
+            Install **VitaSync-${{ env.SANO_VERSION_NAME }}.apk** on your Android phone (Android 8.0 or newer).
+            Updates install over previous Kairo builds and keep all your data.
+          files: dist/VitaSync-${{ env.SANO_VERSION_NAME }}.apk

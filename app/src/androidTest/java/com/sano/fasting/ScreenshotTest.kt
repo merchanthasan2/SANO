@@ -103,6 +103,8 @@ class ScreenshotTest {
         ok
     }
 
+    private fun more(row: String): Boolean = tab("More") && tapText(row)
+
     private fun swipeUp() {
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
     }
@@ -131,8 +133,7 @@ class ScreenshotTest {
         // The health profile wizard opens by itself the first time.
         shot("05_setup_picker", 3500)
         swipeUp(); shot("06_setup_picker_2")
-        tapText("Track everything · 100%"); shot("07_setup_100", 900)
-        tapText("Continue · 15 areas")
+        retryTap { runCatching { device.wait(Until.findObject(By.textStartsWith("Continue ·")), 4000)!!.click(); true }.getOrDefault(false) }
         for (i in 1..14) {
             if (device.wait(Until.hasObject(By.text("Let's go")), 1500)) break
             if (i <= 3) shot("08_setup_q$i")
@@ -143,19 +144,19 @@ class ScreenshotTest {
         shot("10_today_dark", 3000)
         swipeUp(); shot("11_today_dark_scrolled")
         swipeUp(); shot("12_today_dark_bottom")
-        tab("Meds"); shot("20_meds_dark")
+        tab("Medicines"); shot("20_meds_dark")
         swipeUp(); shot("21_meds_dark_scrolled")
         if (tapText("Reminders (4)")) { shot("22_reminders_dark") }
-        tab("Body"); shot("30_body_dark")
+        more("Weight and measurements"); shot("30_body_dark")
         swipeUp(); shot("31_body_dark_scrolled")
         swipeUp(); shot("32_body_dark_bottom")
-        tab("Insights"); shot("40_insights_dark")
+        device.pressBack(); more("Trends"); shot("40_insights_dark")
         swipeUp(); shot("41_insights_dark_scrolled")
         swipeUp(); shot("42_insights_dark_bottom")
-        tab("Today"); Thread.sleep(800); dump("d_today")
-        if (tapText("Add medicine")) { shot("13_med_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tapText("Add reminder")) { shot("14_reminder_sheet"); device.pressBack(); Thread.sleep(800) }
-        if (tab("Body") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
+        device.pressBack(); tab("Today"); Thread.sleep(800); dump("d_today")
+        if (tapText("Add a reading")) { shot("13_reading_sheet"); device.pressBack(); Thread.sleep(800) }
+        if (more("Weight and measurements") && tapText("Log weight")) { shot("33_weight_sheet"); device.pressBack(); Thread.sleep(800) }
+        device.pressBack()
         tab("Health"); shot("25_health_dark", 3500)
         swipeUp(); shot("26_health_dark_2")
         swipeUp(); shot("27_health_dark_3")
@@ -168,8 +169,7 @@ class ScreenshotTest {
         if (tapLowest("Blood pressure")) { shot("37_vital_bp", 3000); device.pressBack(); Thread.sleep(800) }
         if (tapText("Glucose")) { Thread.sleep(1500); dump("d_glucose"); shot("38_glucose_sheet"); device.pressBack(); Thread.sleep(800) }
         if (tapText("Log full check-up")) { shot("39_checkup_sheet"); device.pressBack(); Thread.sleep(800) }
-        tab("Today"); Thread.sleep(600)
-        if (tapDesc("Settings")) {
+        if (more("Settings and backup")) {
             shot("50_settings_dark"); swipeUp(); shot("51_settings_dark_2"); swipeUp(); shot("52_settings_dark_3"); swipeUp(); shot("53_settings_dark_4")
         }
         scenario.close()
@@ -177,9 +177,8 @@ class ScreenshotTest {
         runBlocking { c.settings.update { it.copy(themeMode = ThemeMode.LIGHT) } }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         shot("60_today_light", 3000)
-        tab("Meds"); shot("61_meds_light")
-        tab("Body"); shot("62_body_light")
-        tab("Insights"); shot("63_insights_light")
+        tab("Medicines"); shot("61_meds_light")
+        tab("More"); shot("62_more_light")
         tab("Health"); shot("64_health_light")
         scenario.close()
     }

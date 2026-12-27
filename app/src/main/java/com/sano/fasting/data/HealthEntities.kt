@@ -140,3 +140,19 @@ data class CycleEntryEntity(
     val basalTempC: Double? = null,
     val note: String? = null,
 )
+
+/** What someone helping in an emergency should know. There is only ever one row. */
+@Serializable
+@Entity(tableName = "emergency_card")
+data class EmergencyCardEntity(
+    @PrimaryKey val id: Int = 1,
+    val name: String = "",
+    val bloodGroup: String = "",
+    val allergies: String = "",
+    val conditions: String = "",
+    val notes: String = "",
+    val contactName: String = "",
+    val contactPhone: String = "",
+    val contact2Name: String = "",
+    val contact2Phone: String = "",
+)

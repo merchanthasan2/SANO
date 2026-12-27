@@ -30,6 +30,7 @@ data class BackupData(
     val reportFiles: List<ReportFileEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),
     val cycleEntries: List<CycleEntryEntity> = emptyList(),
+    val emergencyCard: EmergencyCardEntity? = null,
     /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
     val attachments: List<BackupAttachment> = emptyList(),
 )
@@ -159,6 +160,10 @@ class SanoRepository(private val db: SanoDatabase) {
         health.getReminder(id)?.let { health.upsertReminder(it.copy(lastNotifiedAt = at)) }
     }
 
+    // ---- Emergency card ----
+    val emergencyCard get() = health.observeEmergencyCard()
+    suspend fun saveEmergencyCard(card: EmergencyCardEntity) = health.upsertEmergencyCard(card.copy(id = 1))
+
     // ---- Period & cycle ----
     suspend fun getCycleEntries() = health.getCycleEntries()
     suspend fun saveCycleEntry(entry: CycleEntryEntity) = db.withTransaction {
@@ -220,6 +225,7 @@ class SanoRepository(private val db: SanoDatabase) {
         reportFiles = health.getReportFiles(),
         reminders = health.getReminders(),
         cycleEntries = health.getCycleEntries(),
+        emergencyCard = health.getEmergencyCard(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -238,6 +244,7 @@ class SanoRepository(private val db: SanoDatabase) {
         health.insertReportFiles(data.reportFiles)
         health.insertReminders(data.reminders)
         health.insertCycleEntries(data.cycleEntries)
+        data.emergencyCard?.let { health.upsertEmergencyCard(it) }
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
@@ -284,5 +291,6 @@ class SanoRepository(private val db: SanoDatabase) {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
         health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
         health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders(); health.deleteAllCycleEntries()
+        health.deleteEmergencyCard()
     }
 }

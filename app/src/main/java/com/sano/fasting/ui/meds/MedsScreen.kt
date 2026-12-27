@@ -146,9 +146,9 @@ fun MedsScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Meds & Reminders", style = MaterialTheme.typography.headlineMedium)
+                        Text("Medicines", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "Schedules, doses & daily to yearly alerts",
+                            "Your schedule and reminders",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -171,7 +171,7 @@ fun MedsScreen(
                 SegmentedChoice(
                     options = listOf(0, 1),
                     selected = section,
-                    label = { if (it == 0) "Medications (${meds.count { m -> m.active }})" else "Reminders (${reminders.count { r -> r.enabled }})" },
+                    label = { if (s.simpleMode) (if (it == 0) "Medicines" else "Reminders") else if (it == 0) "Medicines (${meds.count { m -> m.active }})" else "Reminders (${reminders.count { r -> r.enabled }})" },
                     onSelect = { section = it },
                 )
             }
@@ -212,7 +212,7 @@ fun MedsScreen(
                             if (dueOrOverdue.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 SanoPrimaryButton(
-                                    text = "Mark ${dueOrOverdue.size} due dose${if (dueOrOverdue.size == 1) "" else "s"} taken",
+                                    text = if (dueOrOverdue.size == 1) "Mark the due dose taken" else "All ${dueOrOverdue.size} due taken",
                                     onClick = { vm.takeAllDueMeds(dueOrOverdue) },
                                     icon = Icons.Rounded.Check,
                                     modifier = Modifier.fillMaxWidth(),
@@ -231,7 +231,7 @@ fun MedsScreen(
                     DayBucket.entries.filter { it in grouped }.forEach { bucket ->
                         val list = grouped.getValue(bucket)
                         item(key = "bucket_${bucket.name}") {
-                            DoseBucketCard(bucket, list, nowMinute, onToggle = { d, next -> vm.setDose(d, next) }, onEdit = { editMed = it })
+                            DoseBucketCard(bucket, list, nowMinute, onToggle = { d, next -> vm.setDose(d, next) }, onLater = { vm.remindLater(it) })
                         }
                     }
                 } else if (meds.isEmpty()) {
@@ -239,7 +239,7 @@ fun MedsScreen(
                         SanoCard(Modifier.fillMaxWidth()) {
                             EmptyState(
                                 Icons.Rounded.Medication,
-                                "Track your medications",
+                                "Track your medicines",
                                 "Add medicines across morning, afternoon, evening or night — daily, weekly, monthly, yearly or as needed.",
                                 scene = KairoEmptyScene.NO_MEDS,
                             )
@@ -248,13 +248,13 @@ fun MedsScreen(
                 }
 
                 item {
-                    SectionTitle("All medications", action = "Add") { newMed = true }
+                    SectionTitle("All medicines", action = "Add") { newMed = true }
                 }
                 if (meds.isEmpty()) {
                     item {
                         SanoCard(Modifier.fillMaxWidth()) {
                             Text(
-                                "Tap Add medicine to set up your medication schedule and reminders.",
+                                "Tap Add medicine to set up your medicine schedule and reminders.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -434,7 +434,7 @@ private fun DoseBucketCard(
     doses: List<Health.Dose>,
     nowMinute: Int,
     onToggle: (Health.Dose, Boolean?) -> Unit,
-    onEdit: (MedicationEntity) -> Unit,
+    onLater: (Health.Dose) -> Unit,
 ) {
     val partIndex = bucket.ordinal
     val tint = when (bucket) {
@@ -457,65 +457,9 @@ private fun DoseBucketCard(
         }
         LinearMeter(taken.toFloat() / doses.size.coerceAtLeast(1), tint, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), height = 5.dp)
         doses.forEach { d ->
-            val status = Health.doseStatus(d, nowMinute)
-            val statusColor = when (status) {
-                Health.DoseStatus.TAKEN -> Brand.Teal
-                Health.DoseStatus.OVERDUE -> Brand.Coral
-                Health.DoseStatus.DUE_NOW -> Brand.Mint
-                Health.DoseStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
-                Health.DoseStatus.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Row(
-                Modifier.fillMaxWidth().clickable { onEdit(d.med) }.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.width(78.dp)) {
-                    Text(Format.minuteOfDay(d.slot), style = MaterialTheme.typography.labelLarge, color = statusColor)
-                    Text(Health.doseStatusLabel(d, nowMinute), style = MaterialTheme.typography.labelSmall, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(d.med.name, style = MaterialTheme.typography.titleSmall)
-                    val detail = listOf(d.med.dose, d.med.instructions).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (detail.isNotBlank()) {
-                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                DoseCircleButton(d, nowMinute) { next -> onToggle(d, next) }
-            }
+            DoseRow(d, nowMinute, onChange = { onToggle(d, it) }, modifier = Modifier.padding(horizontal = 16.dp), onLater = { onLater(d) })
         }
     }
-}
-
-@Composable
-fun DoseCircleButton(d: Health.Dose, nowMinute: Int = LocalTime.now().let { it.hour * 60 + it.minute }, onChange: (Boolean?) -> Unit) {
-    val visualState = when {
-        d.taken -> DoseVisualState.TAKEN
-        d.skipped -> DoseVisualState.SKIPPED
-        else -> when (Health.doseStatus(d, nowMinute)) {
-            Health.DoseStatus.DUE_NOW -> DoseVisualState.DUE_NOW
-            Health.DoseStatus.OVERDUE -> DoseVisualState.OVERDUE
-            Health.DoseStatus.TAKEN -> DoseVisualState.TAKEN
-            Health.DoseStatus.SKIPPED -> DoseVisualState.SKIPPED
-            Health.DoseStatus.UPCOMING -> DoseVisualState.UPCOMING
-        }
-    }
-    val desc = when (visualState) {
-        DoseVisualState.TAKEN -> "Taken — tap to clear, hold to skip"
-        DoseVisualState.SKIPPED -> "Skipped — tap to restore"
-        DoseVisualState.OVERDUE, DoseVisualState.DUE_NOW, DoseVisualState.UPCOMING -> "Mark ${d.med.name} as taken"
-    }
-    DoseStatusRingButton(
-        state = visualState,
-        accent = if (visualState == DoseVisualState.DUE_NOW) Brand.Mint else MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { contentDescription = desc },
-        onTap = {
-            // Single tap safely toggles Taken <-> Pending; hold marks Skipped
-            onChange(if (d.taken || d.skipped) null else true)
-        },
-        onLongPress = {
-            onChange(if (d.skipped) null else false)
-        },
-    )
 }
 
 @Composable

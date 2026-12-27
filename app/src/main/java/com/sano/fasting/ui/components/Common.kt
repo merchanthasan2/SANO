@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,7 +82,10 @@ import androidx.compose.ui.unit.sp
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.KairoMetrics
+import com.sano.fasting.ui.theme.LocalDarkSurface
+import com.sano.fasting.ui.theme.LocalSimpleMode
 import com.sano.fasting.ui.theme.Sano
+import com.sano.fasting.ui.theme.legible
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -164,7 +168,7 @@ fun HeroCard(
             .background(Sano.extras.hero, shape)
             .border(1.dp, rimBrush, shape),
     ) {
-        CompositionLocalProvider(LocalContentColor provides Sano.extras.heroContent) {
+        CompositionLocalProvider(LocalContentColor provides Sano.extras.heroContent, LocalDarkSurface provides true) {
             Column(Modifier.padding(contentPadding), content = content)
         }
     }
@@ -172,6 +176,7 @@ fun HeroCard(
 
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    @Suppress("NAME_SHADOWING") val tint = tint.legible()
     val shape = RoundedCornerShape(size * 0.30f)
     Box(
         modifier
@@ -199,6 +204,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = 
 
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    @Suppress("NAME_SHADOWING") val color = color.legible()
     Row(
         modifier
             .clip(RoundedCornerShape(10.dp))
@@ -256,7 +262,7 @@ fun SanoPrimaryButton(
 
     Box(
         modifier = modifier
-            .height(height)
+            .heightIn(min = maxOf(height, if (LocalSimpleMode.current) 60.dp else 48.dp))
             .sanoPress(pressed && enabled, scaleDown = 0.965f)
             .then(
                 if (enabled) {
@@ -286,7 +292,7 @@ fun SanoPrimaryButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -294,7 +300,7 @@ fun SanoPrimaryButton(
                 Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -344,7 +350,7 @@ fun SanoTonalButton(
     val fg = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
         onHeroSurface -> Color.White
-        else -> accent
+        else -> accent.legible()
     }
     val borderColor = when {
         !enabled -> MaterialTheme.colorScheme.outlineVariant
@@ -354,7 +360,7 @@ fun SanoTonalButton(
 
     Box(
         modifier = modifier
-            .height(height)
+            .heightIn(min = maxOf(height, if (LocalSimpleMode.current) 60.dp else 48.dp))
             .sanoPress(pressed && enabled, scaleDown = 0.965f)
             .clip(shape)
             .background(bg, shape)
@@ -371,7 +377,7 @@ fun SanoTonalButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -379,7 +385,7 @@ fun SanoTonalButton(
                 Icon(icon, null, tint = fg, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(7.dp))
             }
-            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -409,7 +415,7 @@ fun SanoSplitButton(
 
     Row(
         modifier = modifier
-            .height(50.dp)
+            .height(if (LocalSimpleMode.current) 64.dp else 54.dp)
             .shadow(8.dp, shape, ambientColor = endColor.copy(alpha = 0.35f), spotColor = startColor.copy(alpha = 0.3f))
             .clip(shape)
             .background(Brush.linearGradient(listOf(startColor, endColor)), shape)
@@ -434,7 +440,7 @@ fun SanoSplitButton(
                 Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
         Box(Modifier.width(1.dp).height(24.dp).background(fg.copy(alpha = 0.22f)))
         Box(
@@ -492,14 +498,14 @@ fun SanoChoicePill(
         label = "pillBorder",
     )
     val contentColor = when {
-        selected -> if (onDarkSurface) Color.White else accent
+        selected -> if (onDarkSurface) Color.White else accent.legible()
         onDarkSurface -> Color.White.copy(alpha = 0.85f)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = if (LocalSimpleMode.current) 56.dp else 48.dp)
             .sanoPress(pressed, scaleDown = 0.945f)
             .clickable(interactionSource = interaction, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -509,11 +515,11 @@ fun SanoChoicePill(
     ) {
         Row(
             modifier = Modifier
-                .height(36.dp)
+                .heightIn(min = 38.dp)
                 .clip(pillShape)
                 .background(container, pillShape)
                 .border(1.dp, border, pillShape)
-                .padding(horizontal = 13.dp),
+                .padding(horizontal = 13.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -562,7 +568,7 @@ fun SanoIconWell(
 
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(if (LocalSimpleMode.current) 56.dp else 48.dp)
             .sanoPress(pressed && enabled, scaleDown = 0.90f)
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .clickable(
@@ -918,7 +924,7 @@ fun VitalSparkCard(
             }
         }
         if (statusLabel != null) {
-            Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1)
+            Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = accent.legible(), minLines = 2, maxLines = 2)
         }
     Spacer(Modifier.height(8.dp))
         val fallbackSeries = remember { listOf(0.5f, 0.5f) }

@@ -123,7 +123,7 @@ fun CadenceControls(
 private fun DayOfMonthStepper(day: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Day of month", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = { onChange((day - 1).coerceAtLeast(1)) }, modifier = Modifier.size(34.dp)) {
+        FilledTonalIconButton(onClick = { onChange((day - 1).coerceAtLeast(1)) }, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Remove, "Previous day")
         }
         Text(
@@ -131,7 +131,7 @@ private fun DayOfMonthStepper(day: Int, onChange: (Int) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 14.dp),
         )
-        FilledTonalIconButton(onClick = { onChange((day + 1).coerceAtMost(31)) }, modifier = Modifier.size(34.dp)) {
+        FilledTonalIconButton(onClick = { onChange((day + 1).coerceAtMost(31)) }, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Add, "Next day")
         }
     }

@@ -48,7 +48,7 @@ class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.settings.filterNotNull().map { it.secureScreen }.distinctUntilChanged().collect { secure ->
+                vm.settings.filterNotNull().map { it.blockScreenshots }.distinctUntilChanged().collect { secure ->
                     if (secure) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
@@ -95,7 +95,7 @@ class MainActivity : FragmentActivity() {
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             // No screen lock is set up on the device any more, so there is nothing to verify against.
             locked = false
-            vm.toast("Set up a screen lock on your phone to keep Kairo protected")
+            vm.toast("Set up a screen lock on your phone to keep VitaSync protected")
             return
         }
         authInProgress = true
@@ -111,7 +111,7 @@ class MainActivity : FragmentActivity() {
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Kairo")
+                .setTitle("Unlock VitaSync")
                 .setSubtitle("Your health data is protected")
                 .setAllowedAuthenticators(authenticators)
                 .build()

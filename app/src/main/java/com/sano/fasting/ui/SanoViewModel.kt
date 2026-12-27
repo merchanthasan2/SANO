@@ -38,6 +38,8 @@ import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.CycleSummary
 import com.sano.fasting.domain.CycleTracker
+import com.sano.fasting.data.EmergencyCardEntity
+import com.sano.fasting.notify.DoseSnoozes
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.health.BleMonitorState
 import com.sano.fasting.health.CleanupItem
@@ -68,6 +70,9 @@ import java.time.LocalDate
 import android.net.Uri
 
 /** Single activity-scoped ViewModel shared by every screen. */
+/** A short message; with [undo] it offers an Undo button. */
+class UiMessage(val text: String, val undo: (() -> Unit)? = null)
+
 sealed interface CleanupState {
     data object Searching : CleanupState
     data class Found(val plan: CleanupPlan) : CleanupState
@@ -148,9 +153,9 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         Health.dueItems(l, r, s.lastTested, t)
     }.state(emptyList())
 
-    private val messages = Channel<String>(Channel.BUFFERED)
+    private val messages = Channel<UiMessage>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
-    fun toast(text: String) { messages.trySend(text) }
+    fun toast(text: String) { messages.trySend(UiMessage(text)) }
 
     private val _healthSyncing = MutableStateFlow(false)
     val healthSyncing: StateFlow<Boolean> = _healthSyncing.asStateFlow()
@@ -158,13 +163,33 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     val lastSyncReport: StateFlow<HealthSyncReport?> = _lastSyncReport.asStateFlow()
 
     // ---- Fasting ----
-    fun startFast(at: Long = System.currentTimeMillis()) = viewModelScope.launch(Dispatchers.IO) { c.controller.startFast(at) }
+    /** The action waiting for the "check before you fast" answer, if the question is on screen. */
+    private val _fastingCheck = MutableStateFlow<(() -> Unit)?>(null)
+    val fastingCheck: StateFlow<(() -> Unit)?> = _fastingCheck.asStateFlow()
+
+    /** Runs [action] at once if fasting was cleared before, otherwise after the safety question. */
+    fun withFastingCheck(action: () -> Unit) {
+        viewModelScope.launch {
+            if (kotlinx.coroutines.withContext(Dispatchers.IO) { c.controller.mayFast() }) action() else _fastingCheck.value = action
+        }
+    }
+    fun answerFastingCheck(ok: Boolean) {
+        val action = _fastingCheck.value
+        _fastingCheck.value = null
+        if (!ok) return
+        viewModelScope.launch {
+            c.settings.update { it.copy(fastingCheckedAt = System.currentTimeMillis()) }
+            action?.invoke()
+        }
+    }
+
+    fun startFast(at: Long = System.currentTimeMillis()) = withFastingCheck { viewModelScope.launch(Dispatchers.IO) { c.controller.startFast(at) } }
     fun endFast(at: Long, mood: Int?, note: String?) = viewModelScope.launch(Dispatchers.IO) {
         val f = c.controller.endFast(at, mood, note)
         if (f != null) toast("Fast saved · ${Format.duration(f.endTime!! - f.startTime)}")
     }
     fun discardActive() = viewModelScope.launch(Dispatchers.IO) { c.controller.cancelActive(); toast("Fast discarded") }
-    fun toggleFast() = viewModelScope.launch(Dispatchers.IO) { c.controller.toggleFast() }
+    fun toggleFast() = withFastingCheck { viewModelScope.launch(Dispatchers.IO) { c.controller.toggleFast() } }
     fun updateActiveStart(start: Long) = viewModelScope.launch(Dispatchers.IO) {
         val a = repo.getActiveFast() ?: return@launch
         c.controller.updateActive(a.copy(startTime = start.coerceAtMost(System.currentTimeMillis())))
@@ -242,20 +267,41 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun takeAllDueMeds(doses: List<Health.Dose>) = viewModelScope.launch(Dispatchers.IO) {
         val day = LocalDate.now().toEpochDay()
-        doses.filter { !it.taken && !it.skipped }.forEach { d ->
+        val open = doses.filter { !it.taken && !it.skipped }
+        open.forEach { d ->
             repo.setDose(d.med.id, day, d.slot, true)
             NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(d.med.id, d.slot))
         }
         c.controller.refreshWidget()
-        if (doses.isNotEmpty()) toast("Marked ${doses.count { !it.taken && !it.skipped }} doses taken")
+        if (open.isNotEmpty()) messages.trySend(UiMessage(if (open.size == 1) "1 medicine marked taken" else "${open.size} medicines marked taken") {
+            viewModelScope.launch(Dispatchers.IO) {
+                open.forEach { repo.setDose(it.med.id, day, it.slot, null) }
+                c.controller.refreshWidget()
+            }
+        })
     }
+    fun remindLater(dose: Health.Dose) = viewModelScope.launch(Dispatchers.IO) {
+        DoseSnoozes(c.appContextForUi).later(dose.med.id, LocalDate.now().toEpochDay(), dose.slot)
+        NotificationHelper.cancel(c.appContextForUi, NotificationHelper.medId(dose.med.id, dose.slot))
+        c.controller.sync()
+        toast(if (dose.med.remind && c.settings.current().remindMeds) "I'll remind you in 10 minutes" else "Reminders are off for ${dose.med.name}")
+    }
+
+    // ---- Emergency card, steps ----
+    val emergencyCard: StateFlow<EmergencyCardEntity?> = c.fromDb { emergencyCard }.state(null)
+    fun saveEmergencyCard(card: EmergencyCardEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveEmergencyCard(card); toast("Emergency card saved") }
+
+    private val _steps = MutableStateFlow<List<Pair<LocalDate, Long>>?>(null)
+    /** The last seven days, today last; null until Health Connect allows reading steps. */
+    val steps: StateFlow<List<Pair<LocalDate, Long>>?> = _steps.asStateFlow()
+    fun refreshSteps() = viewModelScope.launch { _steps.value = HealthConnectSync.dailySteps(c.appContextForUi) }
     fun testMedicationReminder(med: MedicationEntity, slot: Int) {
         if (!NotificationHelper.canNotify(c.appContextForUi)) {
             toast("Enable notifications in Settings first")
             return
         }
         NotificationHelper.medication(c.appContextForUi, med, LocalDate.now().toEpochDay(), slot)
-        toast("Test dose reminder sent")
+        toast("Test reminder sent")
     }
 
     // ---- Flexible Reminders (Daily / Weekly / Monthly / Yearly) ----
@@ -519,12 +565,12 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
                 is UpdateCheckResult.UpdateFound -> {
                     setUpdateState(UpdateState.Available(res.info))
                     updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
-                    if (manual) toast("Kairo ${res.info.version} is available")
+                    if (manual) toast("VitaSync ${res.info.version} is available")
                 }
                 is UpdateCheckResult.UpToDate -> {
                     setUpdateState(UpdateState.UpToDate(res.version))
                     updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
-                    if (manual) toast("Kairo ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)} is up to date")
+                    if (manual) toast("VitaSync ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)} is up to date")
                 }
                 is UpdateCheckResult.Failed -> {
                     setUpdateState(
@@ -560,7 +606,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
                     launchReadyInstaller(ready)
                 } else {
                     pendingInstallOnResume = true
-                    toast("Allow Kairo to install app updates in Android settings")
+                    toast("Allow VitaSync to install app updates in Android settings")
                 }
             }.onFailure { err ->
                 setUpdateState(UpdateState.Error(err.message ?: "Download failed", info.pageUrl))

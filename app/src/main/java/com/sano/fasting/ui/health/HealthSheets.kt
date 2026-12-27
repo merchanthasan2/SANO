@@ -483,7 +483,7 @@ fun MedicationSheet(
                 FilterChip(selected = instructions == i, onClick = { instructions = if (instructions == i) "" else i }, label = { Text(i) })
             }
         }
-        SwitchLine("Remind me", "Notification at each dose time with Taken / Skip buttons", remind) { remind = it }
+        SwitchLine("Remind me", "At each dose time, repeated until you answer", remind) { remind = it }
         if (initial != null) SwitchLine("Currently taking", "Turn off to keep the history but stop scheduling doses", active) { active = it }
         if (onTestReminder != null && name.isNotBlank() && times.isNotEmpty()) {
             TextButton(
@@ -491,7 +491,7 @@ fun MedicationSheet(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.padding(end = 4.dp))
-                Text("Test dose reminder")
+                Text("Send a test reminder")
             }
         }
         GradientButton(

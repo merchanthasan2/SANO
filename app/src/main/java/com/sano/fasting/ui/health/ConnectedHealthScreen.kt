@@ -225,13 +225,13 @@ fun ConnectedHealthScreen(
                     Spacer(Modifier.height(12.dp))
                     Text("Health Connect & Wearables", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(
-                        "On-device Health Connect, live BLE (0x180D) & band exports",
+                        "Health Connect, heart rate bands and file imports",
                         style = MaterialTheme.typography.bodySmall,
                         color = Brand.MintSoft,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Sync weight, hydration, meals, and continuous heart rate (HeartRateRecord + RestingHeartRateRecord) via Health Connect, stream live Bluetooth HR from WHOOP, Polar, Garmin or Watch broadcasts, or import Samsung, WHOOP, Oura, Garmin and Fitbit exports.",
+                        "Sync weight, hydration, meals, and heart rate via Health Connect, stream live Bluetooth HR from WHOOP, Polar, Garmin or Watch broadcasts, or import Samsung, WHOOP, Oura, Garmin and Fitbit exports.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Brand.MintSoft,
                     )
@@ -313,14 +313,14 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Live Bluetooth monitor (0x180D)") {
+                Group("Live heart rate band") {
                     val bleSubtitle = when (bleState.status) {
                         BleConnectionStatus.STREAMING -> buildString {
                             append("Streaming ${bleState.liveBpm ?: "--"} bpm")
                             bleState.connectedName?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
                         }
                         BleConnectionStatus.CONNECTING -> "Connecting to ${bleState.connectedName ?: "Bluetooth band"}…"
-                        BleConnectionStatus.SCANNING -> "Scanning for 0x180D heart rate bands…"
+                        BleConnectionStatus.SCANNING -> "Looking for your heart rate band…"
                         else -> "Connect WHOOP, Polar, Garmin, Watch HR broadcast"
                     }
                     val bleActionLabel = when (bleState.status) {
@@ -349,7 +349,7 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Favorite,
                             Brand.Teal,
                             "Live sync with Samsung Health",
-                            "Open Samsung Health -> Settings -> Health Connect and enable Heart rate & Resting heart rate (Kairo reads continuous HeartRateRecord series + daily baseline).",
+                            "Open Samsung Health -> Settings -> Health Connect and enable Heart rate & Resting heart rate.",
                             trailing = {
                                 FilledTonalButton(onClick = {
                                     if (!HealthConnectSync.openSamsungHealth(context)) {
@@ -364,7 +364,7 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Favorite,
                             Brand.Teal,
                             "Live sync with Samsung Health",
-                            "In Samsung Health, turn on Settings -> Health Connect and enable Heart rate & Resting heart rate so continuous HeartRateRecord series + daily baseline sync automatically.",
+                            "In Samsung Health, turn on Settings -> Health Connect and enable Heart rate & Resting heart rate so your heart rate syncs automatically.",
                             onClick = null,
                         )
                     }
@@ -404,8 +404,8 @@ fun ConnectedHealthScreen(
                     WearableBand.entries.forEach { band ->
                         val isInstalled = band in installedBands
                         val caps = buildList {
-                            if (band.supportsHealthConnect) add("HC")
-                            if (band.supportsBleHr) add("BLE")
+                            if (band.supportsHealthConnect) add("Health Connect")
+                            if (band.supportsBleHr) add("Live")
                             if (band.supportsFileExport) add("Export")
                         }.joinToString(" · ")
                         SettingRow(
@@ -429,13 +429,13 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Sync,
                             Brand.Mint,
                             "Auto-sync",
-                            "Sync when opening Kairo and push new logs automatically",
+                            "Sync when opening VitaSync and push new logs automatically",
                             s.healthConnectAutoSync,
                         ) { v -> vm.updateSettings { it.copy(healthConnectAutoSync = v) } }
                         val dirLabel = when {
                             s.healthConnectImport && s.healthConnectExport -> "Two-way (import & export)"
-                            s.healthConnectImport -> "Import only (read into Kairo)"
-                            s.healthConnectExport -> "Export only (write from Kairo)"
+                            s.healthConnectImport -> "Import only (read into VitaSync)"
+                            s.healthConnectExport -> "Export only (write from VitaSync)"
                             else -> "Paused"
                         }
                         SettingRow(
@@ -470,7 +470,7 @@ fun ConnectedHealthScreen(
                             Icons.Rounded.Settings,
                             Brand.Lilac,
                             "Manage Health Connect permissions",
-                            "Review or revoke Kairo's access in Android Health Connect",
+                            "Review or revoke VitaSync's access in Android Health Connect",
                         ) {
                             if (!HealthConnectSync.openHealthConnectSettings(context)) {
                                 vm.toast("Could not open Health Connect settings")
@@ -503,7 +503,7 @@ fun ConnectedHealthScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Privacy guarantee", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Health Connect and direct Bluetooth (0x180D) exchange data strictly on-device, and imported records are stored in Kairo's SQLCipher-encrypted database. Network access is never used for health records (only optional app update checks).",
+                                "Health Connect and Bluetooth exchange data only on this phone, and imported records are stored in VitaSync's encrypted storage. Network access is never used for health records (only optional app update checks).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -526,8 +526,8 @@ fun ConnectedHealthScreen(
             title = "Sync direction",
             options = listOf(
                 "Two-way (import & export)",
-                "Import only (read into Kairo)",
-                "Export only (write from Kairo)",
+                "Import only (read into VitaSync)",
+                "Export only (write from VitaSync)",
             ),
             selected = currentIdx,
             onDismiss = { showDirectionDialog = false },
@@ -560,7 +560,7 @@ fun ConnectedHealthScreen(
                         if (data.water.isNotEmpty()) append("• ${data.water.size} water logs\n")
                         if (data.meals.isNotEmpty()) append("• ${data.meals.size} meals\n")
                         if (data.vitals.isNotEmpty()) append("• ${data.vitals.size} vital readings\n")
-                        append("\nDuplicates already in Kairo will be skipped automatically.")
+                        append("\nDuplicates already in VitaSync will be skipped automatically.")
                     }
                 )
             },
@@ -648,7 +648,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                 when {
                     bleState.status == BleConnectionStatus.STREAMING -> bleState.connectedName ?: "Live Heart Rate"
                     bleState.status == BleConnectionStatus.CONNECTING -> "Connecting…"
-                    else -> "Bluetooth Heart Rate (0x180D)"
+                    else -> "Heart rate band"
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -665,7 +665,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Pill(
-                            text = if (bleState.status == BleConnectionStatus.STREAMING) "Streaming 0x180D" else "Connecting",
+                            text = if (bleState.status == BleConnectionStatus.STREAMING) "Receiving heart rate" else "Connecting",
                             color = if (bleState.status == BleConnectionStatus.STREAMING) Brand.Mint else Brand.Amber,
                         )
                         connectedBand?.let { Pill(it.displayName, Brand.Teal) }
@@ -716,7 +716,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         BleStatChip(
-                            label = "HRV (RMSSD)",
+                            label = "Heart rate variability",
                             value = bleState.hrvRmssdMs?.let { "$it ms" } ?: "--",
                             modifier = Modifier.weight(1f),
                         )
@@ -793,7 +793,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                     if (bleState.devices.isEmpty()) {
                         Text(
                             if (scanning) {
-                                "Scanning for nearby 0x180D heart rate monitors…"
+                                "Looking for heart rate bands nearby…"
                             } else {
                                 "Turn on HR Broadcast in WHOOP, Garmin, Polar, or Watch settings."
                             },
@@ -828,7 +828,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                                             ) {
                                                 inferredBand?.let { Pill(it.displayName, Brand.Teal) }
-                                                if (device.hasHrService) Pill("0x180D HR", Brand.Rose)
+                                                if (device.hasHrService) Pill("Heart rate", Brand.Rose)
                                             }
                                         }
                                         Spacer(Modifier.width(8.dp))
@@ -905,7 +905,7 @@ private fun BandGuideDialog(
                 ) {
                     if (isInstalled) Pill("Installed", Brand.Mint)
                     if (band.supportsHealthConnect) Pill("Health Connect", Brand.Teal)
-                    if (band.supportsBleHr) Pill("BLE 0x180D", Brand.Rose)
+                    if (band.supportsBleHr) Pill("Live Bluetooth", Brand.Rose)
                     if (band.supportsFileExport) Pill("File export", Brand.Sky)
                 }
                 Text(
@@ -922,7 +922,7 @@ private fun BandGuideDialog(
                         TextButton(onClick = onOpenApp) { Text("Open app") }
                     }
                     if (band.supportsBleHr) {
-                        TextButton(onClick = onConnectBle) { Text("Connect live BLE") }
+                        TextButton(onClick = onConnectBle) { Text("Connect by Bluetooth") }
                     }
                 }
             } else {

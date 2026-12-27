@@ -62,7 +62,7 @@ class CycleTrackerTest {
 
     @Test
     fun backupRoundTripPreservesCycleEntriesAndHealthAreaIncludesCycleAndFasting() {
-        assertTrue(HealthArea.FASTING in HealthArea.CORE)
+        assertFalse("fasting is only ever added by choice", HealthArea.FASTING in HealthArea.CORE)
         assertNotNull(HealthArea.of("cycle"))
 
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

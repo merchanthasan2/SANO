@@ -35,8 +35,8 @@ enum class WearableBand(
         supportsBleHr = true,
         supportsFileExport = true,
         setupGuide = "1. Open Samsung Health -> Settings -> Health Connect and allow Heart rate, Resting heart rate, and Vitals.\n" +
-            "2. Note: Galaxy Watch & Galaxy Ring write continuous heart rate to Health Connect as HeartRateRecord samples (not always RestingHeartRateRecord); Kairo now imports both.\n" +
-            "3. For live workouts, enable HR broadcast on compatible Galaxy Watch apps for standard BLE (0x180D), or import a Samsung Health .zip data export.\n" +
+            "2. Note: Galaxy Watch & Galaxy Ring share heart rate through Health Connect.\n" +
+            "3. For live workouts, enable HR broadcast on compatible Galaxy Watch apps for Bluetooth, or import a Samsung Health .zip data export.\n" +
             "4. Samsung's proprietary Health Data SDK requires Samsung Partner whitelisting, so on-device Health Connect and .zip export are the open local bridges.",
     ),
     WHOOP(
@@ -49,7 +49,7 @@ enum class WearableBand(
         supportsBleHr = true,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open WHOOP -> More -> App Settings -> Integrations -> Health Connect and enable Heart rate & Vitals.\n" +
-            "2. Live BLE: Open WHOOP -> Device Settings -> enable HR Broadcast to stream standard BLE Heart Rate (0x180D) directly into Kairo.\n" +
+            "2. Live Bluetooth: Open WHOOP -> Device Settings -> enable HR Broadcast to stream heart rate directly into VitaSync.\n" +
             "3. File import: Open WHOOP -> More -> Data Export and import physiological_cycles.csv.",
     ),
     GARMIN(
@@ -62,8 +62,8 @@ enum class WearableBand(
         supportsBleHr = true,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open Garmin Connect -> Settings -> Connected Apps -> Health Connect (or bridge via Health Sync if unavailable in your region).\n" +
-            "2. Live BLE: On your Garmin watch, open Sensors & Accessories -> Wrist Heart Rate -> Broadcast Heart Rate (0x180D).\n" +
-            "3. File import: Export your Garmin Connect CSV/JSON archive and import it in Kairo.",
+            "2. Live Bluetooth: On your Garmin watch, open Sensors & Accessories -> Wrist Heart Rate -> Broadcast Heart Rate.\n" +
+            "3. File import: Export your Garmin Connect CSV/JSON archive and import it in VitaSync.",
     ),
     FITBIT(
         id = "fitbit",
@@ -75,7 +75,7 @@ enum class WearableBand(
         supportsBleHr = true,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open Fitbit or Google Fit -> Settings -> Health Connect and grant Heart rate, Weight, and Vitals permissions.\n" +
-            "2. Live BLE: Enable Heart Rate Broadcast on supported Pixel Watch / Fitbit fitness modes for 0x180D streaming.\n" +
+            "2. Live Bluetooth: Enable Heart Rate Broadcast on supported Pixel Watch / Fitbit fitness modes for live readings.\n" +
             "3. File import: Export your Fitbit or Google Takeout archive and import the JSON/CSV files.",
     ),
     OURA(
@@ -88,8 +88,8 @@ enum class WearableBand(
         supportsBleHr = false,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open the Oura app -> Settings -> Health Connect and allow Heart rate, Resting heart rate, SpO₂, and Temperature.\n" +
-            "2. Oura Rings do not broadcast standard BLE 0x180D heart rate.\n" +
-            "3. File import: Export your daily heart rate / readiness CSV from Oura on the Web and import it into Kairo.",
+            "2. Oura Rings do not broadcast heart rate over Bluetooth.\n" +
+            "3. File import: Export your daily heart rate / readiness CSV from Oura on the Web and import it into VitaSync.",
     ),
     POLAR(
         id = "polar",
@@ -100,7 +100,7 @@ enum class WearableBand(
         supportsHealthConnect = true,
         supportsBleHr = true,
         supportsFileExport = false,
-        setupGuide = "1. Live BLE: Polar H10 chest straps and Verity Sense broadcast standard BLE Heart Rate (0x180D) automatically—scan and connect directly in Kairo.\n" +
+        setupGuide = "1. Live Bluetooth: Polar H10 chest straps and Verity Sense broadcast heart rate automatically—scan and connect directly in VitaSync.\n" +
             "2. Health Connect: Open Polar Flow -> General settings -> Health Connect and enable Heart rate sync.",
     ),
     AMAZFIT(
@@ -113,7 +113,7 @@ enum class WearableBand(
         supportsBleHr = true,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open Zepp or Mi Fitness -> Profile -> 3rd-party accounts -> Health Connect and allow Heart rate & Vitals.\n" +
-            "2. Live BLE: Enable Activity Heart Rate Sharing / HR Broadcast in watch or Zepp settings for BLE 0x180D.\n" +
+            "2. Live Bluetooth: Enable Activity Heart Rate Sharing / HR Broadcast in watch or Zepp settings for live readings.\n" +
             "3. File import: Request your Zepp / Xiaomi Health data export and import the CSV archive.",
     ),
     WITHINGS(
@@ -126,8 +126,8 @@ enum class WearableBand(
         supportsBleHr = false,
         supportsFileExport = true,
         setupGuide = "1. Health Connect: Open the Withings app -> Profile -> Health Connect and enable Weight, Blood pressure, Heart rate, SpO₂, and Temperature.\n" +
-            "2. Withings devices do not broadcast standard BLE 0x180D heart rate.\n" +
-            "3. File import: Export your Withings account data (CSV/ZIP) and import it in Kairo.",
+            "2. Withings devices do not broadcast heart rate over Bluetooth.\n" +
+            "3. File import: Export your Withings account data (CSV/ZIP) and import it in VitaSync.",
     ),
     COROS_WAHOO(
         id = "coros_wahoo",
@@ -138,7 +138,7 @@ enum class WearableBand(
         supportsHealthConnect = true,
         supportsBleHr = true,
         supportsFileExport = false,
-        setupGuide = "1. Live BLE: Wahoo TICKR straps broadcast BLE Heart Rate (0x180D) automatically; on COROS or Suunto watches, enable Broadcast Heart Rate.\n" +
+        setupGuide = "1. Live Bluetooth: Wahoo TICKR straps broadcast heart rate automatically; on COROS or Suunto watches, enable Broadcast Heart Rate.\n" +
             "2. Health Connect: Connect COROS, Suunto, or Wahoo to Health Connect in app settings (or via Health Sync).",
     ),
 }

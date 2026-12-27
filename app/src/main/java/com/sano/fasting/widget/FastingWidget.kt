@@ -84,8 +84,8 @@ internal fun buildWidgetSummary(
     val medsLabel = when {
         doses.isEmpty() -> "No meds due"
         overdueCount > 0 -> "$takenCount/${doses.size} · $overdueCount due"
-        takenCount == doses.size -> "Meds $takenCount/${doses.size} done"
-        else -> "Meds $takenCount/${doses.size}"
+        takenCount == doses.size -> "Medicines $takenCount/${doses.size} done"
+        else -> "Medicines $takenCount/${doses.size}"
     }
     val waterLabel = "Water ${Format.water(waterMl, settings.unitSystem)}"
 
@@ -208,7 +208,7 @@ class FastingWidget : GlanceAppWidget() {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "KAIRO",
+                                "VITASYNC",
                                 maxLines = 1,
                                 style = TextStyle(color = mintSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold),
                             )

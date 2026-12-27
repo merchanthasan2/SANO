@@ -95,7 +95,7 @@ class WidgetSummaryTest {
         assertEquals("Eating window", summary.title)
         assertEquals("Fast at ${Format.time(eatEnd)}", summary.subtitle)
         assertEquals("Start fast", summary.button)
-        assertEquals("Meds 2/2 done", summary.medsLabel)
+        assertEquals("Medicines 2/2 done", summary.medsLabel)
         assertEquals("Water ${Format.water(1500, UnitSystem.METRIC)}", summary.waterLabel)
     }
 
@@ -159,7 +159,7 @@ class WidgetSummaryTest {
         assertEquals("Goal reached", summary.title)
         assertEquals(FastingStages.current(elapsed).title, summary.subtitle)
         assertEquals("End fast", summary.button)
-        assertEquals("Meds 1/2", summary.medsLabel)
+        assertEquals("Medicines 1/2", summary.medsLabel)
         assertEquals("Water 0 ml", summary.waterLabel)
     }
 }

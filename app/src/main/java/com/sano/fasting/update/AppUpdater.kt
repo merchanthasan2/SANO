@@ -26,7 +26,7 @@ data class ReleaseInfo(
     val versionCode: Int? = null,
     val apkUrl: String? = null,
     val pageUrl: String,
-    val title: String = "Kairo $version",
+    val title: String = "VitaSync $version",
     val notes: String = "",
     val sizeBytes: Long? = null,
     val publishedAt: String? = null,
@@ -149,7 +149,7 @@ object AppUpdater {
             version = cleanVersion(version),
             apkUrl = resolvedApk,
             pageUrl = fallbackPageUrl(sourceUrl),
-            title = "Kairo ${cleanVersion(version)}",
+            title = "VitaSync ${cleanVersion(version)}",
             notes = "",
         )
     }
@@ -190,7 +190,7 @@ object AppUpdater {
             ?: obj.str("pageUrl")
             ?: obj.str("releaseUrl")
             ?: fallbackPageUrl(sourceUrl)
-        val title = obj.str("name")?.takeIf { it.isNotBlank() } ?: "Kairo $resolvedVersion"
+        val title = obj.str("name")?.takeIf { it.isNotBlank() } ?: "VitaSync $resolvedVersion"
         val notes = (obj.str("body") ?: obj.str("notes") ?: obj.str("changelog") ?: "").trim()
         val published = obj.str("published_at") ?: obj.str("publishedAt")
 
@@ -223,7 +223,7 @@ object AppUpdater {
         val raw = sourceUrl.trim().ifBlank { DEFAULT_SOURCE_URL }
         if (raw.substringBefore('?').endsWith(".apk", ignoreCase = true)) {
             val ver = versionTokenRegex.find(raw)?.groupValues?.getOrNull(1)?.let(::cleanVersion) ?: currentVersion
-            val info = ReleaseInfo(version = ver, apkUrl = raw, pageUrl = raw, title = "Kairo $ver")
+            val info = ReleaseInfo(version = ver, apkUrl = raw, pageUrl = raw, title = "VitaSync $ver")
             return@withContext if (isNewerVersion(currentVersion, ver, currentCode, null)) {
                 UpdateCheckResult.UpdateFound(info)
             } else {
@@ -238,7 +238,7 @@ object AppUpdater {
                 feedUrl,
                 headers = mapOf(
                     "Accept" to "application/vnd.github+json, application/json, text/html",
-                    "User-Agent" to "Kairo-Android/$currentVersion",
+                    "User-Agent" to "VitaSync-Android/$currentVersion",
                 ),
             )
             val code = conn.responseCode
@@ -273,15 +273,15 @@ object AppUpdater {
         val url = info.apkUrl ?: return@withContext Result.failure(IllegalStateException("No APK download link in release"))
         runCatching {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val part = File(dir, "Kairo-update.apk.part")
-            val dest = File(dir, "Kairo-${cleanVersion(info.version)}.apk")
+            val part = File(dir, "VitaSync-update.apk.part")
+            val dest = File(dir, "VitaSync-${cleanVersion(info.version)}.apk")
             // Keep cache tidy
             dir.listFiles()?.forEach { if (it != part) runCatching { it.delete() } }
             if (part.exists()) part.delete()
 
             val conn = openFollowingRedirects(
                 url,
-                headers = mapOf("User-Agent" to "Kairo-Android/$currentVersion"),
+                headers = mapOf("User-Agent" to "VitaSync-Android/$currentVersion"),
             )
             try {
                 val code = conn.responseCode

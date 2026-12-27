@@ -30,7 +30,7 @@ enum class ReminderCadence(val key: String, val label: String) {
 enum class ReminderKind(val key: String, val label: String) {
     TEST("test", "Lab test"),
     VITAL("vital", "Vital check"),
-    MEDICATION("med", "Medication"),
+    MEDICATION("med", "Medicine"),
     HABIT("habit", "Health habit"),
     OTHER("other", "General");
 
@@ -68,7 +68,7 @@ object ReminderPresets {
         ReminderPreset("Blood pressure check", ReminderKind.VITAL, ReminderCadence.DAILY, 8 * 60 + 30, "Measure seated after 5 min rest"),
         ReminderPreset("Blood glucose check", ReminderKind.VITAL, ReminderCadence.DAILY, 7 * 60 + 30, "Fasting or 2h after meal"),
         ReminderPreset("Weigh-in", ReminderKind.HABIT, ReminderCadence.WEEKLY, 7 * 60 + 30, "Morning before breakfast"),
-        ReminderPreset("Monthly health check", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Review vitals, weight and medications"),
+        ReminderPreset("Monthly health check", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Review vitals, weight and medicines"),
         ReminderPreset("HbA1c blood test", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Lab check for 3-month glucose average"),
         ReminderPreset("Thyroid panel (TSH)", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "TSH, Free T4 / T3"),
         ReminderPreset("Cholesterol & lipid panel", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "Fasting 10–12 hours before blood draw"),

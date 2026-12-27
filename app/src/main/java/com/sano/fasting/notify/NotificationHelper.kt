@@ -55,7 +55,7 @@ object NotificationHelper {
                 NotificationChannel(CHANNEL_REMINDERS, "Health reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Daily, weekly, monthly and yearly reminders for checks, vitals and habits"
                 },
-                NotificationChannel(CHANNEL_MEDS, "Medication reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CHANNEL_MEDS, "Medicine reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Reminders to take your medicines on time"
                 },
                 NotificationChannel(CHANNEL_HEALTH, "Lab tests & check-ups", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -162,26 +162,40 @@ object NotificationHelper {
 
     fun medId(medId: Long, slot: Int) = 5000 + ((medId * 1440 + slot) % 100_000).toInt()
 
-    fun medication(context: Context, med: MedicationEntity, day: Long, slot: Int) {
+    fun medication(context: Context, med: MedicationEntity, day: Long, slot: Int, repeat: Boolean = false, last: Boolean = false) {
         val id = medId(med.id, slot)
-        val text = listOf(med.dose, med.instructions).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Scheduled for ${Format.minuteOfDay(slot)}" }
+        val text = listOf(med.dose, med.instructions).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Scheduled for ${Format.minuteOfDay(slot)}" } +
+            if (last) "\nThis is the last reminder. If you missed it, check the leaflet or ask your pharmacist. Don't take a double dose." else ""
+        val later = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_LATER, med.id, day, slot)
         val taken = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_TAKEN, med.id, day, slot)
         val skipped = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_SKIPPED, med.id, day, slot)
         post(context, id, base(context, CHANNEL_MEDS)
-            .setContentTitle("Time for ${med.name}")
+            .setContentTitle(if (repeat) "Still due: ${med.name} (${Format.minuteOfDay(slot)})" else "Time for ${med.name}")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_HEALTH, 33))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_MEDS, 33))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .addAction(0, "Taken", taken)
+            .addAction(0, "In 10 min", later)
             .addAction(0, "Skip", skipped)
+        )
+    }
+
+    /** Shown when a fast is started from a widget or notification before the safety questions were answered. */
+    fun fastingCheck(context: Context) {
+        val text = "Fasting isn't safe for everyone. Tap to answer one question before your first fast."
+        post(context, ID_GOAL, base(context, CHANNEL_REMINDERS)
+            .setContentTitle("Check before you fast")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_TOGGLE_FAST, 36))
         )
     }
 
     fun checkupDue(context: Context, titles: List<String>) {
         if (titles.isEmpty()) return
         val title = if (titles.size == 1) "${titles.first()} due" else "${titles.size} health checks are due"
-        val text = titles.joinToString(", ") + ". Book your tests and add the report to Kairo when you have it."
+        val text = titles.joinToString(", ") + ". Book your tests and add the report to VitaSync when you have it."
         post(context, ID_HEALTH, base(context, CHANNEL_HEALTH)
             .setContentTitle(title)
             .setContentText(text)
@@ -221,9 +235,9 @@ object NotificationHelper {
             context,
             4998,
             base(context, CHANNEL_REMINDERS)
-                .setContentTitle("Kairo reminders are working")
-                .setContentText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this.")
-                .setStyle(NotificationCompat.BigTextStyle().bigText("Your daily, weekly, monthly and yearly health and medication alerts will appear like this."))
+                .setContentTitle("VitaSync reminders are working")
+                .setContentText("Your daily, weekly, monthly and yearly health and medicine alerts will appear like this.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText("Your daily, weekly, monthly and yearly health and medicine alerts will appear like this."))
                 .setPriority(NotificationCompat.PRIORITY_HIGH),
         )
     }

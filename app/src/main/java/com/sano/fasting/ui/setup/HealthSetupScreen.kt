@@ -112,7 +112,7 @@ private data class Step(val area: HealthArea, val ask: Ask) {
 private val Ink = Color(0xFF0B201A)
 
 /**
- * "Build your health profile": pick the areas to track (each one adds to a 100 % score), then answer a
+ * "Build your health profile": pick the areas to track, then answer a
  * few one-tap questions so reminders and due dates work straight away.
  */
 @Composable
@@ -140,13 +140,7 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
     val steps = stepKeys.mapNotNull { Step.decode(it) }
     // 0 = picker, 1..steps.size = questions, steps.size + 1 = done
     var page by rememberSaveable { mutableIntStateOf(0) }
-    var confettiKey by remember { mutableStateOf<Int?>(null) }
     var sheetFor by remember { mutableStateOf<HealthArea?>(null) }
-
-    val percent = HealthProfile.percent(selected)
-    LaunchedEffect(percent, page) {
-        if (percent == 100 && (page == 0 || page > steps.size)) confettiKey = (confettiKey ?: 0) + 1
-    }
 
     fun buildSteps(): List<Step> = buildList {
         fun hasLabs(area: HealthArea) = labs.any { (LabCatalog.of(it.marker)?.group)?.let { g -> g in area.labGroups } == true }
@@ -176,7 +170,11 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
     fun toggle(a: HealthArea) {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         touched = true
-        selectedKeys = if (a in selected) selectedKeys - a.key else selectedKeys + a.key
+        when {
+            a in selected -> selectedKeys = selectedKeys - a.key
+            a == HealthArea.FASTING -> vm.withFastingCheck { selectedKeys = selectedKeys + a.key }
+            else -> selectedKeys = selectedKeys + a.key
+        }
     }
 
     BackHandler { if (page > 0) page-- else close() }
@@ -208,20 +206,9 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
                 label = "wizard",
             ) { p ->
                 when {
-                    p == 0 -> Picker(selected, percent, onToggle = ::toggle, onAll = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        touched = true
-                        selectedKeys = if (selected.size == HealthArea.entries.size) HealthArea.CORE.map { it.key }
-                        else HealthArea.entries.map { it.key }
-                    })
+                    p == 0 -> Picker(selected, onToggle = ::toggle)
                     p <= steps.size -> Question(steps[p - 1], s, vm, onAnswered = ::next, onAdd = { sheetFor = it })
-                    else -> Done(selected, percent, onTrackAll = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        selectedKeys = HealthArea.entries.map { it.key }
-                        vm.setTracked(HealthArea.entries.toSet())
-                        stepKeys = emptyList()
-                        page = 1
-                    })
+                    else -> Done(selected)
                 }
             }
 
@@ -248,7 +235,6 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
                 }
             }
         }
-        Confetti(confettiKey)
     }
 
     when (sheetFor) {
@@ -264,34 +250,18 @@ private fun Content(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Picker(selected: Set<HealthArea>, percent: Int, onToggle: (HealthArea) -> Unit, onAll: () -> Unit) {
+private fun Picker(selected: Set<HealthArea>, onToggle: (HealthArea) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("What should Kairo look after?", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
+        Text("What should VitaSync look after?", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Tap everything you'd like to track. Each area you add fills your health profile.",
+            "Choose only what matters to you. You can change this at any time.",
             style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f), textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(18.dp))
-        ScoreRing(percent, Modifier.size(150.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(HealthProfile.cheer(percent), style = MaterialTheme.typography.titleSmall, color = Brand.Mint, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(10.dp))
-        val all = selected.size == HealthArea.entries.size
-        Row(
-            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable(onClick = onAll)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (all) Icons.Rounded.Close else Icons.Rounded.DoneAll, null, tint = Brand.Lime, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (all) "Back to the essentials" else "Track everything · 100%", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        }
-
         AreaGroup.entries.forEach { g ->
             Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -320,47 +290,6 @@ private fun Picker(selected: Set<HealthArea>, percent: Int, onToggle: (HealthAre
 }
 
 @Composable
-fun ScoreRing(percent: Int, modifier: Modifier = Modifier, stroke: androidx.compose.ui.unit.Dp = 13.dp, light: Boolean = true) {
-    if (stroke <= 8.dp) {
-        // Small rings: a plain gradient arc, no tick marks.
-        val p by animateFloatAsState(percent / 100f, androidx.compose.animation.core.tween(900), label = "score")
-        val track = if (light) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest
-        Box(modifier, contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                val w = stroke.toPx()
-                val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
-                val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-                drawArc(track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                if (p > 0f) drawArc(
-                    Brush.sweepGradient(listOf(Brand.Teal, Brand.Mint, Brand.Lime, Brand.Teal)), -90f, 360f * p, false, tl, sz,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-            }
-            Text(
-                if (stroke <= 4.dp) "$percent" else "$percent%", fontWeight = FontWeight.Bold,
-                style = if (stroke <= 4.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleSmall,
-                color = if (light) Color.White else MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        return
-    }
-    ProgressRing(
-        percent / 100f, listOf(Brand.Teal, Brand.Mint, Brand.Lime), modifier, strokeWidth = stroke,
-        trackColor = if (light) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainerHighest,
-        tickColor = if (light) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "$percent%", fontWeight = FontWeight.Bold,
-                style = if (stroke > 8.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleSmall,
-                color = if (light) Color.White else MaterialTheme.colorScheme.onSurface,
-            )
-            if (stroke > 8.dp) Text("profile", style = MaterialTheme.typography.labelSmall, color = if (light) Brand.MintSoft else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
 private fun AreaTile(area: HealthArea, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val color = HealthVisuals.areaColor(area)
     val scale by animateFloatAsState(if (selected) 1f else 0.96f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "tile")
@@ -375,10 +304,10 @@ private fun AreaTile(area: HealthArea, selected: Boolean, modifier: Modifier, on
         Column {
             ClinicalPanelMark(areaKey = area.key, accent = color, size = 40.dp, animated = selected)
             Spacer(Modifier.height(10.dp))
-            Text(area.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(area.title, style = MaterialTheme.typography.titleSmall, color = Color.White)
             Text(
                 area.blurb, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.62f),
-                maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                minLines = 2,
             )
         }
         AnimatedVisibility(
@@ -464,7 +393,7 @@ private fun copyFor(step: Step): Pair<String, String> = when (step.ask) {
         else -> "When was your last ${step.area.title.lowercase()} test?"
     } to "A rough answer is fine. We'll remind you when it's due again."
     Ask.ADD_ENTRY -> when (step.area) {
-        HealthArea.BLOOD_PRESSURE -> "Add your latest reading" to "Know your numbers? Add them now and Kairo will rate them and chart the trend."
+        HealthArea.BLOOD_PRESSURE -> "Add your latest reading" to "Know your numbers? Add them now and VitaSync will rate them and chart the trend."
         HealthArea.MEDICINES -> "What do you take?" to "Add a medicine or supplement and get a reminder with Taken and Skip buttons."
         else -> "Add your measurements" to "Waist, hips and more — see inches and centimetres drop over time."
     }
@@ -506,22 +435,19 @@ private fun ColumnScope.WeightAsk(units: UnitSystem, onSave: (Double) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Done(selected: Set<HealthArea>, percent: Int, onTrackAll: () -> Unit) {
+private fun Done(selected: Set<HealthArea>) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        ScoreRing(percent, Modifier.size(190.dp), stroke = 16.dp)
-        Spacer(Modifier.height(18.dp))
         Text(
-            if (percent >= 100) "Your health profile is complete!" else "You're all set!",
+            "You're all set",
             style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Kairo now tracks ${selected.size} of ${HealthArea.entries.size} areas. Your daily checklist on the home screen " +
-                "logs any of them in one tap.",
+            "You chose ${selected.size} things to track. They are on the Today and Health screens.",
             style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(20.dp))
@@ -537,14 +463,6 @@ private fun Done(selected: Set<HealthArea>, percent: Int, onTrackAll: () -> Unit
                     Spacer(Modifier.width(6.dp))
                     Text(a.title, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = if (on) 1f else 0.4f))
                 }
-            }
-        }
-        if (percent < 100) {
-            Spacer(Modifier.height(20.dp))
-            TextButton(onClick = onTrackAll) {
-                Icon(Icons.Rounded.DoneAll, null, tint = Brand.Lime)
-                Spacer(Modifier.width(8.dp))
-                Text("Track everything and reach 100%", color = Brand.Lime)
             }
         }
         Spacer(Modifier.height(24.dp))

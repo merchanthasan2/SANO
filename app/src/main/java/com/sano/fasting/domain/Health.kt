@@ -448,6 +448,6 @@ object Health {
     }
 
     const val DISCLAIMER = "Ranges shown are typical adult reference ranges and differ by lab, age, sex and condition. " +
-        "Kairo is not a diagnostic tool — always discuss your results and medication with your doctor."
+        "VitaSync is not a diagnostic tool — always discuss your results and medicines with your doctor."
 
 }

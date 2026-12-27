@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.LocalSimpleMode
 import com.sano.fasting.ui.theme.Sano
 import kotlin.math.PI
 import kotlin.math.cos
@@ -106,6 +107,7 @@ fun rememberKairoPulse(
     max: Float = 1.06f,
     label: String = "kairoPulse",
 ): State<Float> {
+    if (LocalSimpleMode.current) return remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val transition = rememberInfiniteTransition(label = label)
     val raw = transition.animateFloat(
         initialValue = min,
@@ -139,6 +141,7 @@ fun Modifier.sanoPress(pressed: Boolean, scaleDown: Float = 0.965f): Modifier = 
 
 /** Staggered entrance animation (vertical slide + scale + alpha) when items appear in view. */
 fun Modifier.kairoEntrance(index: Int = 0, stepMs: Int = 36): Modifier = composed {
+    if (LocalSimpleMode.current) return@composed this
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val delay = (index.coerceIn(0, 9)) * stepMs
@@ -199,7 +202,7 @@ fun Modifier.kairoSpecularSweep(
     periodMs: Int = 4600,
     sheenColor: Color = Color.White,
 ): Modifier = composed {
-    if (!enabled) return@composed this
+    if (!enabled || LocalSimpleMode.current) return@composed this
     val phase by rememberKairoPhase(periodMs = periodMs, label = "specularSweep")
     val sheenColors = remember(sheenColor) {
         listOf(Color.Transparent, sheenColor.copy(alpha = 0.18f), Color.Transparent)
@@ -233,6 +236,7 @@ fun KairoAtmosphereBackdrop(
     showParticles: Boolean = true,
     intensity: Float = 1f,
 ) {
+    if (LocalSimpleMode.current) return
     val phase1 by rememberKairoPhase(periodMs = 14000, label = "atmo1")
     val phase2 by rememberKairoPhase(periodMs = 19000, label = "atmo2")
     val particles = remember {

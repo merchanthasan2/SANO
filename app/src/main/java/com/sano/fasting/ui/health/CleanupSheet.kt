@@ -44,7 +44,7 @@ fun CleanupSheet(vm: SanoViewModel, s: UserSettings, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { vm.findDuplicates() }
     SheetScaffold("Find duplicates", onDismiss) {
         when (val st = state) {
-            CleanupState.Searching -> Working("Checking Kairo and Health Connect…")
+            CleanupState.Searching -> Working("Checking VitaSync and Health Connect…")
             CleanupState.Deleting -> Working("Deleting…")
             is CleanupState.Failed -> {
                 Text("That didn't work: ${st.reason}", style = MaterialTheme.typography.bodyLarge)
@@ -64,7 +64,7 @@ private fun Found(plan: CleanupPlan, units: UnitSystem, vm: SanoViewModel, onDis
     if (plan.isEmpty) {
         Text("No duplicates found.", style = MaterialTheme.typography.bodyLarge)
         Text(
-            "Only the kinds of data Kairo may both read and write in Health Connect were checked.",
+            "Only the kinds of data VitaSync may both read and write in Health Connect were checked.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         GradientButton("Done", onDismiss, Modifier.fillMaxWidth())
@@ -76,9 +76,9 @@ private fun Found(plan: CleanupPlan, units: UnitSystem, vm: SanoViewModel, onDis
     var confirm by remember(plan) { mutableStateOf(false) }
 
     Text("Nothing is deleted until you choose and confirm.", style = MaterialTheme.typography.bodyMedium)
-    Choice("Copies in Health Connect", "Kairo wrote these again although another app had already recorded them. The other app's records stay.", plan.copies, units, copies) { copies = it }
-    Choice("Wrong resting heart rates in Health Connect", "Kairo saved ordinary heart rates as resting ones. Your history in Kairo stays.", plan.falseResting, units, resting) { resting = it }
-    Choice("Repeated entries in Kairo", "Exactly the same entry saved more than once. One of each stays.", plan.repeats, units, repeats) { repeats = it }
+    Choice("Copies in Health Connect", "VitaSync wrote these again although another app had already recorded them. The other app's records stay.", plan.copies, units, copies) { copies = it }
+    Choice("Wrong resting heart rates in Health Connect", "VitaSync saved ordinary heart rates as resting ones. Your history in VitaSync stays.", plan.falseResting, units, resting) { resting = it }
+    Choice("Repeated entries in VitaSync", "Exactly the same entry saved more than once. One of each stays.", plan.repeats, units, repeats) { repeats = it }
 
     val records = (if (copies) plan.copies else emptyList()) + (if (resting) plan.falseResting else emptyList()) +
         (if (repeats) plan.repeatRecords else emptyList())
@@ -89,7 +89,7 @@ private fun Found(plan: CleanupPlan, units: UnitSystem, vm: SanoViewModel, onDis
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Delete ${records(total)}?") },
-        text = { Text("${records.size} from Health Connect and ${entries.size} from Kairo. This can't be undone.") },
+        text = { Text("${records.size} from Health Connect and ${entries.size} from VitaSync. This can't be undone.") },
         confirmButton = { TextButton(onClick = { confirm = false; vm.deleteDuplicates(records, entries) }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )

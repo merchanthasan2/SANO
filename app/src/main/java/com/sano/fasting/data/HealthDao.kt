@@ -80,4 +80,10 @@ interface HealthDao {
     @Delete suspend fun deleteCycleEntry(item: CycleEntryEntity)
     @Query("DELETE FROM cycle_entries WHERE epochDay = :epochDay") suspend fun deleteCycleEntryByDay(epochDay: Long)
     @Query("DELETE FROM cycle_entries") suspend fun deleteAllCycleEntries()
+
+    // ---- Emergency card ----
+    @Query("SELECT * FROM emergency_card WHERE id = 1") fun observeEmergencyCard(): Flow<EmergencyCardEntity?>
+    @Query("SELECT * FROM emergency_card WHERE id = 1") suspend fun getEmergencyCard(): EmergencyCardEntity?
+    @Upsert suspend fun upsertEmergencyCard(item: EmergencyCardEntity)
+    @Query("DELETE FROM emergency_card") suspend fun deleteEmergencyCard()
 }

@@ -110,7 +110,7 @@ sealed interface HealthSheet {
 private enum class HealthCategory(val label: String) {
     ALL("All Trackers"),
     HORMONES("Hormones & Cycle"),
-    VITALS("Vitals & Fasting"),
+    VITALS("Vitals"),
     PANELS("Condition Panels"),
     REPORTS("Check-ups & Reports"),
 }
@@ -172,9 +172,9 @@ fun HealthScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Trackers & Health", style = MaterialTheme.typography.headlineMedium)
+                    Text("Health", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Period, thyroid, vitals, fasting & lab panels",
+                        "Readings, lab results and reports",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -235,8 +235,8 @@ fun HealthScreen(
 
         // Vitals & Intermittent Fasting
         if (category == HealthCategory.ALL || category == HealthCategory.VITALS) {
-            item { SectionTitle("Metabolic & Vitals") }
-            item {
+            item { SectionTitle("Vitals") }
+            if (HealthArea.FASTING in tracked || activeFast != null) item {
                 FastingTrackerSummaryCard(
                     activeFast = activeFast,
                     s = s,

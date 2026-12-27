@@ -33,7 +33,14 @@ data class UserSettings(
     // Security
     val appLock: Boolean = false,
     val lockTimeoutSec: Int = 30,
-    val secureScreen: Boolean = false,
+    /** Off unless chosen. Replaces an older switch whose name didn't say that it blocked screenshots. */
+    val blockScreenshots: Boolean = false,
+    /** Larger text and buttons, and a shorter home screen. */
+    val simpleMode: Boolean = false,
+    /** Repeat a medicine reminder until it is answered. */
+    val repeatMedReminders: Boolean = true,
+    /** When the person went through the "check before you fast" questions; 0 if never. */
+    val fastingCheckedAt: Long = 0L,
     // Notifications (health-first defaults; fasting alerts stay off unless fasting is enabled)
     val ongoingNotification: Boolean = true,
     val remindFastEnd: Boolean = false,

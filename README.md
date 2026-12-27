@@ -1,6 +1,6 @@
-# KAIRO — Your health. Your rhythm.
+# VitaSync — your medicines and health, private on your phone
 
-**Kairo** (from *kairos* — the opportune, balanced moment in rhythm) is a private, offline personal health companion for Android that tracks
+**VitaSync** (previously Kairo) is a private, offline personal health companion for Android that tracks
 your medications, daily-to-yearly reminders, vitals (blood pressure, blood glucose, heart rate, SpO₂, temperature),
 lab results, medical reports, body measurements, hydration and meals (plus optional intermittent fasting). Everything has
 reminders, encrypted storage, Google Health Connect / Samsung Health integration and backups.
@@ -8,14 +8,21 @@ reminders, encrypted storage, Google Health Connect / Samsung Health integration
 ## Install
 
 1. Open the latest release in this repository's **Releases** page.
-2. Download `Kairo-1.0.x.apk` onto your phone and open it. You may need to allow "Install unknown apps" for your browser or file manager.
-3. Updates install over previous Kairo / Sano builds and keep all your data.
+2. Download `VitaSync-1.0.x.apk` onto your phone and open it. You may need to allow "Install unknown apps" for your browser or file manager.
+3. Updates install over previous Kairo builds and keep all your data.
 
 Requires Android 8.0 (API 26) or newer.
 
 ## Features
 
-**Fasting**
+**Medicines and care**
+- Reminders at each dose time that repeat every 10 minutes for up to an hour, with Taken, In 10 min and Skip buttons
+- A short Today screen: what to take now, the rest of today, and the latest readings
+- Simple mode: bigger text and buttons, and fewer things on screen
+- Emergency card with allergies, conditions, current medicines and people to call
+- Share a picture of chosen items, such as steps, through WhatsApp, Instagram or any other app
+
+**Fasting (optional, off until chosen, with a safety question first)**
 - Live fasting timer with an animated gradient progress ring, elapsed and remaining time
 - Plans: 13:11, 14:10, 16:8, 18:6, 20:4, OMAD 23:1, 36h and a custom 12–72 h goal
 - Eight fasting stages (blood sugar, glycogen, fat burning, ketosis, autophagy, …) with explanations and stage markers on the ring
@@ -89,7 +96,7 @@ Requires Android 8.0 (API 26) or newer.
 - Light, dark and system themes, plus optional Material You wallpaper colours
 - Metric and imperial units
 
-*Kairo is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
+*VitaSync is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
 Always discuss results and medicines with your doctor.*
 
 ## Building
@@ -98,7 +105,7 @@ The GitHub Actions workflow (`.github/workflows/android.yml`) builds and publish
 
 > Native iOS (SwiftUI + HealthKit + `UNUserNotificationCenter` + Keychain/Face ID) is planned for a future milestone in [docs/iOS-PLAN.md](docs/iOS-PLAN.md).
 
-Locally: install Android Studio (or the Android SDK with platform 35) and JDK 17, then run
+Locally: install Android Studio (or the Android SDK with platform 36) and JDK 17, then run
 
 ```
 ./gradlew assembleRelease
@@ -114,5 +121,5 @@ AndroidX Biometric · Health Connect · kotlinx.serialization
 
 ## Disclaimer
 
-Sano is not medical advice. Talk to a healthcare professional before fasting if you are pregnant or breastfeeding,
+VitaSync is not medical advice. Talk to a healthcare professional before fasting if you are pregnant or breastfeeding,
 diabetic, underweight, have a history of eating disorders or take medication.

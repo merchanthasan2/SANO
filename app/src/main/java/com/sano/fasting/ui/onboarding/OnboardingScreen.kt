@@ -122,20 +122,7 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
     var goal by rememberSaveable { mutableStateOf("") }
 
     var selectedFocus by rememberSaveable {
-        mutableStateOf(
-            listOf(
-                HealthArea.FASTING.key,
-                HealthArea.MEDICINES.key,
-                HealthArea.BLOOD_PRESSURE.key,
-                HealthArea.GLUCOSE.key,
-                HealthArea.THYROID.key,
-                HealthArea.CYCLE.key,
-                HealthArea.CHOLESTEROL.key,
-                HealthArea.WEIGHT.key,
-                HealthArea.WATER.key,
-                HealthArea.CHECKUPS.key,
-            )
-        )
+        mutableStateOf(HealthArea.CORE.map { it.key })
     }
     var planId by rememberSaveable { mutableStateOf(s.planId) }
     var cycleLength by rememberSaveable { mutableIntStateOf(s.cycleLengthDays) }
@@ -251,7 +238,9 @@ fun OnboardingScreen(vm: SanoViewModel, s: UserSettings) {
                         0 -> WelcomeStep()
                         1 -> TrackersStep(
                             selectedFocus = selectedFocus,
-                            onSetFocus = { selectedFocus = it },
+                            onSetFocus = { next ->
+                                if (HealthArea.FASTING.key in next && !tracksFasting) vm.withFastingCheck { selectedFocus = next } else selectedFocus = next
+                            },
                         )
                         2 -> BaselinesStep(
                             name = name,
@@ -344,30 +333,28 @@ private fun WelcomeStep() {
         KairoBrandCrest(size = 64.dp, animated = true)
         Spacer(Modifier.width(14.dp))
         Column {
-            Text("Kairo", style = MaterialTheme.typography.headlineLarge)
+            Text("VitaSync", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "Personal Health, Cycle, Fasting & Medication Companion",
+                "Your medicines and health, kept private on your phone",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
     Spacer(Modifier.height(20.dp))
-    Text("Your health rhythm, cleanly organized.", style = MaterialTheme.typography.headlineSmall)
+    Text("Never miss a medicine.", style = MaterialTheme.typography.headlineSmall)
     Spacer(Modifier.height(6.dp))
     Text(
-        "Set up the health trackers you actually use. Everything is stored privately and encrypted on your phone.",
+        "Reminders that repeat until you answer, and all your readings in one place. Nothing is uploaded.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(18.dp))
 
     val features = listOf(
-        Triple("meds", Brand.Teal, "Medications & Schedules" to "Morning to night doses with flexible daily, weekly, monthly or yearly reminders."),
-        Triple("cycle", Sano.extras.cycle, "Period & Hormone Trackers" to "Cycle calendar, symptoms, fertile window, thyroid TSH/T3/T4 & hormone labs."),
-        Triple("fasting", Brand.Amber, "Intermittent Fasting & Body" to "Live fasting stage timer, weight/BMI charts, hydration and meal logs."),
-        Triple("bp", Brand.Rose, "Vitals & Lab Panels" to "Blood pressure, blood sugar, cholesterol, kidney, liver & annual check-up reports."),
-        Triple("checkups", Brand.Sky, "Health Connect & Samsung Import" to "Sync with Android Health Connect or import exported health files offline."),
+        Triple("meds", Brand.Teal, "Medicine reminders" to "At each dose time, repeated until you mark it taken."),
+        Triple("bp", Brand.Rose, "Readings and lab results" to "Blood pressure, blood sugar, weight, lab reports and check-ups."),
+        Triple("checkups", Brand.Sky, "Emergency card" to "Allergies, medicines and who to call, one tap away."),
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -404,20 +391,12 @@ private fun TrackersStep(
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SanoChoicePill(
-            text = "Health + Fasting",
+            text = "The essentials",
             selected = false,
             accent = Brand.Teal,
             onClick = {
                 onSetFocus(
-                    listOf(
-                        HealthArea.FASTING.key,
-                        HealthArea.MEDICINES.key,
-                        HealthArea.BLOOD_PRESSURE.key,
-                        HealthArea.GLUCOSE.key,
-                        HealthArea.WEIGHT.key,
-                        HealthArea.WATER.key,
-                        HealthArea.CHECKUPS.key,
-                    )
+                    HealthArea.CORE.map { it.key }
                 )
             },
         )
@@ -439,10 +418,10 @@ private fun TrackersStep(
             },
         )
         SanoChoicePill(
-            text = "Select All (${HealthArea.entries.size})",
-            selected = selectedFocus.size == HealthArea.entries.size,
+            text = "Everything but fasting",
+            selected = selectedFocus.toSet() == (HealthArea.entries - HealthArea.FASTING).map { it.key }.toSet(),
             accent = MaterialTheme.colorScheme.primary,
-            onClick = { onSetFocus(HealthArea.entries.map { it.key }) },
+            onClick = { onSetFocus((HealthArea.entries - HealthArea.FASTING).map { it.key }) },
         )
     }
 
@@ -692,7 +671,7 @@ private fun AlertsStep(
     Spacer(Modifier.height(14.dp))
 
     SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp, horizontal = 14.dp)) {
-        AlertToggleRow(Icons.Rounded.Medication, Brand.Teal, "Medication dose alerts", "Quick Taken & Skip notification actions", remindMeds, onRemindMeds)
+        AlertToggleRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "With Taken, In 10 min and Skip buttons", remindMeds, onRemindMeds)
         AlertToggleRow(Icons.Rounded.EventAvailable, Brand.Lilac, "Lab & thyroid check-ups", "Annual or 3-month follow-up alerts", remindCheckups, onRemindCheckups)
         if (tracksCycle) {
             AlertToggleRow(Icons.Rounded.CalendarMonth, Sano.extras.cycle, "Period predictions", "2-day advance reminder before next cycle", remindPeriod, onRemindPeriod)
@@ -728,7 +707,7 @@ private fun AlertsStep(
             IconBadge(Icons.Rounded.Shield, MaterialTheme.colorScheme.primary, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Text(
-                "Zero cloud accounts or telemetry. Your records are encrypted on-device with SQLCipher & Android Keystore.",
+                "No account needed. Your records are stored securely on this phone and never uploaded.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

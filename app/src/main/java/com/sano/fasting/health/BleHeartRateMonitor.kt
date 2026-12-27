@@ -255,7 +255,7 @@ class BleHeartRateMonitor(context: Context) {
         val scanner = btAdapter.bluetoothLeScanner
         if (scanner == null) {
             _state.update {
-                it.copy(status = BleConnectionStatus.ERROR, errorMessage = "BLE scanner unavailable")
+                it.copy(status = BleConnectionStatus.ERROR, errorMessage = "Bluetooth is not available")
             }
             return
         }
@@ -397,7 +397,7 @@ class BleHeartRateMonitor(context: Context) {
             _state.update {
                 it.copy(
                     status = BleConnectionStatus.ERROR,
-                    errorMessage = err.message ?: "Could not start BLE scan",
+                    errorMessage = err.message ?: "Could not look for bands",
                 )
             }
         }
@@ -472,7 +472,7 @@ class BleHeartRateMonitor(context: Context) {
             _state.update {
                 it.copy(
                     status = BleConnectionStatus.ERROR,
-                    errorMessage = "BLE scan failed (code $errorCode)",
+                    errorMessage = "Could not look for bands. Turn Bluetooth off and on, then try again. (code $errorCode)",
                 )
             }
         }
@@ -520,7 +520,7 @@ class BleHeartRateMonitor(context: Context) {
                         _state.update {
                             it.copy(
                                 status = BleConnectionStatus.ERROR,
-                                errorMessage = "Failed to start GATT service discovery",
+                                errorMessage = "Could not read from the band",
                             )
                         }
                     }
@@ -541,7 +541,7 @@ class BleHeartRateMonitor(context: Context) {
                     _state.update {
                         it.copy(
                             status = BleConnectionStatus.ERROR,
-                            errorMessage = "Device disconnected (GATT $status)",
+                            errorMessage = "The band disconnected",
                         )
                     }
                 }
@@ -556,7 +556,7 @@ class BleHeartRateMonitor(context: Context) {
                 _state.update {
                     it.copy(
                         status = BleConnectionStatus.ERROR,
-                        errorMessage = "Service discovery failed (GATT $status)",
+                        errorMessage = "Could not read from the band",
                     )
                 }
                 return
@@ -568,7 +568,7 @@ class BleHeartRateMonitor(context: Context) {
                 _state.update {
                     it.copy(
                         status = BleConnectionStatus.ERROR,
-                        errorMessage = "Wearable does not expose Heart Rate Service (0x180D)",
+                        errorMessage = "This device doesn't share its heart rate",
                     )
                 }
                 return

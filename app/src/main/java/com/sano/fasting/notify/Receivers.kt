@@ -46,7 +46,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
                 AlarmScheduler.TYPE_FAST_START -> if (active == null) NotificationHelper.reminder(
                     context, 2, "Time to start your fast",
-                    "Your ${s.plan.title} fast is scheduled for now. Tap Start and Kairo will handle the rest.",
+                    "Your ${s.plan.title} fast is scheduled for now. Tap Start and VitaSync will handle the rest.",
                     "Start fast", FastActionReceiver.ACTION_START,
                 )
                 AlarmScheduler.TYPE_FIRST_MEAL -> NotificationHelper.reminder(
@@ -67,6 +67,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     val due = Health.dosesOn(LocalDate.ofEpochDay(day), c.repository.getMeds().filter { it.remind }, c.repository.medLogsFor(day))
                         .filter { it.slot == slot && it.log == null }
                     due.forEach { NotificationHelper.medication(context, it.med, day, slot) }
+                }
+                AlarmScheduler.TYPE_MED_REPEAT -> if (s.remindMeds) {
+                    val at = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
+                    val meds = c.repository.getMeds()
+                    val today = Format.localDate(at).toEpochDay()
+                    val logs = c.repository.medLogsFor(today - 1) + c.repository.medLogsFor(today)
+                    AlarmScheduler.medNudges(s, meds, logs, DoseSnoozes(context).all(), at).filter { it.at == at }.forEach {
+                        NotificationHelper.medication(context, it.med, it.day, it.slot, repeat = true, last = it.last && s.repeatMedReminders)
+                    }
                 }
                 AlarmScheduler.TYPE_CHECKUP -> if (s.remindCheckups) {
                     val now = System.currentTimeMillis()
@@ -100,7 +109,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         c.repository.getCycleEntries(), s.cycleLengthDays, s.periodLengthDays,
                     )
                     val msg = when (val days = summary.daysUntilNextPeriod) {
-                        null -> "Log your cycle status in Kairo."
+                        null -> "Log your cycle status in VitaSync."
                         0 -> "Your next period is expected to start today."
                         1 -> "Your next period is expected tomorrow."
                         else -> if (days < 0) "Your period is ${-days} day${if (days == -1) "" else "s"} later than average."
@@ -134,13 +143,15 @@ class FastActionReceiver : BroadcastReceiver() {
                 ACTION_END -> c.controller.endFast()
                 ACTION_TOGGLE -> c.controller.toggleFast()
                 ACTION_ADD_WATER -> c.controller.addWater()
-                ACTION_MED_TAKEN, ACTION_MED_SKIPPED -> {
+                ACTION_MED_TAKEN, ACTION_MED_SKIPPED, ACTION_MED_LATER -> {
                     val medId = intent.getLongExtra(EXTRA_MED, -1)
                     val day = intent.getLongExtra(EXTRA_DAY, -1)
                     val slot = intent.getIntExtra(EXTRA_SLOT, -1)
                     if (medId >= 0 && day >= 0 && slot >= 0) {
-                        c.repository.setDose(medId, day, slot, action == ACTION_MED_TAKEN)
+                        if (action == ACTION_MED_LATER) DoseSnoozes(context).later(medId, day, slot)
+                        else c.repository.setDose(medId, day, slot, action == ACTION_MED_TAKEN)
                         NotificationHelper.cancel(context, NotificationHelper.medId(medId, slot))
+                        c.controller.sync()
                     }
                     return@runAsync
                 }
@@ -167,6 +178,7 @@ class FastActionReceiver : BroadcastReceiver() {
         const val ACTION_OPEN_WEIGHT = "com.sano.fasting.OPEN_WEIGHT"
         const val ACTION_MED_TAKEN = "com.sano.fasting.MED_TAKEN"
         const val ACTION_MED_SKIPPED = "com.sano.fasting.MED_SKIPPED"
+        const val ACTION_MED_LATER = "com.sano.fasting.MED_LATER"
         const val ACTION_REMINDER_DONE = "com.sano.fasting.REMINDER_DONE"
         private const val EXTRA_MED = "med"
         private const val EXTRA_DAY = "day"

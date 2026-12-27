@@ -359,7 +359,7 @@ fun PanelDetailScreen(
                         IconBadge(Icons.Rounded.Medication, Brand.Teal, size = 34.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Linked thyroid medication", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Linked thyroid medicine", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 thyroidMeds.joinToString(", ") { "${it.name}${if (it.dose.isNotBlank()) " ${it.dose}" else ""}" },
                                 style = MaterialTheme.typography.titleSmall,

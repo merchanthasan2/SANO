@@ -53,7 +53,7 @@ data class HealthSyncReport(
         val importedStr = if (parts.isEmpty()) "No new entries" else "Imported ${parts.joinToString(", ")}"
         val exportedStr = if (exportedCount > 0) " · pushed $exportedCount" else ""
         val skippedStr = if (skippedDuplicates > 0) " ($skippedDuplicates duplicate${s(skippedDuplicates)} skipped)" else ""
-        val rejectedStr = if (exportRejected > 0) " · $exportRejected reading${s(exportRejected)} outside Health Connect's limits kept only in Kairo" else ""
+        val rejectedStr = if (exportRejected > 0) " · $exportRejected reading${s(exportRejected)} outside Health Connect's limits kept only in VitaSync" else ""
         return "$importedStr$exportedStr$skippedStr$rejectedStr"
     }
 

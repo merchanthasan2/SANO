@@ -49,15 +49,15 @@ fun LockScreen(onUnlock: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp).kairoEntrance(0)) {
             KairoBrandCrest(size = 104.dp, animated = true)
             Spacer(Modifier.height(28.dp))
-            Text("KAIRO", style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Text("VITASYNC", style = MaterialTheme.typography.displaySmall, color = Color.White)
             Text("YOUR HEALTH RHYTHM", style = MaterialTheme.typography.labelMedium, color = Brand.MintSoft)
             Spacer(Modifier.height(20.dp))
             Text(
-                "Kairo is locked to keep your health data private.",
+                "VitaSync is locked to keep your health data private.",
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(36.dp))
-            SanoPrimaryButton("Unlock Kairo", onClick = onUnlock, icon = Icons.Rounded.Fingerprint, modifier = Modifier.fillMaxWidth())
+            SanoPrimaryButton("Unlock VitaSync", onClick = onUnlock, icon = Icons.Rounded.Fingerprint, modifier = Modifier.fillMaxWidth())
         }
     }
 }

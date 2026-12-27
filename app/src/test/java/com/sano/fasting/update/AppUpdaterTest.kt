@@ -179,7 +179,7 @@ class AppUpdaterTest {
         assertEquals(42, objInfo.versionCode)
         assertEquals("https://cdn.example.com/kairo/builds/kairo-2.1.0.apk", objInfo.apkUrl)
         assertEquals("https://cdn.example.com/kairo/manifest.json", objInfo.pageUrl)
-        assertEquals("Kairo 2.1.0", objInfo.title)
+        assertEquals("VitaSync 2.1.0", objInfo.title)
         assertEquals("Added hydration streak alerts", objInfo.notes)
         assertEquals(12345678L, objInfo.sizeBytes)
         assertEquals("2026-12-10", objInfo.publishedAt)
@@ -237,7 +237,7 @@ class AppUpdaterTest {
         assertEquals("1.3.0", relInfo.version)
         assertEquals("https://example.com/kairo/downloads/kairo-1.3.0-release.apk", relInfo.apkUrl)
         assertEquals("https://example.com/kairo/index.html", relInfo.pageUrl)
-        assertEquals("Kairo 1.3.0", relInfo.title)
+        assertEquals("VitaSync 1.3.0", relInfo.title)
 
         val htmlAbsoluteAndAppVersion = """
             <html>

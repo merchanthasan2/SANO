@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.LocalSimpleMode
+import com.sano.fasting.ui.theme.legible
 import com.sano.fasting.ui.theme.Sano
 import kotlin.math.PI
 import kotlin.math.cos
@@ -258,7 +260,8 @@ fun ClinicalPanelMark(
     size: Dp = 36.dp,
     animated: Boolean = true,
 ) {
-    val phase = if (animated) rememberKairoPhase(periodMs = 7000, label = "panelMark").value else 0f
+    @Suppress("NAME_SHADOWING") val accent = accent.legible()
+    val phase = if (animated && !LocalSimpleMode.current) rememberKairoPhase(periodMs = 7000, label = "panelMark").value else 0f
     val containerShape = RoundedCornerShape((size.value * 0.30f).dp)
     val workPath = remember { Path() }
 

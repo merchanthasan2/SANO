@@ -27,13 +27,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    private val openDatabase: (Context, SecureStore) -> SanoDatabase = { c, keys -> SanoDatabase.create(c, keys) },
+) {
     private val appContext = context.applicationContext
     val appContextForUi: Context get() = appContext
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val secureStore = SecureStore(appContext)
-    val database: SanoDatabase by lazy { SanoDatabase.create(appContext, secureStore) }
+    val database: SanoDatabase by lazy { openDatabase(appContext, secureStore) }
     val repository: SanoRepository by lazy { SanoRepository(database) }
     val settings = SettingsRepository(appContext)
     val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore, { reportStore }, { healthSyncStore }) }
@@ -61,8 +64,8 @@ class AppContainer(context: Context) {
                 repository.reminders,
                 repository.cycleEntries,
             ) { m, l, r, rem, cyc ->
-                HealthSchedule(m, l, r, rem, cyc)
-            }
+                HealthSchedule(m, reports = r, labResults = l, reminders = rem, cycleEntries = cyc)
+            }.combine(repository.medLogs) { h, logs -> h.copy(medLogs = logs) }
             combine(settings.settings, repository.activeFast, repository.lastCompletedFast, health) { s, a, l, h -> SyncState(s, a, l, h) }
                 .collectLatest { controller.sync(it.settings, it.active, it.last, it.health) }
         }
@@ -90,6 +93,10 @@ class FastingController(
     private val mutex = Mutex()
 
     suspend fun startFast(start: Long = System.currentTimeMillis()) {
+        if (!mayFast()) {
+            NotificationHelper.fastingCheck(context)
+            return
+        }
         mutex.withLock {
             if (repository.getActiveFast() != null) return
             val plan = settings.current().plan
@@ -139,10 +146,16 @@ class FastingController(
         }
     }
 
+    private suspend fun recentMedLogs() = LocalDate.now().toEpochDay().let { repository.medLogsFor(it - 1) + repository.medLogsFor(it) }
+
+    /** People who have already fasted with the app, or answered the safety question, can start (and always end) without being asked. */
+    suspend fun mayFast(): Boolean =
+        settings.current().fastingCheckedAt > 0L || repository.getActiveFast() != null || repository.getLastCompletedFast() != null
+
     suspend fun sync() = sync(
         settings.current(), repository.getActiveFast(), repository.getLastCompletedFast(),
         HealthSchedule(
-            repository.getMeds(), repository.getLabs(), repository.getReports(),
+            repository.getMeds(), recentMedLogs(), repository.getLabs(), repository.getReports(),
             repository.getReminders(), repository.getCycleEntries(),
         ),
     )

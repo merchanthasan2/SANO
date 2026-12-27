@@ -40,6 +40,6 @@ object FastingStages {
         return all.firstOrNull { it.startHour > hours }
     }
 
-    const val DISCLAIMER = "Stage timings are general estimates and vary from person to person. Kairo is not medical advice — " +
+    const val DISCLAIMER = "Stage timings are general estimates and vary from person to person. VitaSync is not medical advice — " +
         "talk to a healthcare professional before fasting if you are pregnant, diabetic, underweight or take medication."
 }

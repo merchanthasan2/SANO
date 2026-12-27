@@ -10,11 +10,13 @@ import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.targetMillis
 import com.sano.fasting.data.LabResultEntity
+import com.sano.fasting.data.MedLogEntity
 import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.CycleTracker
+import com.sano.fasting.domain.DoseNudges
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
@@ -29,6 +31,7 @@ import java.time.temporal.TemporalAdjusters
 /** Health data the scheduler needs for medication, test, cycle and custom health reminders. */
 data class HealthSchedule(
     val medications: List<MedicationEntity> = emptyList(),
+    val medLogs: List<MedLogEntity> = emptyList(),
     val labResults: List<LabResultEntity> = emptyList(),
     val reports: List<ReportEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),
@@ -41,6 +44,7 @@ object AlarmScheduler {
     const val EXTRA_STAGE = "stage"
     const val EXTRA_SLOT = "slot"
     const val EXTRA_DAY = "day"
+    const val EXTRA_AT = "at"
     const val EXTRA_REMINDER_ID = "reminder_id"
 
     const val TYPE_FAST_END_SOON = "fast_end_soon"
@@ -53,6 +57,7 @@ object AlarmScheduler {
     const val TYPE_WEIGH_IN = "weigh_in"
     const val TYPE_WATER = "water"
     const val TYPE_MEDS = "meds"
+    const val TYPE_MED_REPEAT = "med_repeat"
     const val TYPE_CHECKUP = "checkup"
     const val TYPE_CUSTOM_REMINDER = "custom_reminder"
     const val TYPE_PERIOD = "period"
@@ -60,7 +65,7 @@ object AlarmScheduler {
     private val fixedCodes = mapOf(
         TYPE_FAST_END_SOON to 101, TYPE_FAST_END to 102, TYPE_EATING_CLOSING to 103, TYPE_FAST_START to 104,
         TYPE_FIRST_MEAL to 105, TYPE_LAST_MEAL to 106, TYPE_WEIGH_IN to 107, TYPE_WATER to 108,
-        TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111, TYPE_PERIOD to 112,
+        TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111, TYPE_PERIOD to 112, TYPE_MED_REPEAT to 113,
     )
     private fun stageCode(i: Int) = 120 + i
 
@@ -132,6 +137,14 @@ object AlarmScheduler {
                 putExtra(EXTRA_DAY, Format.localDate(at).toEpochDay())
             }
         }
+        if (s.remindMeds) {
+            // A dose put off with "Later" is always brought back, even if repeats are switched off.
+            val later = DoseSnoozes(context).all()
+            val nudges = medNudges(s, health.medications, health.medLogs, later, now)
+            DoseNudges.nextTime(nudges, now)?.let { at ->
+                want(TYPE_MED_REPEAT, fixedCodes.getValue(TYPE_MED_REPEAT), at) { putExtra(EXTRA_AT, at) }
+            }
+        }
         if (s.remindCheckups) nextCheckupReminder(s, health, now)?.let { want(TYPE_CHECKUP, fixedCodes.getValue(TYPE_CHECKUP), it) }
         if (s.remindPeriod) {
             val summary = CycleTracker.summarize(health.cycleEntries, s.cycleLengthDays, s.periodLengthDays, Format.localDate(now))
@@ -162,6 +175,12 @@ object AlarmScheduler {
                 set(context, am, target.first, pi)
             }
         }
+    }
+
+    fun medNudges(s: UserSettings, meds: List<MedicationEntity>, logs: List<MedLogEntity>, later: Map<String, Long>, now: Long): List<DoseNudges.Nudge> {
+        val all = DoseNudges.all(meds, logs, later, Format.localDate(now), zone())
+        return if (s.repeatMedReminders) all
+        else all.filter { later[DoseNudges.key(it.med.id, it.day, it.slot)] == it.at }
     }
 
     private fun existing(context: Context, code: Int): PendingIntent? = PendingIntent.getBroadcast(

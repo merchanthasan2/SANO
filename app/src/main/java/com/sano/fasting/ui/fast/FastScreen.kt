@@ -80,8 +80,6 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.domain.HealthProfile
-import com.sano.fasting.ui.home.ProfileCard
-import com.sano.fasting.ui.home.TodayCard
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.HeroCard
@@ -122,7 +120,6 @@ private enum class Phase { FASTING, EATING, READY }
 @Composable
 fun FastScreen(
     vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, openJournal: () -> Unit, openBody: () -> Unit,
-    openHealth: () -> Unit = {}, openSetup: () -> Unit = {},
 ) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
@@ -159,7 +156,7 @@ fun FastScreen(
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        Format.greeting() + if (s.name.isNotBlank()) ", ${s.name.trim()}" else "",
+                        "Fasting",
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 }
@@ -234,8 +231,6 @@ fun FastScreen(
             }
         }
 
-        item(key = "today") { TodayCard(vm, s, openHealth) }
-
         if (fast != null) {
             item { StageCard(fast.durationMillis(now)) { stageDetail = it } }
         } else {
@@ -262,9 +257,6 @@ fun FastScreen(
                 )
             }
         }
-
-        val percent = HealthProfile.percent(tracked)
-        if (percent < 100) item(key = "profile") { ProfileCard(percent, tracked.size, openSetup) }
 
         if (completed.isNotEmpty()) {
             item { SectionTitle("Recent fasts", action = "See all", onAction = openJournal) }

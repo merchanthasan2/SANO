@@ -55,7 +55,7 @@ class BackupManager(
 
     val hasPassword: Boolean get() = !backupPassword.isNullOrEmpty()
 
-    fun suggestedName(prefix: String = "kairo-backup"): String {
+    fun suggestedName(prefix: String = "vitasync-backup"): String {
         val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm").format(LocalDateTime.now())
         return "$prefix-$stamp.${if (hasPassword) "sano" else "json"}"
     }
@@ -92,7 +92,7 @@ class BackupManager(
         val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             ?: return@withContext BackupFile.Invalid("Could not read the file")
         if (BackupCodec.isEncrypted(bytes)) return@withContext BackupFile.Encrypted(bytes)
-        BackupCodec.parse(bytes)?.let { BackupFile.Plain(it) } ?: BackupFile.Invalid("This doesn't look like a Kairo backup")
+        BackupCodec.parse(bytes)?.let { BackupFile.Plain(it) } ?: BackupFile.Invalid("This doesn't look like a VitaSync backup")
     }
 
     suspend fun decrypt(file: BackupFile.Encrypted, password: String): BackupData? = withContext(Dispatchers.Default) {
@@ -161,7 +161,7 @@ class BackupManager(
 
     private fun BackupData.hasEntries(): Boolean = listOf(
         fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries,
-    ).any { it.isNotEmpty() }
+    ).any { it.isNotEmpty() } || emergencyCard != null
 
     // ---- Auto backup -------------------------------------------------------------------------------------------------
 
@@ -183,13 +183,13 @@ class BackupManager(
             val s = settings.current()
             val folderUri = s.backupFolderUri ?: error("No backup folder selected")
             val folder = DocumentFile.fromTreeUri(context, Uri.parse(folderUri)) ?: error("Backup folder unavailable")
-            if (!folder.canWrite()) error("Kairo can no longer write to the backup folder — choose it again in Settings")
-            val name = suggestedName("kairo-auto")
+            if (!folder.canWrite()) error("VitaSync can no longer write to the backup folder — choose it again in Settings")
+            val name = suggestedName("vitasync-auto")
             val file = folder.createFile(mimeType, name) ?: error("Could not create backup file")
             val bytes = encode()
             context.contentResolver.openOutputStream(file.uri, "wt")?.use { it.write(bytes) } ?: error("Could not write backup")
             folder.listFiles()
-                .filter { it.name?.startsWith("kairo-auto-") == true || it.name?.startsWith("sano-auto-") == true }
+                .filter { it.name?.startsWith("vitasync-auto-") == true || it.name?.startsWith("kairo-auto-") == true || it.name?.startsWith("sano-auto-") == true }
                 .sortedByDescending { it.name }
                 .drop(s.keepBackups.coerceAtLeast(1))
                 .forEach { it.delete() }

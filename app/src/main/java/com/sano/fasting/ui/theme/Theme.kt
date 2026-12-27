@@ -109,7 +109,7 @@ private val DarkColors = darkColorScheme(
     surfaceContainer = Color(0xFF141B19),
     surfaceContainerHigh = Color(0xFF1B2421),
     surfaceContainerHighest = Color(0xFF232E2A),
-    outline = Color(0xFF3B4A45),
+    outline = Color(0xFF73847D),
     outlineVariant = Color(0xFF242F2C),
     error = Color(0xFFFF867C),
     onError = Color(0xFF590A05),
@@ -135,13 +135,13 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFF5F7F6),
     onSurface = Color(0xFF111916),
     surfaceVariant = Color(0xFFE6ECE9),
-    onSurfaceVariant = Color(0xFF556560),
+    onSurfaceVariant = Color(0xFF4C5B56),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFFAFBFA),
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color(0xFFEEF2F0),
     surfaceContainerHighest = Color(0xFFE3E9E6),
-    outline = Color(0xFF9EACA6),
+    outline = Color(0xFF75847D),
     outlineVariant = Color(0xFFE1E7E4),
     error = Color(0xFFC23535),
     onError = Color.White,
@@ -170,17 +170,36 @@ val SanoTypography = Typography(
     displayMedium = style(40, FontWeight.Bold, 46, -0.5, tnum = true),
     displaySmall = style(32, FontWeight.SemiBold, 38, -0.25, tnum = true),
     headlineLarge = style(28, FontWeight.SemiBold, 34, -0.2, tnum = true),
-    headlineMedium = style(25, FontWeight.SemiBold, 31, -0.15, tnum = true),
-    headlineSmall = style(21, FontWeight.SemiBold, 27, tnum = true),
-    titleLarge = style(18, FontWeight.SemiBold, 24, tnum = true),
-    titleMedium = style(16, FontWeight.SemiBold, 22, 0.05, tnum = true),
-    titleSmall = style(14, FontWeight.SemiBold, 20, 0.05, tnum = true),
-    bodyLarge = style(15, FontWeight.Normal, 22, 0.1),
-    bodyMedium = style(14, FontWeight.Normal, 20, 0.15),
-    bodySmall = style(12, FontWeight.Normal, 16, 0.2),
-    labelLarge = style(14, FontWeight.SemiBold, 18, 0.1, tnum = true),
-    labelMedium = style(12, FontWeight.Medium, 16, 0.3, tnum = true),
-    labelSmall = style(11, FontWeight.Medium, 14, 0.5, tnum = true),
+    headlineMedium = style(26, FontWeight.SemiBold, 32, -0.15, tnum = true),
+    headlineSmall = style(22, FontWeight.SemiBold, 28, tnum = true),
+    titleLarge = style(20, FontWeight.SemiBold, 26, tnum = true),
+    titleMedium = style(18, FontWeight.SemiBold, 24, tnum = true),
+    titleSmall = style(16, FontWeight.SemiBold, 22, tnum = true),
+    bodyLarge = style(17, FontWeight.Normal, 24, 0.1),
+    bodyMedium = style(16, FontWeight.Normal, 23, 0.1),
+    bodySmall = style(15, FontWeight.Normal, 21, 0.1),
+    labelLarge = style(16, FontWeight.SemiBold, 20, 0.1, tnum = true),
+    labelMedium = style(14, FontWeight.Medium, 19, 0.2, tnum = true),
+    labelSmall = style(14, FontWeight.Medium, 18, 0.2, tnum = true),
+)
+
+/** Simple mode: nothing below 18sp. */
+val SimpleTypography = Typography(
+    displayLarge = style(52, FontWeight.Bold, 58, -1.0, tnum = true),
+    displayMedium = style(44, FontWeight.Bold, 50, -0.5, tnum = true),
+    displaySmall = style(36, FontWeight.SemiBold, 42, tnum = true),
+    headlineLarge = style(32, FontWeight.SemiBold, 38, tnum = true),
+    headlineMedium = style(30, FontWeight.SemiBold, 36, tnum = true),
+    headlineSmall = style(26, FontWeight.SemiBold, 32, tnum = true),
+    titleLarge = style(24, FontWeight.SemiBold, 30, tnum = true),
+    titleMedium = style(22, FontWeight.SemiBold, 28, tnum = true),
+    titleSmall = style(20, FontWeight.SemiBold, 26, tnum = true),
+    bodyLarge = style(20, FontWeight.Normal, 28, 0.1),
+    bodyMedium = style(20, FontWeight.Normal, 28, 0.1),
+    bodySmall = style(18, FontWeight.Normal, 25, 0.1),
+    labelLarge = style(20, FontWeight.SemiBold, 25, tnum = true),
+    labelMedium = style(18, FontWeight.Medium, 23, 0.1, tnum = true),
+    labelSmall = style(18, FontWeight.Medium, 23, 0.1, tnum = true),
 )
 
 /** Calibrated optical typography tokens for biometric focal values and chart callouts. */
@@ -188,7 +207,7 @@ object KairoMetrics {
     val metricHero = style(32, FontWeight.Bold, 36, -0.6, tnum = true)
     val metricCard = style(26, FontWeight.Bold, 30, -0.4, tnum = true)
     val metricCompact = style(20, FontWeight.SemiBold, 24, -0.2, tnum = true)
-    val metricUnit = style(12, FontWeight.Medium, 16, 0.2)
+    val metricUnit = style(14, FontWeight.Medium, 18, 0.1)
 }
 
 val SanoShapes = Shapes(
@@ -200,7 +219,7 @@ val SanoShapes = Shapes(
 )
 
 @Composable
-fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, content: @Composable () -> Unit) {
+fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, simple: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -213,7 +232,7 @@ fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, cont
         else -> LightColors
     }
     val extras = SanoExtras(
-        fastColors = if (dark) listOf(Color(0xFF47B396), Brand.Mint) else listOf(Brand.Teal, Color(0xFF1E8F75)),
+        fastColors = if (dark) listOf(Color(0xFF47B396), Brand.Mint) else listOf(Brand.Teal, Color(0xFF177A63)),
         eatColors = listOf(Brand.Amber, Brand.Coral),
         hero = Brush.verticalGradient(listOf(Brand.ForestTile, Brand.ForestDeep)),
         heroContent = Color.White,
@@ -234,10 +253,32 @@ fun SanoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamic: Boolean = false, cont
         auraPrimary = if (dark) Color(0x2E5AD0AE) else Color(0x180F6B57),
         auraAccent = if (dark) Color(0x1EE09F4B) else Color(0x14C87D1E),
     )
-    CompositionLocalProvider(LocalSanoExtras provides extras) {
-        MaterialTheme(colorScheme = colors, typography = SanoTypography, shapes = SanoShapes) {
+    CompositionLocalProvider(LocalSanoExtras provides extras, LocalSimpleMode provides simple) {
+        MaterialTheme(colorScheme = colors, typography = if (simple) SimpleTypography else SanoTypography, shapes = SanoShapes) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
         }
+    }
+}
+
+/** True in Simple mode: larger text and controls, and no decorative motion. */
+val LocalSimpleMode = staticCompositionLocalOf { false }
+
+/** True inside cards that stay dark in the light theme. */
+val LocalDarkSurface = staticCompositionLocalOf { false }
+
+/** Brand accents are mid-tones; this picks the shade that stays readable as text or an icon on the current theme. */
+@Composable
+fun Color.legible(): Color {
+    val dark = Sano.extras.isDark || LocalDarkSurface.current
+    return when (this) {
+        Brand.Teal, Brand.Mint, Brand.MintSoft -> if (dark) Color(0xFF5AD0AE) else Color(0xFF0F6B57)
+        Brand.Lime -> if (dark) this else Color(0xFF3E7A49)
+        Brand.Amber -> if (dark) Color(0xFFE59B3E) else Color(0xFF8F5500)
+        Brand.Coral -> if (dark) Color(0xFFF08070) else Color(0xFFB53F30)
+        Brand.Sky -> if (dark) Color(0xFF5CA8E6) else Color(0xFF1F659E)
+        Brand.Lilac -> if (dark) Color(0xFF9D92E8) else this
+        Brand.Rose -> if (dark) Color(0xFFE9799B) else Color(0xFFB0355C)
+        else -> this
     }
 }
 
