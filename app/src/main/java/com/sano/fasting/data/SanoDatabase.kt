@@ -100,6 +100,8 @@ abstract class SanoDatabase : RoomDatabase() {
             add("UPDATE `vitals` SET `context` = 'live' WHERE `type` = 'heart_rate' AND `note` LIKE 'BLE · %'")
         }
 
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {
             System.loadLibrary("sqlcipher")
@@ -111,7 +113,7 @@ abstract class SanoDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(context, SanoDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(*MIGRATIONS)
                 .build()
         }
     }

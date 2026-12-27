@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
     val database: SanoDatabase by lazy { SanoDatabase.create(appContext, secureStore) }
     val repository: SanoRepository by lazy { SanoRepository(database) }
     val settings = SettingsRepository(appContext)
-    val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore, { reportStore }) }
+    val backups: BackupManager by lazy { BackupManager(appContext, { repository }, settings, secureStore, { reportStore }, { healthSyncStore }) }
 
     /** Builds a flow whose database setup (keystore + SQLCipher open) happens off the main thread. */
     fun <T> fromDb(block: SanoRepository.() -> Flow<T>): Flow<T> =

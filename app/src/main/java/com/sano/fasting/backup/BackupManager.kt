@@ -19,9 +19,7 @@ import com.sano.fasting.data.durationMillis
 import com.sano.fasting.security.SecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
-import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -29,13 +27,10 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import javax.crypto.Cipher
 import com.sano.fasting.data.BackupAttachment
+import com.sano.fasting.health.HealthConnectSync
+import com.sano.fasting.health.HealthSyncStore
 import com.sano.fasting.health.ReportStore
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 sealed interface BackupFile {
     data class Plain(val data: BackupData) : BackupFile
@@ -49,9 +44,9 @@ class BackupManager(
     private val settings: SettingsRepository,
     private val secureStore: SecureStore,
     private val reportStoreProvider: () -> ReportStore,
+    private val healthSyncStoreProvider: () -> HealthSyncStore,
 ) {
     private val reportStore: ReportStore get() = reportStoreProvider()
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val repository: SanoRepository get() = repositoryProvider()
 
     var backupPassword: String?
@@ -69,9 +64,7 @@ class BackupManager(
 
     private suspend fun encode(): ByteArray {
         val data = withAttachments(repository.snapshot(settings.current(), BuildConfig.VERSION_NAME))
-        val text = json.encodeToString(BackupData.serializer(), data).toByteArray(Charsets.UTF_8)
-        val pw = backupPassword
-        return if (pw.isNullOrEmpty()) text else encrypt(text, pw)
+        return BackupCodec.encode(data, backupPassword)
     }
 
     /** Adds report files to the backup (up to [MAX_ATTACHMENT_BYTES] in total so the backup stays restorable). */
@@ -98,23 +91,24 @@ class BackupManager(
     suspend fun read(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
         val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             ?: return@withContext BackupFile.Invalid("Could not read the file")
-        if (bytes.size >= MAGIC.size && bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) return@withContext BackupFile.Encrypted(bytes)
-        parse(bytes)?.let { BackupFile.Plain(it) } ?: BackupFile.Invalid("This doesn't look like a Kairo backup")
+        if (BackupCodec.isEncrypted(bytes)) return@withContext BackupFile.Encrypted(bytes)
+        BackupCodec.parse(bytes)?.let { BackupFile.Plain(it) } ?: BackupFile.Invalid("This doesn't look like a Kairo backup")
     }
 
     suspend fun decrypt(file: BackupFile.Encrypted, password: String): BackupData? = withContext(Dispatchers.Default) {
-        runCatching { decryptBytes(file.bytes, password) }.getOrNull()?.let { parse(it) }
+        BackupCodec.decrypt(file.bytes, password)
     }
 
-    private fun parse(bytes: ByteArray): BackupData? = runCatching {
-        json.decodeFromString(BackupData.serializer(), bytes.toString(Charsets.UTF_8)).takeIf { it.format == "sano-backup" }
-    }.getOrNull()
+    /** Replaces all entries with [data]. Waits for a running sync, which would otherwise add to the restored entries. */
+    suspend fun restore(data: BackupData) = HealthConnectSync.exclusively { replaceAll(data) }
 
-    suspend fun restore(data: BackupData) = withContext(Dispatchers.IO) {
+    private suspend fun replaceAll(data: BackupData) = withContext(Dispatchers.IO) {
         data.attachments.forEach { a ->
             runCatching { reportStore.write(a.fileId, android.util.Base64.decode(a.data, android.util.Base64.NO_WRAP)) }
         }
         repository.restore(data.copy(attachments = emptyList()))
+        // Entries synced after the backup was made are gone now, so Health Connect records must be looked at afresh.
+        healthSyncStoreProvider().clear()
         runCatching { reportStore.sweep(data.reportFiles.map { it.fileId }.toSet(), olderThanMs = 0) }
         data.settings?.let { restored ->
             settings.update { current ->
@@ -126,6 +120,8 @@ class BackupManager(
                 )
             }
         }
+        settings.update { it.copy(lastHealthSyncAt = 0L) }
+        Unit
     }
 
     // ---- Auto backup -------------------------------------------------------------------------------------------------
@@ -232,37 +228,7 @@ class BackupManager(
         }
     }
 
-    // ---- Crypto: AES-256-GCM with a PBKDF2-SHA256 derived key ---------------------------------------------------------
-
-    private fun deriveKey(password: String, salt: ByteArray): SecretKeySpec {
-        val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, 256)
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        return SecretKeySpec(key, "AES")
-    }
-
-    private fun encrypt(plain: ByteArray, password: String): ByteArray {
-        val rnd = SecureRandom()
-        val salt = ByteArray(16).also { rnd.nextBytes(it) }
-        val iv = ByteArray(12).also { rnd.nextBytes(it) }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
-        cipher.updateAAD(MAGIC)
-        return MAGIC + salt + iv + cipher.doFinal(plain)
-    }
-
-    private fun decryptBytes(bytes: ByteArray, password: String): ByteArray {
-        var p = MAGIC.size
-        val salt = bytes.copyOfRange(p, p + 16); p += 16
-        val iv = bytes.copyOfRange(p, p + 12); p += 12
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
-        cipher.updateAAD(MAGIC)
-        return cipher.doFinal(bytes, p, bytes.size - p)
-    }
-
     companion object {
-        private val MAGIC = "SANOENC1".toByteArray(Charsets.US_ASCII)
-        private const val ITERATIONS = 120_000
         const val WORK_NAME = "sano_auto_backup"
         private const val MAX_ATTACHMENT_BYTES = 80L * 1024 * 1024
     }
