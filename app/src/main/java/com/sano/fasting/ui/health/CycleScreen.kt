@@ -32,17 +32,11 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,15 +59,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.CycleEntryEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.domain.CycleMood
-import com.sano.fasting.domain.CyclePhase
 import com.sano.fasting.domain.CycleSymptom
 import com.sano.fasting.domain.FlowLevel
 import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.OvulationResult
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.ClinicalPanelMark
+import com.sano.fasting.ui.components.AreaMark
 import com.sano.fasting.ui.components.EmptyState
-import com.sano.fasting.ui.components.KairoEmptyScene
 import com.sano.fasting.ui.components.KairoHormoneWave
 import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.Pill
@@ -81,13 +73,13 @@ import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.kairoEntrance
-import com.sano.fasting.ui.components.rememberKairoPulse
-import com.sano.fasting.ui.components.sanoPress
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.Sano
 import java.time.LocalDate
 import java.time.YearMonth
@@ -133,7 +125,7 @@ fun CycleScreen(
                     SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
                 },
                 actions = {
-                    SanoIconWell(Icons.Rounded.Tune, "Cycle settings", onClick = { showCycleSettings = true }, tint = cycleColor)
+                    SanoIconWell(Icons.Rounded.Tune, "Cycle settings", onClick = { showCycleSettings = true })
                 },
                 windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -146,9 +138,9 @@ fun CycleScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = cycleColor) {
+                SanoCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ClinicalPanelMark("cycle", cycleColor, size = 40.dp)
+                        AreaMark("cycle", cycleColor, size = 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -228,8 +220,6 @@ fun CycleScreen(
                         SanoPrimaryButton(
                             text = if (byDay[today] != null) "Edit today" else "Log today",
                             onClick = { editingDay = today },
-                            colors = listOf(cycleColor, cycleColor),
-                            contentColor = Color.White,
                             modifier = Modifier.weight(1f),
                             height = 46.dp,
                         )
@@ -243,7 +233,6 @@ fun CycleScreen(
                                             .copy(flow = FlowLevel.MEDIUM.key)
                                     )
                                 },
-                                accent = cycleColor,
                                 modifier = Modifier.weight(1f),
                                 height = 46.dp,
                             )
@@ -493,7 +482,6 @@ private fun CycleCalendarCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val ovulationPulse = if (isOvulation) rememberKairoPulse(periodMs = 2400, min = 0.88f, max = 1.12f, label = "ovu").value else 1f
     val cellShape = RoundedCornerShape(
         topStart = if (leftBridged) 3.dp else 14.dp,
         bottomStart = if (leftBridged) 3.dp else 14.dp,
@@ -501,13 +489,15 @@ private fun CycleCalendarCell(
         bottomEnd = if (rightBridged) 3.dp else 14.dp,
     )
     val bg = when {
-        flow != null -> cycleColor.copy(alpha = if (flow == FlowLevel.SPOTTING) 0.48f else 0.90f)
+        flow == FlowLevel.SPOTTING -> cycleColor.copy(alpha = 0.45f)
+        flow != null -> Hue.WOMEN.colors.fill
         isPredicted -> cycleColor.copy(alpha = 0.13f)
-        isFertile -> MaterialTheme.colorScheme.primary.copy(alpha = if (isOvulation) 0.24f * ovulationPulse else 0.13f)
+        isFertile -> MaterialTheme.colorScheme.primary.copy(alpha = if (isOvulation) 0.24f else 0.13f)
         else -> Color.Transparent
     }
     val textColor = when {
-        flow != null -> Color.White
+        flow == FlowLevel.SPOTTING -> MaterialTheme.colorScheme.onSurface
+        flow != null -> Hue.WOMEN.colors.onFill
         isToday || isOvulation -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -543,7 +533,7 @@ private fun CycleCalendarCell(
                             Modifier
                                 .size(4.dp)
                                 .clip(CircleShape)
-                                .background(if (flow != null) Color.White else MaterialTheme.colorScheme.onSurfaceVariant),
+                                .background(if (flow != null) textColor else MaterialTheme.colorScheme.onSurfaceVariant),
                         )
                     }
                 }
@@ -603,7 +593,6 @@ private fun CycleDaySheet(
                     text = level.label,
                     selected = flow == level,
                     accent = cycleColor,
-                    leadingDot = cycleColor.copy(alpha = 0.45f + level.ordinal * 0.18f),
                     onClick = { flow = if (flow == level) null else level },
                 )
             }
@@ -657,8 +646,6 @@ private fun CycleDaySheet(
         SanoPrimaryButton(
             text = "Save day",
             icon = Icons.Rounded.Check,
-            colors = listOf(cycleColor, cycleColor),
-            contentColor = Color.White,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 onSave(
@@ -720,7 +707,7 @@ private fun CycleSettingsDialog(
                         Text("Period reminder", style = MaterialTheme.typography.titleSmall)
                         Text("${s.periodReminderDaysBefore} days before estimated start", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = remind, onCheckedChange = { remind = it })
+                    SanoSwitch(checked = remind, onCheckedChange = { remind = it })
                 }
             }
         },

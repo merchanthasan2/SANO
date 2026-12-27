@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -174,17 +173,15 @@ fun LineChart(
             drawCircle(secondaryColor, 5.dp.toPx(), sp.last())
         }
         clipRect(right = clipRight) {
-            if (secondary.isEmpty()) drawPath(fillPath, Brush.verticalGradient(fillColors, startY = g.top, endY = g.bottom))
             if (pts.size > 1) drawPath(linePath, color, style = lineStroke)
             if (pts.size <= 40) pts.forEach { drawCircle(surface, 4.dp.toPx(), it); drawCircle(color, 2.5.dp.toPx(), it) }
         }
-        drawCircle(color.copy(alpha = 0.25f), 9.dp.toPx(), pts.last())
-        drawCircle(color, 5.dp.toPx(), pts.last())
+        drawCircle(color, 6.dp.toPx(), pts.last())
         // tooltip
         selected?.let { i ->
             val p = pts[i]
             drawLine(color.copy(alpha = 0.5f), Offset(p.x, g.top), Offset(p.x, g.bottom), strokeWidth = 1.dp.toPx())
-            drawCircle(Color.White, 6.dp.toPx(), p); drawCircle(color, 4.dp.toPx(), p)
+            drawCircle(surface, 6.dp.toPx(), p); drawCircle(color, 4.dp.toPx(), p)
             val tip = measurer.measure(tooltip?.invoke(i) ?: "${valueLabel(points[i].value)} · ${dateLabel(points[i].time)}", tipStyle)
             val w = tip.size.width + 20.dp.toPx(); val h = tip.size.height + 12.dp.toPx()
             val x = (p.x - w / 2).coerceIn(0f, size.width - w)
@@ -240,8 +237,7 @@ fun BarChart(
             drawRoundRect(track, Offset(left, top), Size(barW, bottom - top), CornerRadius(barW / 2))
             val h = (bottom - top) * (v / maxV) * grow.value
             if (h > 0.5f) {
-                val brush = Brush.verticalGradient(reversedColors, startY = bottom - h, endY = bottom)
-                drawRoundRect(brush, Offset(left, bottom - h), Size(barW, h), CornerRadius(barW / 2), alpha = if (i == selected) 1f else 0.6f)
+                drawRoundRect(colors.first(), Offset(left, bottom - h), Size(barW, h), CornerRadius(barW / 2), alpha = if (i == selected) 1f else 0.6f)
             }
             val l = measurer.measure(labels.getOrElse(i) { "" }, if (i == selected) selectedLabelStyle else labelStyle)
             drawText(l, topLeft = Offset(cx - l.size.width / 2f, size.height - l.size.height))

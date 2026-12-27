@@ -41,11 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.domain.FastingPlan
 import com.sano.fasting.domain.FastingPlans
@@ -53,9 +51,8 @@ import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.KairoCelebrationBurst
 import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.ProgressRing
 import com.sano.fasting.ui.components.sanoPress
@@ -85,7 +82,7 @@ fun PlanSheet(current: String, customHours: Int, onDismiss: () -> Unit, onSelect
                 Slider(value = hours, onValueChange = { hours = it }, valueRange = 12f..72f, steps = 59)
             }
             Spacer(Modifier.height(16.dp))
-            GradientButton("Use this plan", onClick = { onSelect(selected, hours.roundToInt()) }, modifier = Modifier.fillMaxWidth())
+            SanoPrimaryButton("Use this plan", onClick = { onSelect(selected, hours.roundToInt()) }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -114,7 +111,7 @@ fun PlanCard(p: FastingPlan, selected: Boolean, modifier: Modifier = Modifier, o
                 Box(Modifier.weight(p.eatHours / total).height(8.dp).background(Sano.extras.eatColors[0]))
             }
             Spacer(Modifier.height(8.dp))
-            Text(p.level.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(p.level, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (selected) {
                 Spacer(Modifier.height(6.dp))
                 Text(p.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -147,10 +144,7 @@ fun EndFastSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (reached) {
-                    KairoCelebrationBurst(trigger = true, modifier = Modifier.size(200.dp))
-                }
-                ProgressRing(pct, if (reached) Sano.extras.fastColors else Sano.extras.eatColors, Modifier.size(150.dp), strokeWidth = 12.dp, tickColor = Color.Transparent) {
+                ProgressRing(pct, if (reached) Sano.extras.fastColors else Sano.extras.eatColors, Modifier.size(150.dp), strokeWidth = 12.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(Format.duration(duration), style = MaterialTheme.typography.headlineSmall)
                         Text("${(pct * 100).roundToInt()}% of goal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,8 +204,8 @@ fun EndFastSheet(
                 placeholder = { Text("Energy, hunger, sleep…") }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, maxLines = 4,
             )
             Spacer(Modifier.height(18.dp))
-            GradientButton("Save fast", onClick = { onSave(end, mood, note) }, modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.CheckCircle, colors = if (reached) Sano.extras.fastColors else Sano.extras.eatColors)
+            SanoPrimaryButton("Save fast", onClick = { onSave(end, mood, note) }, modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.CheckCircle)
             TextButton(onClick = { confirmDiscard = true }) { Text("Discard this fast", color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(12.dp))
         }

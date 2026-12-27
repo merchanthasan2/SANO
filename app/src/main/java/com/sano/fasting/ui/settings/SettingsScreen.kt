@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,22 +24,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Bloodtype
-import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Folder
@@ -51,6 +44,8 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -66,20 +61,17 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -98,6 +90,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.BuildConfig
 import com.sano.fasting.backup.BackupFile
 import com.sano.fasting.backup.BackupManager
@@ -113,24 +106,25 @@ import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.notify.AlarmScheduler
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.BrandMark
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.KairoBrandCrest
 import com.sano.fasting.ui.components.LinearMeter
-import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.TextInputDialog
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.fast.PlanSheet
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.update.AppUpdater
 import com.sano.fasting.update.UpdateState
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private sealed interface Dialog {
     data class Text(val key: String) : Dialog
@@ -261,6 +255,7 @@ fun SettingsScreen(
                         "${reminders.count { it.enabled }} active · daily, weekly, monthly or yearly",
                     ) { openReminders() }
                     SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken, In 10 min and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    SwitchRow(Icons.Rounded.Medication, Hue.MEDICINES.tint, "Refill reminders", "When a counted medicine is running low", s.remindRefills) { v -> vm.updateSettings { it.copy(remindRefills = v) } }
                     if (s.remindMeds) SwitchRow(Icons.Rounded.Alarm, Brand.Teal, "Repeat until answered", "Every 10 minutes for up to an hour", s.repeatMedReminders) { v -> vm.updateSettings { it.copy(repeatMedReminders = v) } }
                     SwitchRow(
                         Icons.Rounded.EventAvailable,
@@ -370,9 +365,6 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.Brightness6, Brand.Amber, "Theme", when (s.themeMode) {
                         ThemeMode.SYSTEM -> "Match system"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"
                     }) { dialog = Dialog.Choice("theme") }
-                    if (Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Rounded.Colorize, Brand.Lilac, "Wallpaper colours", "Use Material You colours instead of VitaSync emerald", s.dynamicColor) { v ->
-                        vm.updateSettings { it.copy(dynamicColor = v) }
-                    }
                 }
             }
             item {
@@ -516,7 +508,6 @@ fun SettingsScreen(
                                         text = "Open releases",
                                         onClick = { AppUpdater.openExternalUrl(context, st.fallbackUrl ?: AppUpdater.fallbackPageUrl(s.updateSourceUrl)) },
                                         icon = Icons.Rounded.OpenInNew,
-                                        accent = Brand.Sky,
                                         height = 42.dp,
                                     )
                                 }
@@ -536,7 +527,6 @@ fun SettingsScreen(
                                         text = "Web",
                                         onClick = { AppUpdater.openExternalUrl(context, AppUpdater.fallbackPageUrl(s.updateSourceUrl)) },
                                         icon = Icons.Rounded.OpenInNew,
-                                        accent = Brand.Sky,
                                         height = 42.dp,
                                     )
                                 }
@@ -561,7 +551,7 @@ fun SettingsScreen(
             item {
                 Group("About") {
                     ListItem(
-                        leadingContent = { KairoBrandCrest(size = 38.dp, animated = true) },
+                        leadingContent = { BrandMark(size = 38.dp) },
                         headlineContent = { Text("VitaSync ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
                         supportingContent = { Text("Your health rhythm. Private on-device storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -762,7 +752,7 @@ private fun openAppNotificationSettings(context: Context) {
 @Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
         SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), content = content)
     }
@@ -788,7 +778,7 @@ private fun SwitchRow(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
         leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailingContent = { SanoSwitch(checked = checked, onCheckedChange = onChange) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickableRow { if (onClick != null) onClick() else onChange(!checked) },
     )

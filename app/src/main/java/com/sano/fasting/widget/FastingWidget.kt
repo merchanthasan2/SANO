@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.SweepGradient
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -170,23 +169,23 @@ class FastingWidget : GlanceAppWidget() {
     @Composable
     private fun Content(state: WidgetSummary, ring: Bitmap) {
         val white = ColorProvider(Color.White)
-        val emerald = Color(0xFF5AD0AE)
-        val emeraldProvider = ColorProvider(emerald)
-        val mintSoft = ColorProvider(Color(0xFFA2D7C6))
-        val amber = ColorProvider(Color(0xFFE09F4B))
-        val obsidian = Color(0xFF0E1715)
-        val obsidianTile = Color(0xFF1B2B27)
+        val marigold = Color(0xFFFFBE3D)
+        val marigoldText = ColorProvider(marigold)
+        val pale = ColorProvider(Color(0xFFC6D2DC))
+        val amber = ColorProvider(Color(0xFFFF9A52))
+        val ink = Color(0xFF1F3550)
+        val tile = Color(0xFF2B4F70)
         val titleColor = when {
-            state.fasting -> emeraldProvider
+            state.fasting -> marigoldText
             state.progress > 0f -> amber
-            else -> mintSoft
+            else -> pale
         }
 
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .cornerRadius(24.dp)
-                .background(obsidian)
+                .background(ink)
                 .clickable(actionStartActivity<MainActivity>())
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
@@ -208,9 +207,9 @@ class FastingWidget : GlanceAppWidget() {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "VITASYNC",
+                                "VitaSync",
                                 maxLines = 1,
-                                style = TextStyle(color = mintSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                style = TextStyle(color = pale, fontSize = 12.sp, fontWeight = FontWeight.Bold),
                             )
                             Spacer(GlanceModifier.width(6.dp))
                             Text(
@@ -243,26 +242,26 @@ class FastingWidget : GlanceAppWidget() {
                         Box(
                             modifier = GlanceModifier
                                 .cornerRadius(10.dp)
-                                .background(obsidianTile)
+                                .background(tile)
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 state.medsLabel,
                                 maxLines = 1,
-                                style = TextStyle(color = mintSoft, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                                style = TextStyle(color = pale, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             )
                         }
                         Spacer(GlanceModifier.width(6.dp))
                         Box(
                             modifier = GlanceModifier
                                 .cornerRadius(10.dp)
-                                .background(obsidianTile)
+                                .background(tile)
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 state.waterLabel,
                                 maxLines = 1,
-                                style = TextStyle(color = mintSoft, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                                style = TextStyle(color = pale, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             )
                         }
                     }
@@ -270,7 +269,7 @@ class FastingWidget : GlanceAppWidget() {
                     Box(
                         modifier = GlanceModifier
                             .cornerRadius(16.dp)
-                            .background(if (state.fasting) obsidianTile else emerald)
+                            .background(if (state.fasting) tile else marigold)
                             .clickable(actionRunCallback<ToggleFastCallback>())
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
@@ -278,7 +277,7 @@ class FastingWidget : GlanceAppWidget() {
                             state.button,
                             maxLines = 1,
                             style = TextStyle(
-                                color = if (state.fasting) white else ColorProvider(Color(0xFF052A20)),
+                                color = if (state.fasting) white else ColorProvider(Color(0xFF3A2500)),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -298,11 +297,9 @@ class FastingWidget : GlanceAppWidget() {
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = 0x26FFFFFF }
         canvas.drawArc(rect, 0f, 360f, false, track)
         if (progress > 0f) {
-            val colors = if (fasting) intArrayOf(0xFF0F6B57.toInt(), 0xFF5AD0AE.toInt(), 0xFFA2D7C6.toInt(), 0xFF0F6B57.toInt())
-            else intArrayOf(0xFFC87D1E.toInt(), 0xFFC94E3E.toInt(), 0xFFE09F4B.toInt(), 0xFFC87D1E.toInt())
             val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND
-                shader = SweepGradient(size / 2f, size / 2f, colors, null)
+                color = if (fasting) 0xFFFFBE3D.toInt() else 0xFFFF9A52.toInt()
             }
             canvas.save()
             canvas.rotate(-90f, size / 2f, size / 2f)

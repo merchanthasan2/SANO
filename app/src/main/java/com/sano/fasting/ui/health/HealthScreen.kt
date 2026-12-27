@@ -1,48 +1,33 @@
 package com.sano.fasting.ui.health
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,10 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,34 +49,43 @@ import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.durationMillis
-import com.sano.fasting.domain.AreaGroup
+import com.sano.fasting.domain.Care
+import com.sano.fasting.domain.CareTopic
 import com.sano.fasting.domain.CycleSummary
 import com.sano.fasting.domain.FastingStages
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.HealthArea
-import com.sano.fasting.domain.HealthProfile
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.Level
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.ClinicalPanelMark
+import com.sano.fasting.ui.care.hue
+import com.sano.fasting.ui.care.icon
+import com.sano.fasting.ui.components.AreaMark
 import com.sano.fasting.ui.components.ClinicalRangeGauge
+import com.sano.fasting.ui.components.ColourBlock
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoEmptyScene
+import com.sano.fasting.ui.components.PieceRow
+import com.sano.fasting.ui.components.Pieces
 import com.sano.fasting.ui.components.Pill
+import com.sano.fasting.ui.components.ReadingTile
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
-import com.sano.fasting.ui.components.VitalSparkCard
+import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.fast.rememberNow
+import com.sano.fasting.ui.home.TwoUp
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
+import com.sano.fasting.ui.theme.LocalSimpleMode
 import com.sano.fasting.ui.theme.Sano
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -108,11 +99,11 @@ sealed interface HealthSheet {
 }
 
 private enum class HealthCategory(val label: String) {
-    ALL("All Trackers"),
-    HORMONES("Hormones & Cycle"),
-    VITALS("Vitals"),
-    PANELS("Condition Panels"),
-    REPORTS("Check-ups & Reports"),
+    ALL("All"),
+    VITALS("Readings"),
+    PANELS("Lab tests"),
+    HORMONES("Cycle and hormones"),
+    REPORTS("Reports"),
 }
 
 /** Stable key for a marker's detail page: the catalog key, or "custom:<name>". */
@@ -133,7 +124,9 @@ fun HealthScreen(
     onRequestHandled: () -> Unit,
     openSetup: () -> Unit = {},
     openConnectedHealth: () -> Unit = {},
+    openCare: (CareTopic) -> Unit = {},
 ) {
+    val profile by vm.profile.collectAsStateWithLifecycle()
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     val vitals by vm.vitals.collectAsStateWithLifecycle()
     val labs by vm.labResults.collectAsStateWithLifecycle()
@@ -198,20 +191,26 @@ fun HealthScreen(
             }
         }
 
-        // Quick Add Row
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { QuickAdd("Blood pressure", HealthVisuals.vitalIcon(VitalType.BLOOD_PRESSURE), HealthVisuals.vitalColor(VitalType.BLOOD_PRESSURE)) { sheet = HealthSheet.Vital(VitalType.BLOOD_PRESSURE) } }
-                item { QuickAdd("Glucose", HealthVisuals.vitalIcon(VitalType.GLUCOSE), HealthVisuals.vitalColor(VitalType.GLUCOSE)) { sheet = HealthSheet.Vital(VitalType.GLUCOSE) } }
-                item { QuickAdd("Thyroid / Lab", Icons.Rounded.Science, Brand.Lilac) { sheet = HealthSheet.Lab(null) } }
-                item { QuickAdd("Period log", Icons.Rounded.CalendarMonth, Sano.extras.cycle) { openCycle() } }
-                item { QuickAdd("Report", Icons.Rounded.Description, Brand.Sky) { sheet = HealthSheet.Report(checkup = false) } }
+        if (category == HealthCategory.ALL) {
+            item { SectionTitle("Care for you") }
+            item {
+                val first = Care.relevant(profile)
+                val topics = first + (CareTopic.entries - first.toSet())
+                if (LocalDensity.current.fontScale >= 1.3f || LocalSimpleMode.current) Pieces(rows = topics.map { t -> { shape -> PieceRow(shape, t.title, t.subtitle, t.icon, t.hue, onClick = { openCare(t) }) } })
+                else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    topics.forEach { t ->
+                        ColourBlock(t.hue, Modifier.weight(1f).fillMaxHeight(), onClick = { openCare(t) }, contentPadding = PaddingValues(12.dp, 14.dp)) {
+                            VitaIcon(t.icon, t.hue, size = 52.dp, onFill = true)
+                            Text(t.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                }
             }
         }
 
         // Hormones & Reproductive Health (Period & Thyroid always easy to reach)
         if (category == HealthCategory.ALL || category == HealthCategory.HORMONES) {
-            item { SectionTitle("Hormones & Cycle") }
+            item { SectionTitle("Cycle and hormones") }
             item {
                 PeriodTrackerSummaryCard(
                     summary = cycleSummary,
@@ -235,7 +234,7 @@ fun HealthScreen(
 
         // Vitals & Intermittent Fasting
         if (category == HealthCategory.ALL || category == HealthCategory.VITALS) {
-            item { SectionTitle("Vitals") }
+            item { SectionTitle("Readings") }
             if (HealthArea.FASTING in tracked || activeFast != null) item {
                 FastingTrackerSummaryCard(
                     activeFast = activeFast,
@@ -252,28 +251,16 @@ fun HealthScreen(
                     VitalType.entries.filter { HealthArea.forVital(it) in tracked || vitals.any { v -> v.type == it.key } }
                         .ifEmpty { listOf(VitalType.BLOOD_PRESSURE, VitalType.GLUCOSE, VitalType.HEART_RATE, VitalType.SPO2) }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    shownVitals.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEachIndexed { idx, t ->
-                                val list = vitals.filter { it.type == t.key && HealthVisuals.isComparable(it) }.takeLast(10)
-                                val last = list.lastOrNull()
-                                val tint = HealthVisuals.vitalColor(t)
-                                VitalSparkCard(
-                                    title = t.short,
-                                    value = last?.let { HealthVisuals.value(it, units, gu) } ?: "—",
-                                    unit = if (last != null) HealthVisuals.unit(t, units, gu) else "",
-                                    series = list.map { it.value.toFloat() },
-                                    accent = tint,
-                                    statusLabel = last?.let { (HealthVisuals.assess(it)?.label ?: "") + " · " + Health.ago(it.time) } ?: "Tap to log",
-                                    modifier = Modifier.weight(1f).kairoEntrance(idx + 1),
-                                    onClick = { if (last != null) openVital(t) else sheet = HealthSheet.Vital(t) },
-                                )
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                TwoUp(shownVitals.map { t ->
+                    { m ->
+                        val list = vitals.filter { it.type == t.key && HealthVisuals.isComparable(it) }.takeLast(10)
+                        val last = list.lastOrNull()
+                        ReadingTile(
+                            t.short, HealthVisuals.vitalDrawing(t), HealthVisuals.vitalHue(t), last?.let { HealthVisuals.value(it, units, gu) }, HealthVisuals.unit(t, units, gu),
+                            last?.let { listOfNotNull(HealthVisuals.assess(it)?.label, Health.ago(it.time)).joinToString(", ") } ?: "Add a reading", m, list.map { it.value.toFloat() },
+                        ) { if (last != null) openVital(t) else sheet = HealthSheet.Vital(t) }
                     }
-                }
+                })
             }
         }
 
@@ -284,7 +271,7 @@ fun HealthScreen(
             }
             item {
                 SectionTitle(
-                    "Condition & Lab Panels",
+                    "Lab tests",
                     action = if (category == HealthCategory.ALL) (if (showAllPanels) "Focused" else "Show all") else null,
                     onAction = if (category == HealthCategory.ALL) { { showAllPanels = !showAllPanels } } else null,
                 )
@@ -325,7 +312,7 @@ fun HealthScreen(
                     onLogCheckup = { sheet = HealthSheet.Report(checkup = true) },
                 )
             }
-            item { SectionTitle("Reports & documents", action = "Add") { sheet = HealthSheet.Report(checkup = false) } }
+            item { SectionTitle("Reports", action = "Add") { sheet = HealthSheet.Report(checkup = false) } }
             if (reports.isEmpty()) {
                 item {
                     SanoCard(Modifier.fillMaxWidth()) {
@@ -375,13 +362,13 @@ private fun PeriodTrackerSummaryCard(
     onEnable: () -> Unit,
 ) {
     val cycleColor = Sano.extras.cycle
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp), accent = cycleColor) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ClinicalPanelMark("cycle", cycleColor, size = 40.dp)
+            AreaMark("cycle", cycleColor, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Period & Cycle", style = MaterialTheme.typography.titleMedium)
+                    Text("Period and cycle", style = MaterialTheme.typography.titleMedium)
                     summary.currentCycleDay?.let { day ->
                         Pill("Day $day", cycleColor)
                     }
@@ -398,7 +385,7 @@ private fun PeriodTrackerSummaryCard(
                         }
                         "$countdown (${summary.nextPeriodStart?.let { fmt.format(it) } ?: ""}) · ${summary.currentPhase?.label ?: ""}"
                     }
-                    else -> "Track period dates, flow, symptoms & ovulation predictions"
+                    else -> "Dates, flow and symptoms"
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
@@ -419,14 +406,14 @@ private fun FastingTrackerSummaryCard(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp), accent = Brand.Teal) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ClinicalPanelMark("fasting", Brand.Teal, size = 40.dp, animated = activeFast != null)
+            AreaMark("fasting", Hue.FASTING.tint, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Intermittent Fasting", style = MaterialTheme.typography.titleMedium)
-                    Pill(s.plan.title, Brand.Teal)
+                    Text("Fasting", style = MaterialTheme.typography.titleMedium)
+                    Pill(s.plan.title, Hue.FASTING.tint)
                 }
                 val desc = if (activeFast != null) {
                     val elapsed = activeFast.durationMillis(now)
@@ -443,7 +430,6 @@ private fun FastingTrackerSummaryCard(
                     text = "Start",
                     onClick = onToggle,
                     icon = Icons.Rounded.PlayArrow,
-                    accent = Brand.Teal,
                     height = 38.dp,
                 )
             } else {
@@ -470,10 +456,9 @@ private fun PanelOverviewCard(
     val flagged = ordered.count { Health.lab(it).level != Level.NORMAL }
     val markerNames = subtitleOverride ?: LabCatalog.inGroup(group).take(4).joinToString(" · ") { it.name }
 
-    val areaKey = HealthArea.forLabGroup(group).key
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(2), onClick = onClick, contentPadding = PaddingValues(15.dp), accent = color) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(2), onClick = onClick, contentPadding = PaddingValues(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ClinicalPanelMark(areaKey, color, size = 38.dp)
+            VitaIcon(HealthVisuals.groupDrawing(group), Hue.of(color)!!)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -491,7 +476,7 @@ private fun PanelOverviewCard(
                     Text(markerNames, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            SanoIconWell(Icons.Rounded.Add, "Log ${group.title}", onClick = onQuickAdd, tint = color)
+            SanoIconWell(Icons.Rounded.Add, "Log ${group.title}", onClick = onQuickAdd)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
 
@@ -543,7 +528,7 @@ private fun CheckupSummaryBanner(
 
     SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.HealthAndSafety, MaterialTheme.colorScheme.primary, size = 38.dp)
+            IconBadge(Icons.Rounded.HealthAndSafety, Hue.LABS.tint, size = 38.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -597,27 +582,10 @@ private fun CheckupSummaryBanner(
 }
 
 @Composable
-private fun QuickAdd(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
-    SanoChoicePill(
-        text = label,
-        selected = false,
-        icon = icon,
-        accent = tint,
-        leadingDot = tint,
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun AssessmentDot(color: Color?) {
-    if (color != null) Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-}
-
-@Composable
 fun ReportRow(r: ReportEntity, files: Int, results: Int, onClick: () -> Unit) {
     SanoCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(HealthVisuals.categoryIcon(r.category), Brand.Sky, size = 40.dp)
+            IconBadge(HealthVisuals.categoryIcon(r.category), Hue.LABS.tint, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(r.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

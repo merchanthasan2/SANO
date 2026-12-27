@@ -33,33 +33,33 @@ import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.Assessment
 import com.sano.fasting.domain.GlucoseContext
 import com.sano.fasting.domain.GlucoseUnit
-import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.Level
 import com.sano.fasting.domain.ReportCategories
 import com.sano.fasting.domain.VitalType
-import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 
 object HealthVisuals {
     /** Accent colour for a tracked area. */
     fun areaColor(area: com.sano.fasting.domain.HealthArea): Color = when (area) {
-        com.sano.fasting.domain.HealthArea.FASTING -> Brand.Mint
-        com.sano.fasting.domain.HealthArea.MEALS -> Brand.Amber
-        com.sano.fasting.domain.HealthArea.WATER -> Brand.Sky
-        com.sano.fasting.domain.HealthArea.WEIGHT -> Brand.Teal
-        com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Brand.Lime
-        com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Brand.Rose
-        com.sano.fasting.domain.HealthArea.GLUCOSE -> Brand.Coral
-        com.sano.fasting.domain.HealthArea.VITALS -> Color(0xFFFF7EB6)
-        com.sano.fasting.domain.HealthArea.KETONES -> Brand.Amber
-        com.sano.fasting.domain.HealthArea.THYROID -> Brand.Lilac
-        com.sano.fasting.domain.HealthArea.CHOLESTEROL -> Color(0xFFFF9E7A)
-        com.sano.fasting.domain.HealthArea.ORGANS -> Color(0xFF9AD0FF)
-        com.sano.fasting.domain.HealthArea.VITAMINS -> Color(0xFFD69E2E)
-        com.sano.fasting.domain.HealthArea.CYCLE -> Brand.Rose
-        com.sano.fasting.domain.HealthArea.MEDICINES -> Brand.Teal
-        com.sano.fasting.domain.HealthArea.CHECKUPS -> Brand.Sky
+        com.sano.fasting.domain.HealthArea.FASTING -> Hue.FASTING.tint
+        com.sano.fasting.domain.HealthArea.MEALS -> Hue.FOOD.tint
+        com.sano.fasting.domain.HealthArea.WATER -> Hue.WATER.tint
+        com.sano.fasting.domain.HealthArea.WEIGHT -> Hue.BODY.tint
+        com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Hue.BODY.tint
+        com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Hue.HEART.tint
+        com.sano.fasting.domain.HealthArea.GLUCOSE -> Hue.SUGAR.tint
+        com.sano.fasting.domain.HealthArea.VITALS -> Hue.HEART.tint
+        com.sano.fasting.domain.HealthArea.KETONES -> Hue.LABS.tint
+        com.sano.fasting.domain.HealthArea.THYROID -> Hue.LABS.tint
+        com.sano.fasting.domain.HealthArea.CHOLESTEROL -> Hue.LABS.tint
+        com.sano.fasting.domain.HealthArea.ORGANS -> Hue.LABS.tint
+        com.sano.fasting.domain.HealthArea.VITAMINS -> Hue.FOOD.tint
+        com.sano.fasting.domain.HealthArea.CYCLE -> Hue.WOMEN.tint
+        com.sano.fasting.domain.HealthArea.MEDICINES -> Hue.MEDICINES.tint
+        com.sano.fasting.domain.HealthArea.CHECKUPS -> Hue.LABS.tint
     }
 
     fun areaIcon(area: com.sano.fasting.domain.HealthArea): ImageVector = when (area) {
@@ -81,14 +81,14 @@ object HealthVisuals {
         com.sano.fasting.domain.HealthArea.CHECKUPS -> Icons.Rounded.EventAvailable
     }
 
-    val Critical = Color(0xFFFF5D6C)
+    val Critical = Hue.EMERGENCY.tint
 
     fun levelColor(level: Level): Color = when (level) {
-        Level.LOW -> Brand.Sky
-        Level.NORMAL -> Brand.Teal
-        Level.BORDERLINE -> Brand.Amber
-        Level.HIGH -> Brand.Coral
-        Level.CRITICAL -> Critical
+        Level.LOW -> Hue.WATER.tint
+        Level.NORMAL -> Hue.STEPS.tint
+        Level.BORDERLINE -> Hue.MEDICINES.tint
+        Level.HIGH -> Hue.FOOD.tint
+        Level.CRITICAL -> Hue.EMERGENCY.tint
     }
 
     fun vitalIcon(t: VitalType): ImageVector = when (t) {
@@ -100,13 +100,26 @@ object HealthVisuals {
         VitalType.TEMPERATURE -> Icons.Rounded.Thermostat
     }
 
+    /** Name of the app's own drawing for a reading. */
+    fun vitalDrawing(t: VitalType): String = when (t) {
+        VitalType.BLOOD_PRESSURE -> "heart_pressure"; VitalType.GLUCOSE -> "blood_sugar"; VitalType.HEART_RATE -> "pulse"
+        VitalType.SPO2 -> "oxygen"; VitalType.KETONES -> "lab"; VitalType.TEMPERATURE -> "temperature"
+    }
+
+    fun vitalHue(t: VitalType): Hue = Hue.of(vitalColor(t))!!
+
+    fun groupDrawing(g: LabGroup): String = when (g) {
+        LabGroup.DIABETES -> "blood_sugar"; LabGroup.THYROID -> "thyroid"; LabGroup.KIDNEY -> "kidney"; LabGroup.LIVER -> "liver"
+        LabGroup.VITAMINS -> "vitamins"; LabGroup.LIPIDS -> "pulse"; else -> "lab"
+    }
+
     fun vitalColor(t: VitalType): Color = when (t) {
-        VitalType.BLOOD_PRESSURE -> Brand.Rose
-        VitalType.GLUCOSE -> Brand.Amber
-        VitalType.HEART_RATE -> Brand.Coral
-        VitalType.SPO2 -> Brand.Sky
-        VitalType.KETONES -> Brand.Lilac
-        VitalType.TEMPERATURE -> Brand.Teal
+        VitalType.BLOOD_PRESSURE -> Hue.HEART.tint
+        VitalType.GLUCOSE -> Hue.SUGAR.tint
+        VitalType.HEART_RATE -> Hue.HEART.tint
+        VitalType.SPO2 -> Hue.WATER.tint
+        VitalType.KETONES -> Hue.LABS.tint
+        VitalType.TEMPERATURE -> Hue.FOOD.tint
     }
 
     fun groupIcon(g: LabGroup): ImageVector = when (g) {
@@ -122,15 +135,15 @@ object HealthVisuals {
     }
 
     fun groupColor(g: LabGroup): Color = when (g) {
-        LabGroup.DIABETES -> Brand.Amber
-        LabGroup.THYROID -> Brand.Lilac
-        LabGroup.LIPIDS -> Brand.Rose
-        LabGroup.KIDNEY -> Brand.Sky
-        LabGroup.LIVER -> Brand.Teal
-        LabGroup.BLOOD -> Brand.Coral
-        LabGroup.VITAMINS -> Color(0xFFE8C547)
-        LabGroup.INFLAMMATION -> Brand.Coral
-        LabGroup.OTHER -> Brand.MintSoft
+        LabGroup.DIABETES -> Hue.SUGAR.tint
+        LabGroup.THYROID -> Hue.LABS.tint
+        LabGroup.LIPIDS -> Hue.LABS.tint
+        LabGroup.KIDNEY -> Hue.LABS.tint
+        LabGroup.LIVER -> Hue.LABS.tint
+        LabGroup.BLOOD -> Hue.HEART.tint
+        LabGroup.VITAMINS -> Hue.FOOD.tint
+        LabGroup.INFLAMMATION -> Hue.FOOD.tint
+        LabGroup.OTHER -> Hue.LABS.tint
     }
 
     fun categoryIcon(category: String): ImageVector = when (category) {

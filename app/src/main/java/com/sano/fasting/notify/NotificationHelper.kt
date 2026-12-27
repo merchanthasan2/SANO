@@ -41,7 +41,7 @@ object NotificationHelper {
     private const val ID_FAMILY = 4102
     const val ID_HEALTH = 40
 
-    private const val BRAND_COLOR = 0xFF1E4038.toInt()
+    private const val BRAND_COLOR = 0xFF1F3550.toInt()
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)

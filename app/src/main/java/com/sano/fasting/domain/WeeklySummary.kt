@@ -47,7 +47,8 @@ object WeeklySummary {
             }
             week.filter { it.type == VitalType.GLUCOSE.key }.takeIf { it.isNotEmpty() }?.let { l ->
                 val lo = Health.glucose(l.minOf { it.value }, s.glucoseUnit, withUnit = false)
-                add("Blood sugar: $lo to ${Health.glucose(l.maxOf { it.value }, s.glucoseUnit)} from ${count(l.size, "reading")}")
+                val hi = Health.glucose(l.maxOf { it.value }, s.glucoseUnit)
+                add("Blood sugar: ${if (l.size == 1) hi else "$lo to $hi"} from ${count(l.size, "reading")}")
             }
             d.weights.filter { it.time < to }.maxByOrNull { it.time }?.takeIf { it.time >= from }?.let { add("Weight: ${Format.weight(it.kg, s.unitSystem)}") }
         })

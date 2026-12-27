@@ -29,8 +29,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.sano.fasting.ui.components.ChoiceChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,7 +61,7 @@ import com.sano.fasting.domain.ReportCategories
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.DecimalField
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.journal.TimeButton
@@ -149,9 +148,8 @@ fun ReportSheet(
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportCategories.all.forEach { c ->
-                FilterChip(
+                ChoiceChip(
                     selected = category == c, onClick = { category = c; if (title.isBlank() || title in ReportCategories.all) title = c }, label = { Text(c) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                 )
             }
         }
@@ -250,7 +248,7 @@ fun ReportSheet(
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, minLines = 2,
         )
         val canSave = title.isNotBlank() && importing == 0
-        GradientButton("Save report", icon = Icons.Rounded.Check, enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = {
+        SanoPrimaryButton("Save report", icon = Icons.Rounded.Check, enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = {
             val results = LabCatalog.markers.mapNotNull { m ->
                 parseDecimal(values[m.key] ?: "")?.takeIf { it >= 0 }?.let { v ->
                     val previous = catalogResults.firstOrNull { it.marker == m.key }

@@ -2,7 +2,6 @@ package com.sano.fasting.ui.meds
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -19,8 +18,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.sano.fasting.ui.components.ChoiceChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,7 +41,7 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.ReminderKind
 import com.sano.fasting.domain.ReminderPresets
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.health.DeleteButton
 import com.sano.fasting.ui.journal.SheetScaffold
@@ -70,11 +68,10 @@ fun CadenceControls(
     Text("Repeat", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { c ->
-            FilterChip(
+            ChoiceChip(
                 selected = cadence == c,
                 onClick = { onCadenceChange(c) },
                 label = { Text(c.label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
             )
         }
     }
@@ -86,14 +83,13 @@ fun CadenceControls(
                 DayOfWeek.entries.forEach { dow ->
                     val iso = dow.value
                     val selected = iso in daysOfWeek
-                    FilterChip(
+                    ChoiceChip(
                         selected = selected,
                         onClick = {
                             val next = if (selected && daysOfWeek.size > 1) daysOfWeek - iso else daysOfWeek + iso
                             onDaysChange(next)
                         },
                         label = { Text(dow.getDisplayName(TextStyle.SHORT, Locale.getDefault())) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                     )
                 }
             }
@@ -105,11 +101,10 @@ fun CadenceControls(
             Text(if (cadence == ReminderCadence.YEARLY) "Month" else "Starting month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Month.entries.forEach { m ->
-                    FilterChip(
+                    ChoiceChip(
                         selected = monthOfYear == m.value,
                         onClick = { onMonthChange(m.value) },
                         label = { Text(m.getDisplayName(TextStyle.SHORT, Locale.getDefault())) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                     )
                 }
             }
@@ -180,7 +175,7 @@ fun ReminderSheet(
             Text("Quick templates", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReminderPresets.all.forEach { p ->
-                    FilterChip(
+                    ChoiceChip(
                         selected = title == p.title,
                         onClick = {
                             title = p.title
@@ -209,11 +204,10 @@ fun ReminderSheet(
         Text("Category", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReminderKind.entries.forEach { k ->
-                FilterChip(
+                ChoiceChip(
                     selected = kind == k,
                     onClick = { kind = k },
                     label = { Text(k.label) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                 )
             }
         }
@@ -262,7 +256,7 @@ fun ReminderSheet(
             }
         }
 
-        GradientButton(
+        SanoPrimaryButton(
             "Save reminder",
             icon = Icons.Rounded.Check,
             enabled = title.isNotBlank(),

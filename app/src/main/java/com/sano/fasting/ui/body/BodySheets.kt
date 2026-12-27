@@ -31,7 +31,7 @@ import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.DecimalField
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.journal.TimeButton
@@ -77,7 +77,7 @@ fun WeightSheet(lastKg: Double?, units: UnitSystem, onDismiss: () -> Unit, onSav
             value = note, onValueChange = { note = it }, label = { Text("Note (optional)") },
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, singleLine = true,
         )
-        GradientButton("Save weight", icon = Icons.Rounded.Check, enabled = valid, modifier = Modifier.fillMaxWidth(), onClick = {
+        SanoPrimaryButton("Save weight", icon = Icons.Rounded.Check, enabled = valid, modifier = Modifier.fillMaxWidth(), onClick = {
             onSave(WeightEntity(time = time, kg = Format.weightToKg(value!!, units), note = note.trim().ifEmpty { null }))
         })
     }
@@ -124,7 +124,7 @@ fun MeasurementSheet(last: MeasurementEntity?, units: UnitSystem, onDismiss: () 
         }
         TimeButton("Date", time, { pick = true }, Modifier.fillMaxWidth())
         val any = listOf(waist, hips, chest, arm, thigh, neck, fat).any { parseDecimal(it) != null }
-        GradientButton("Save measurements", icon = Icons.Rounded.Check, enabled = any, modifier = Modifier.fillMaxWidth(), onClick = {
+        SanoPrimaryButton("Save measurements", icon = Icons.Rounded.Check, enabled = any, modifier = Modifier.fillMaxWidth(), onClick = {
             onSave(
                 MeasurementEntity(
                     time = time, waistCm = cm(waist), hipsCm = cm(hips), chestCm = cm(chest), armCm = cm(arm),

@@ -3,7 +3,6 @@ package com.sano.fasting.ui.health
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,15 +47,13 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.sano.fasting.ui.components.SanoSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -95,9 +92,8 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.HeroCard
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.KairoBrandCrest
+import com.sano.fasting.ui.components.BrandMark
 import com.sano.fasting.ui.components.KairoRollingText
-import com.sano.fasting.ui.components.KairoSyncConduit
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
@@ -214,26 +210,22 @@ fun ConnectedHealthScreen(
             item {
                 HeroCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        KairoBrandCrest(size = 44.dp, animated = true)
-                        KairoSyncConduit(
-                            syncing = syncing || hasAnyGranted,
-                            accent = Brand.Mint,
-                            modifier = Modifier.weight(1f).height(20.dp).padding(horizontal = 10.dp),
-                        )
+                        BrandMark(size = 44.dp)
+                        Spacer(Modifier.weight(1f))
                         IconBadge(Icons.Rounded.HealthAndSafety, Brand.Mint, size = 44.dp)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Health Connect & Wearables", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("Health Connect & Wearables", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Health Connect, heart rate bands and file imports",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Brand.MintSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "Sync weight, hydration, meals, and heart rate via Health Connect, stream live Bluetooth HR from WHOOP, Polar, Garmin or Watch broadcasts, or import Samsung, WHOOP, Oura, Garmin and Fitbit exports.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Brand.MintSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(14.dp))
                     when (sdkStatus) {
@@ -270,9 +262,8 @@ fun ConnectedHealthScreen(
                                     OutlinedButton(
                                         onClick = { permLauncher.launch(neededPermissions) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                                     ) {
-                                        Text("Grant $missingCount remaining permission${if (missingCount == 1) "" else "s"}", color = Color.White)
+                                        Text("Grant $missingCount remaining permission${if (missingCount == 1) "" else "s"}")
                                     }
                                 }
                             }
@@ -293,7 +284,7 @@ fun ConnectedHealthScreen(
                             Text(
                                 "Requires Android 9+ with Health Connect. You can still import Samsung Health exports below.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Brand.MintSoft,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -302,12 +293,12 @@ fun ConnectedHealthScreen(
                         Text(
                             "Last synced: ${Format.dayTime(s.lastHealthSyncAt)}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Brand.MintSoft,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     lastReport?.let { r ->
                         Spacer(Modifier.height(4.dp))
-                        Text(r.summaryText(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                        Text(r.summaryText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -737,7 +728,6 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                         SanoTonalButton(
                             text = "Save avg (${bleState.avgBpm} bpm)",
                             onClick = { vm.saveBleHeartRate(useAverage = true) },
-                            accent = Brand.Teal,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -776,7 +766,6 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                         SanoTonalButton(
                             text = "Stop scan",
                             onClick = { vm.stopBleScan() },
-                            accent = Brand.Rose,
                             icon = Icons.Rounded.BluetoothSearching,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -961,7 +950,7 @@ private fun categoryTint(cat: HealthSyncCategory): Color = when (cat) {
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column {
         Text(
-            title.uppercase(),
+            title,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
@@ -1002,7 +991,7 @@ private fun SwitchRow(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
         leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailingContent = { SanoSwitch(checked = checked, onCheckedChange = onChange) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onChange(!checked) },
     )

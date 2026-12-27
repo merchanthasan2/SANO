@@ -436,24 +436,6 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             .forEach { repo.saveCycleEntry(CycleEntryEntity(epochDay = it.toEpochDay(), flow = "medium")) }
     }
 
-    fun completeOnboarding(
-        s: UserSettings,
-        currentWeightKg: Double?,
-        lastPeriodStart: LocalDate? = null,
-    ) = viewModelScope.launch(Dispatchers.IO) {
-        c.settings.update {
-            s.copy(
-                onboardingDone = true,
-                healthSetupDone = true,
-                startWeightKg = currentWeightKg ?: s.startWeightKg,
-            )
-        }
-        if (currentWeightKg != null) {
-            repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = currentWeightKg))
-        }
-        if (lastPeriodStart != null) savePeriod(lastPeriodStart, s.periodLengthDays)
-    }
-
     // ---- Backup ----
     val backups get() = c.backups
 

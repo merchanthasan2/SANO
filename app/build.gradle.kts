@@ -78,6 +78,7 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxParallelForks = 3 }
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }

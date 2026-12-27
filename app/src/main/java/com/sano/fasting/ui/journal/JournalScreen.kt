@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Restaurant
@@ -32,10 +30,8 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,12 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.MealEntity
@@ -64,13 +58,14 @@ import com.sano.fasting.domain.Stats
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.SheetRequest
 import com.sano.fasting.ui.Visuals
-import com.sano.fasting.ui.components.MealQualityVectorMark
-import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.MealQualityVectorMark
+import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.Sano
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -230,7 +225,7 @@ private fun CalendarCard(
     onSelect: (LocalDate) -> Unit,
 ) {
     val today = LocalDate.now()
-    val fast = Sano.extras.fastColors
+    val goal = Hue.FASTING.colors
     val partial = Sano.extras.warning
     SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -266,7 +261,7 @@ private fun CalendarCard(
                             val future = date.isAfter(today)
                             Box(
                                 Modifier.fillMaxSize().clip(CircleShape)
-                                    .then(if (isGoal) Modifier.background(Brush.linearGradient(fast)) else Modifier)
+                                    .then(if (isGoal) Modifier.background(goal.fill) else Modifier)
                                     .then(if (isPartial) Modifier.border(2.dp, partial, CircleShape) else Modifier)
                                     .then(if (isSel) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
                                     .clickable(enabled = !future) { onSelect(date) },
@@ -275,16 +270,16 @@ private fun CalendarCard(
                                 Text(
                                     "${idx + 1}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (date == today) FontWeight.ExtraBold else FontWeight.Medium,
+                                    fontWeight = if (date == today) FontWeight.Bold else FontWeight.Medium,
                                     color = when {
-                                        isGoal -> Color(0xFF0B201A)
+                                        isGoal -> goal.onFill
                                         future -> MaterialTheme.colorScheme.outline
                                         else -> MaterialTheme.colorScheme.onSurface
                                     },
                                 )
                                 if (date in mealDays) Box(
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(4.dp).clip(CircleShape)
-                                        .background(if (isGoal) Color(0xFF0B201A) else Brand.Amber)
+                                        .background(if (isGoal) goal.onFill else Hue.FOOD.colors.ink)
                                 )
                             }
                         }
@@ -293,17 +288,17 @@ private fun CalendarCard(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 8.dp, start = 6.dp)) {
-            Legend(Brush.linearGradient(fast), "Goal met")
+            Legend(goal.fill, "Goal met")
             LegendRing(partial, "Partial")
-            Legend(Brush.linearGradient(listOf(Brand.Amber, Brand.Amber)), "Meal logged", dot = true)
+            Legend(Hue.FOOD.colors.fill, "Meal logged", dot = true)
         }
     }
 }
 
 @Composable
-private fun Legend(brush: Brush, label: String, dot: Boolean = false) {
+private fun Legend(color: Color, label: String, dot: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(if (dot) 6.dp else 12.dp).clip(CircleShape).background(brush))
+        Box(Modifier.size(if (dot) 6.dp else 12.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

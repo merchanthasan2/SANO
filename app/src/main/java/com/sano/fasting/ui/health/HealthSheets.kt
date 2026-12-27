@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -23,25 +24,17 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
-import com.sano.fasting.domain.CadenceSchedule
-import com.sano.fasting.domain.DayBucket
-import com.sano.fasting.domain.ReminderCadence
-import com.sano.fasting.ui.meds.CadenceControls
-import androidx.compose.runtime.mutableIntStateOf
-import java.time.LocalDate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,13 +42,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.UnitSystem
 import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.Assessment
+import com.sano.fasting.domain.CadenceSchedule
+import com.sano.fasting.domain.DayBucket
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.GlucoseContext
 import com.sano.fasting.domain.GlucoseUnit
@@ -64,15 +61,21 @@ import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.LabMarker
+import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.VitalType
+import com.sano.fasting.ui.care.amount
+import com.sano.fasting.ui.components.ChoiceChip
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.DecimalField
-import com.sano.fasting.ui.components.GradientButton
 import com.sano.fasting.ui.components.Pill
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.journal.TimeButton
+import com.sano.fasting.ui.meds.CadenceControls
+import java.time.LocalDate
 import java.util.Locale
 
 private fun plain(v: Double, decimals: Int) = when (decimals) {
@@ -178,9 +181,8 @@ fun VitalSheet(
                 DecimalField(main, { main = it }, "Glucose", Modifier.fillMaxWidth(), unit, integer = glucoseUnit == GlucoseUnit.MG_DL)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlucoseContext.entries.forEach { c ->
-                        FilterChip(
+                        ChoiceChip(
                             selected = context == c, onClick = { context = c }, label = { Text(c.label) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                         )
                     }
                 }
@@ -202,7 +204,7 @@ fun VitalSheet(
             placeholder = { Text(if (type == VitalType.BLOOD_PRESSURE) "e.g. left arm, after coffee" else "e.g. after a walk") },
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, singleLine = true,
         )
-        GradientButton("Save reading", icon = Icons.Rounded.Check, enabled = draft != null, modifier = Modifier.fillMaxWidth(), onClick = { draft?.let(onSave) })
+        SanoPrimaryButton("Save reading", icon = Icons.Rounded.Check, enabled = draft != null, modifier = Modifier.fillMaxWidth(), onClick = { draft?.let(onSave) })
         if (initial != null && onDelete != null) DeleteButton("Delete reading") { onDelete(initial) }
     }
     if (pick) DateTimePickerDialog(time, "Reading time", onDismiss = { pick = false }) { time = it; pick = false }
@@ -305,7 +307,7 @@ fun LabResultSheet(
             value = note, onValueChange = { note = it }, label = { Text("Note (optional)") },
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, singleLine = true,
         )
-        GradientButton("Save result", icon = Icons.Rounded.Check, enabled = draft != null, modifier = Modifier.fillMaxWidth(), onClick = { draft?.let(onSave) })
+        SanoPrimaryButton("Save result", icon = Icons.Rounded.Check, enabled = draft != null, modifier = Modifier.fillMaxWidth(), onClick = { draft?.let(onSave) })
         if (initial != null && onDelete != null) DeleteButton("Delete result") { onDelete(initial) }
     }
     if (picking) MarkerPickerDialog(onDismiss = { picking = false; if (choice == null) onDismiss() }) { picked ->
@@ -397,6 +399,8 @@ fun MedicationSheet(
     var remind by remember { mutableStateOf(initial?.remind ?: true) }
     var active by remember { mutableStateOf(initial?.active ?: true) }
     var addTime by remember { mutableStateOf(false) }
+    var stock by remember { mutableStateOf(initial?.stock?.let(::amount).orEmpty()) }
+    var perDose by remember { mutableStateOf(initial?.perDose?.let(::amount) ?: "1") }
 
     fun buildDraft(): MedicationEntity {
         val cleanTimes = if (cadence == ReminderCadence.AS_NEEDED) emptyList() else times.toList()
@@ -412,6 +416,8 @@ fun MedicationSheet(
             daysOfWeek = CadenceSchedule.daysOfWeekCsv(daysOfWeek),
             dayOfMonth = dayOfMonth,
             monthOfYear = monthOfYear,
+            stock = parseDecimal(stock)?.coerceAtLeast(0.0),
+            perDose = parseDecimal(perDose)?.takeIf { it > 0 } ?: 1.0,
         )
     }
 
@@ -428,9 +434,8 @@ fun MedicationSheet(
         Text("For", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             purposes.forEach { p ->
-                FilterChip(
+                ChoiceChip(
                     selected = purpose == p, onClick = { purpose = if (purpose == p) "" else p }, label = { Text(p) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                 )
             }
         }
@@ -453,14 +458,13 @@ fun MedicationSheet(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DayBucket.entries.forEach { bucket ->
                     val hasSlot = times.any { DayBucket.forMinute(it) == bucket }
-                    FilterChip(
+                    ChoiceChip(
                         selected = hasSlot,
                         onClick = {
                             if (hasSlot) times.removeAll { DayBucket.forMinute(it) == bucket }
                             else if (bucket.defaultMinute !in times) times.add(bucket.defaultMinute)
                         },
                         label = { Text("${bucket.title} (${Format.minuteOfDay(bucket.defaultMinute)})") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                     )
                 }
             }
@@ -480,9 +484,17 @@ fun MedicationSheet(
         Text("Instructions", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             instructionChips.forEach { i ->
-                FilterChip(selected = instructions == i, onClick = { instructions = if (instructions == i) "" else i }, label = { Text(i) })
+                ChoiceChip(selected = instructions == i, onClick = { instructions = if (instructions == i) "" else i }, label = { Text(i) })
             }
         }
+        Text("Warn me before it runs out", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(stock, { stock = it.take(6) }, Modifier.weight(1f), label = { Text("Left at home") }, singleLine = true, shape = MaterialTheme.shapes.medium,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(perDose, { perDose = it.take(5) }, Modifier.weight(1f), label = { Text("Used each time") }, singleLine = true, shape = MaterialTheme.shapes.medium,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        }
+        Text("Count tablets, ml or puffs. Leave it empty if you don't want to count.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchLine("Remind me", "At each dose time, repeated until you answer", remind) { remind = it }
         if (initial != null) SwitchLine("Currently taking", "Turn off to keep the history but stop scheduling doses", active) { active = it }
         if (onTestReminder != null && name.isNotBlank() && times.isNotEmpty()) {
@@ -494,7 +506,7 @@ fun MedicationSheet(
                 Text("Send a test reminder")
             }
         }
-        GradientButton(
+        SanoPrimaryButton(
             "Save medicine",
             icon = Icons.Rounded.Check,
             enabled = name.isNotBlank() && (cadence == ReminderCadence.AS_NEEDED || times.isNotEmpty()),
@@ -510,11 +522,11 @@ fun MedicationSheet(
 
 @Composable
 fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        SanoSwitch(checked, null)
     }
 }

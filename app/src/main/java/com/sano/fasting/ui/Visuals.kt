@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.sano.fasting.domain.BadgeIcon
 import com.sano.fasting.domain.StageKind
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 
 object Visuals {
     fun stageIcon(kind: StageKind): ImageVector = when (kind) {
@@ -67,10 +68,10 @@ object Visuals {
         BadgeIcon.FIRST -> Brand.Mint
         BadgeIcon.FLAME -> Brand.Coral
         BadgeIcon.TROPHY -> Brand.Amber
-        BadgeIcon.CLOCK -> Brand.Sky
-        BadgeIcon.MOON -> Brand.Lilac
+        BadgeIcon.CLOCK -> Hue.FASTING.tint
+        BadgeIcon.MOON -> Hue.FASTING.tint
         BadgeIcon.STAR -> Brand.Amber
-        BadgeIcon.SCALE -> Brand.Teal
+        BadgeIcon.SCALE -> Hue.BODY.tint
         BadgeIcon.TARGET -> Brand.Rose
         BadgeIcon.DROP -> Brand.Sky
         BadgeIcon.BOLT -> Brand.Lime
@@ -85,12 +86,7 @@ object Visuals {
         else -> Icons.Rounded.Cookie
     }
 
-    fun mealColor(type: String): Color = when (type) {
-        "Breakfast" -> Brand.Amber
-        "Lunch" -> Brand.Mint
-        "Dinner" -> Brand.Lilac
-        else -> Brand.Rose
-    }
+    fun mealColor(type: String): Color = Hue.FOOD.tint
 
     val moodLabels = listOf("Tough", "Meh", "Okay", "Good", "Amazing")
     val qualityLabels = listOf("Nourishing", "Balanced", "Indulgent")

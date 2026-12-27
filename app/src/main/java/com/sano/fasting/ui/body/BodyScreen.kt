@@ -24,11 +24,7 @@ import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +47,8 @@ import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.SheetRequest
+import com.sano.fasting.ui.components.AreaMark
 import com.sano.fasting.ui.components.ChartPoint
-import com.sano.fasting.ui.components.ClinicalPanelMark
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.KairoEmptyScene
 import com.sano.fasting.ui.components.KairoRollingText
@@ -69,8 +64,7 @@ import com.sano.fasting.ui.components.TextInputDialog
 import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.theme.Brand
-import com.sano.fasting.ui.theme.KairoMetrics
-import com.sano.fasting.ui.theme.Sano
+import com.sano.fasting.ui.theme.Hue
 import java.util.Locale
 import kotlin.math.abs
 
@@ -122,11 +116,11 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
             }
         }
         item {
-            SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), accent = MaterialTheme.colorScheme.primary) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(1)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ClinicalPanelMark("weight", MaterialTheme.colorScheme.primary, size = 34.dp)
+                    AreaMark("weight", MaterialTheme.colorScheme.primary, size = 34.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("CURRENT WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Current weight", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -142,7 +136,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                         Text(
                             "${Format.weightDelta(d, units)} since start",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (d <= 0) Sano.extras.success else Sano.extras.warning,
+                            color = if (d <= 0) Hue.STEPS.colors.ink else Hue.MEDICINES.colors.ink,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
@@ -191,7 +185,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.kairoEntrance(2)) {
                 SanoPrimaryButton("Log weight", onClick = { logWeight = true }, icon = Icons.Rounded.MonitorWeight, modifier = Modifier.weight(1f))
-                SanoTonalButton("Measure", onClick = { logMeasure = true }, icon = Icons.Rounded.Straighten, accent = Brand.Lilac, modifier = Modifier.weight(1f), height = 50.dp)
+                SanoTonalButton("Measure", onClick = { logMeasure = true }, icon = Icons.Rounded.Straighten, modifier = Modifier.weight(1f), height = 56.dp)
             }
         }
         item {
@@ -236,7 +230,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                     Text(
                         "${if (change <= 0) "▼" else "▲"} ${String.format(Locale.getDefault(), "%.1f", abs(change))} $unit over this period",
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (change <= 0) Sano.extras.success else Sano.extras.warning,
+                        color = if (change <= 0) Hue.STEPS.colors.ink else Hue.MEDICINES.colors.ink,
                     )
                 }
             }
@@ -256,9 +250,9 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                         if (prev != null) {
                             val d = w.kg - prev.kg
                             Text(Format.weightDelta(d, units), style = MaterialTheme.typography.labelLarge,
-                                color = if (d <= 0) Sano.extras.success else Sano.extras.warning)
+                                color = if (d <= 0) Hue.STEPS.colors.ink else Hue.MEDICINES.colors.ink)
                         }
-                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteWeight = w }, tint = MaterialTheme.colorScheme.outline)
+                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteWeight = w })
                     }
                 }
             }
@@ -277,7 +271,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteMeasure = m }, tint = MaterialTheme.colorScheme.outline)
+                        SanoIconWell(Icons.Rounded.Delete, "Delete", onClick = { deleteMeasure = m })
                     }
                 }
             }
@@ -356,7 +350,7 @@ private fun MeasurementGrid(list: List<MeasurementEntity>, units: com.sano.fasti
                             val txt = if (m.isPercent) String.format(Locale.getDefault(), "%+.1f%%", d)
                             else (if (d > 0) "+" else "") + Format.length(d, units)
                             Text(txt, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                                color = if (d <= 0) Sano.extras.success else Sano.extras.warning)
+                                color = if (d <= 0) Hue.STEPS.colors.ink else Hue.MEDICINES.colors.ink)
                         } else Text(" ", style = MaterialTheme.typography.labelMedium)
                     }
                 }

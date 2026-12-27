@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,11 +42,9 @@ import com.sano.fasting.domain.FastingPlans
 import com.sano.fasting.domain.Format
 import com.sano.fasting.ui.Visuals
 import com.sano.fasting.ui.components.DateTimePickerDialog
-import com.sano.fasting.ui.components.MealQualityVectorMark
-import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.DecimalField
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.SegmentedChoice
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -106,7 +103,6 @@ fun MealSheet(initial: MealEntity?, defaultTime: Long, onDismiss: () -> Unit, on
                     text = l,
                     selected = sel,
                     accent = tone,
-                    leadingDot = tone,
                     onClick = { quality = if (sel) null else i + 1 },
                 )
             }
@@ -116,7 +112,7 @@ fun MealSheet(initial: MealEntity?, defaultTime: Long, onDismiss: () -> Unit, on
             value = note, onValueChange = { note = it }, label = { Text("Notes (optional)") },
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, maxLines = 3,
         )
-        GradientButton("Save meal", icon = Icons.Rounded.Check, modifier = Modifier.fillMaxWidth(), onClick = {
+        SanoPrimaryButton("Save meal", icon = Icons.Rounded.Check, modifier = Modifier.fillMaxWidth(), onClick = {
             onSave(
                 MealEntity(
                     id = initial?.id ?: 0, time = time, type = type, description = desc.trim(),
@@ -181,7 +177,6 @@ fun FastEditSheet(
                     text = label,
                     selected = sel,
                     accent = Visuals.moodColor(i),
-                    leadingDot = Visuals.moodColor(i),
                     onClick = { mood = if (sel) null else i },
                 )
             }
@@ -190,7 +185,7 @@ fun FastEditSheet(
             value = note, onValueChange = { note = it }, label = { Text("Notes (optional)") },
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, maxLines = 3,
         )
-        GradientButton("Save fast", icon = Icons.Rounded.Check, enabled = valid, modifier = Modifier.fillMaxWidth(), onClick = {
+        SanoPrimaryButton("Save fast", icon = Icons.Rounded.Check, enabled = valid, modifier = Modifier.fillMaxWidth(), onClick = {
             val g = goal.roundToInt()
             val plan = FastingPlans.presets.firstOrNull { it.fastHours == g }?.id ?: "custom"
             onSave(

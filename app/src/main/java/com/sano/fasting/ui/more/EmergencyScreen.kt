@@ -28,9 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.EmergencyCardEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.GradientButton
-import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.journal.SheetScaffold
 
@@ -99,7 +98,7 @@ private fun EditSheet(initial: EmergencyCardEntity, onDismiss: () -> Unit, onSav
         Input("Second contact", c.contact2Name) { c = c.copy(contact2Name = it) }
         Input("Second contact's phone", c.contact2Phone, phone = true) { c = c.copy(contact2Phone = it) }
         Input("Anything else helpers should know", c.notes) { c = c.copy(notes = it) }
-        GradientButton("Save", onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth())
+        SanoPrimaryButton("Save", onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth())
     }
 }
 

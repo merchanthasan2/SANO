@@ -5,15 +5,11 @@ import android.app.AlarmManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onFirst
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
@@ -31,6 +27,7 @@ import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.ui.share.ShareCard
 import com.sano.fasting.ui.share.ShareItem
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -104,39 +101,88 @@ class ScreensTest {
 
     private val ready = UserSettings(onboardingDone = true, healthSetupDone = true, name = "Asha", themeMode = ThemeMode.LIGHT)
 
+    private fun back() { activity.onBackPressedDispatcher.onBackPressed(); settle() }
+
     @Test
-    @Config(qualifiers = "w400dp-h1900dp-xhdpi")
+    @Config(qualifiers = "w400dp-h2100dp-xhdpi")
     fun fourTabsOpenAndLookRight() {
-        open(ready)
+        open(ready.copy(trackedAreas = HealthArea.entries.map { it.key }))
         shot("today_light")
         for ((tab, name) in listOf("Medicines" to "medicines", "Health" to "health", "More" to "more")) { tap(tab, last = true); shot("${name}_light") }
-        for ((row, name) in listOf("Emergency card" to "emergency", "Share my progress" to "share", "Weight and measurements" to "body", "Trends" to "trends", "Fasting" to "fasting", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
-            tap("More", last = true); tap(row); shot("${name}_light")
-            activity.onBackPressedDispatcher.onBackPressed(); settle()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1500dp-xhdpi")
+    fun pagesUnderMoreOpen() {
+        open(ready)
+        for ((row, name) in listOf("Emergency card" to "emergency", "Weekly summary" to "summary", "Weight and measurements" to "body", "Meals and daily log" to "journal", "Trends" to "trends", "Fasting" to "fasting",
+            "What I track" to "tracking", "Share my progress" to "share", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
+            tap("More", last = true); tap(row); shot("${name}_light"); back()
         }
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h1900dp-night-xhdpi")
-    fun darkScreens() {
-        open(ready.copy(themeMode = ThemeMode.DARK, trackedAreas = HealthArea.entries.map { it.key }))
-        shot("today_dark"); tap("Medicines", last = true); shot("medicines_dark"); tap("Health", last = true); shot("health_dark"); tap("More", last = true); shot("more_dark")
+    @Config(qualifiers = "w400dp-h1500dp-xhdpi")
+    fun carePagesOpen() {
+        open(ready)
+        for ((topic, name) in listOf("Women" to "women", "Men" to "men", "Older adults" to "senior")) {
+            tap("Health", last = true); tap(com.sano.fasting.domain.CareTopic.entries.first { it.key == name }.title); shot("care_$name"); back()
+        }
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h1900dp-xhdpi")
+    @Config(qualifiers = "w400dp-h2100dp-night-xhdpi")
+    fun darkScreens() {
+        open(ready.copy(themeMode = ThemeMode.DARK, trackedAreas = HealthArea.entries.map { it.key }))
+        shot("today_dark"); tap("Medicines", last = true); shot("medicines_dark"); tap("Health", last = true); shot("health_dark"); tap("More", last = true); shot("more_dark")
+        tap("Fasting"); shot("fasting_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h2100dp-xhdpi")
     fun simpleModeWithTheLargestSystemText() {
         RuntimeEnvironment.setFontScale(1.5f)
         open(ready.copy(simpleMode = true))
-        shot("today_simple_large"); tap("Medicines", last = true); shot("medicines_simple_large"); tap("More", last = true); shot("more_simple_large")
-        tap("Emergency card"); shot("emergency_simple_large")
+        shot("today_simple_large"); tap("Medicines", last = true); shot("medicines_simple_large"); tap("Health", last = true); shot("health_simple_large"); tap("More", last = true); shot("more_simple_large")
     }
 
     @Test
     fun simpleModeAtNormalText() { open(ready.copy(simpleMode = true)); shot("today_simple") }
 
     @Test
-    fun firstStart() { open(UserSettings(), medicines = false); shot("onboarding_1"); tap("Get started"); shot("onboarding_2") }
+    fun setupAsksOneThingAtATimeAndSavesTheAnswers() {
+        open(UserSettings(themeMode = ThemeMode.LIGHT), medicines = false)
+        var n = 0
+        fun step(answer: String? = null, next: Boolean = answer == null) {
+            shot("wizard_%02d".format(n++))
+            if (answer != null) tap(answer)
+            if (next) tap("Next", last = true)
+        }
+        shot("wizard_00"); n = 1; tap("Let's begin")
+        step("Me"); step(); step(); step("Women's health"); step("Periods and hygiene", next = true); step("1 week ago"); step()
+        step(); step(); step("Diabetes", next = true); step("No known allergies"); step("No")
+        step("Every day"); step("3 times a week"); step("110 mg/dL"); step("3"); step("Every 6 months"); step("6 to 12 months ago")
+        step(); step()
+        shot("wizard_%02d".format(n++)); tap("Skip")
+        shot("wizard_%02d".format(n)); tap("Open VitaSync"); settle(); shot("wizard_after")
+
+        val p = runBlocking { c.repository.getProfile() }!!
+        assertEquals(listOf(7, 3, 3), listOf(p.bpPerWeek, p.sugarPerWeek, p.workoutsPerWeek))
+        assertEquals("half_yearly", p.doctorVisits)
+        assertEquals("diabetes", p.conditions)
+        val s = runBlocking { c.settings.current() }
+        assertTrue(s.onboardingDone)
+        assertEquals(165.0, s.heightCm!!, 0.0)
+        assertEquals("None known", runBlocking { c.repository.emergencyCard.first() }!!.allergies)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun setupFitsASmallPhone() { open(UserSettings(), medicines = false); shot("wizard_small_0"); tap("Let's begin"); shot("wizard_small_1"); tap("Skip"); tap("Skip"); shot("wizard_small_3"); repeat(3) { tap("Skip") }; shot("wizard_small_6") }
+
+    @Test
+    @Config(qualifiers = "w400dp-h850dp-night-xhdpi")
+    fun setupInTheDark() { open(UserSettings(themeMode = ThemeMode.DARK), medicines = false); shot("wizard_dark_0"); tap("Let's begin"); shot("wizard_dark_1"); repeat(6) { tap("Skip") }; shot("wizard_dark_7") }
 
     @Test
     fun emptyHome() { open(ready, medicines = false); shot("today_empty"); rule.onNodeWithText("Add your first medicine").assertExists() }
@@ -174,7 +220,7 @@ class ScreensTest {
     @Test
     fun sharePictureIsDrawn() {
         val bmp = ShareCard.draw(context, "My health", "10 Mar", listOf(
-            ShareItem("steps", "Steps today", "8,204"), ShareItem("w", "Steps in the last 7 days", "52,310", "7,472 a day on average"),
+            ShareItem("steps", "Steps today", "8,204"), ShareItem("steps_week", "Steps in the last 7 days", "52,310", "7,472 a day on average"),
             ShareItem("water", "Water today", "1.8 L", "Goal 2.5 L"), ShareItem("bp", "Blood pressure", "134/84 mmHg", "Today"),
         ))
         assertEquals(ShareCard.WIDTH, bmp.width)

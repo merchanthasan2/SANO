@@ -12,22 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Medication
-import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,10 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.domain.Achievement
@@ -57,23 +47,23 @@ import com.sano.fasting.ui.components.BarChart
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.ProgressRing
+import com.sano.fasting.ui.components.ReadingTile
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.SegmentedChoice
 import com.sano.fasting.ui.components.StatTile
-import com.sano.fasting.ui.components.VitalSparkCard
 import com.sano.fasting.ui.components.kairoEntrance
-import com.sano.fasting.ui.components.kairoSpecularSweep
 import com.sano.fasting.ui.health.HealthVisuals
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.Sano
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit) {
+fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, openVital: (VitalType) -> Unit) {
     val completed by vm.completed.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -113,10 +103,10 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
         }
         item {
             val pct = adherence7 ?: 1f
-            SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), accent = MaterialTheme.colorScheme.primary) {
+            SanoCard(Modifier.fillMaxWidth().kairoEntrance(1)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("HEALTH SUMMARY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Health summary", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         KairoRollingText(
                             text = if (adherence7 != null) "${(adherence7 * 100).toInt()}% adherence" else "${vitals.size} vitals logged",
                             style = MaterialTheme.typography.headlineMedium,
@@ -177,24 +167,17 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VitalSparkCard(
-                        title = "Blood pressure",
-                        value = latestBp?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: "—",
-                        unit = if (latestBp != null) "mmHg" else "",
-                        series = bpList.map { it.value.toFloat() },
-                        accent = Brand.Rose,
-                        statusLabel = latestBp?.let { HealthVisuals.assess(it)?.label ?: "Latest BP" } ?: "Not logged",
-                        modifier = Modifier.weight(1f).kairoEntrance(4),
-                    )
-                    VitalSparkCard(
-                        title = if (latestGl != null) "Glucose" else "Heart rate",
-                        value = latestGl?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) } ?: (latestHr?.let { "${it.value.toInt()}" } ?: "—"),
-                        unit = if (latestGl != null) HealthVisuals.unit(VitalType.GLUCOSE, s.unitSystem, s.glucoseUnit) else if (latestHr != null) "bpm" else "",
-                        series = if (latestGl != null) glList.map { it.value.toFloat() } else hrList.map { it.value.toFloat() },
-                        accent = Brand.Coral,
-                        statusLabel = latestGl?.let { HealthVisuals.assess(it)?.label } ?: latestHr?.let { HealthVisuals.assess(it)?.label } ?: "Not logged",
-                        modifier = Modifier.weight(1f).kairoEntrance(5),
-                    )
+                    ReadingTile(
+                        "Blood pressure", "heart_pressure", Hue.HEART, latestBp?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) }, "mmHg",
+                        latestBp?.let { HealthVisuals.assess(it)?.label ?: "Latest" } ?: "Not logged", Modifier.weight(1f), bpList.map { it.value.toFloat() },
+                    ) { openVital(VitalType.BLOOD_PRESSURE) }
+                    val second = if (latestGl != null) VitalType.GLUCOSE else VitalType.HEART_RATE
+                    val reading = latestGl ?: latestHr
+                    ReadingTile(
+                        second.short, HealthVisuals.vitalDrawing(second), HealthVisuals.vitalHue(second), reading?.let { HealthVisuals.value(it, s.unitSystem, s.glucoseUnit) },
+                        HealthVisuals.unit(second, s.unitSystem, s.glucoseUnit), reading?.let { HealthVisuals.assess(it)?.label ?: "Latest" } ?: "Not logged",
+                        Modifier.weight(1f), (if (latestGl != null) glList else hrList).map { it.value.toFloat() },
+                    ) { openVital(second) }
                 }
             }
         }
@@ -293,13 +276,12 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
 private fun Badge(a: Achievement, modifier: Modifier, onClick: () -> Unit) {
     val color = if (a.unlocked) Visuals.badgeColor(a.icon) else MaterialTheme.colorScheme.outline
     SanoCard(
-        modifier = modifier.kairoSpecularSweep(enabled = a.unlocked, periodMs = 5200, sheenColor = color),
+        modifier = modifier,
         onClick = onClick,
         contentPadding = PaddingValues(vertical = 14.dp, horizontal = 8.dp),
-        accent = if (a.unlocked) color else null,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            ProgressRing(a.progress, listOf(color, color), Modifier.size(64.dp), strokeWidth = 5.dp, tickColor = Color.Transparent) {
+            ProgressRing(a.progress, listOf(color, color), Modifier.size(64.dp), strokeWidth = 5.dp) {
                 IconBadge(Visuals.badgeIcon(a.icon), color, size = 42.dp)
                 if (!a.unlocked) Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.align(Alignment.BottomEnd).size(14.dp))

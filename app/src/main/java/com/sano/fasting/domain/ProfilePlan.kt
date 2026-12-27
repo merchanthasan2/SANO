@@ -40,10 +40,11 @@ object ProfilePlan {
         checks(p.bpPerWeek, BP, BP_EVENING, 8 * 60 + 30)
         checks(p.sugarPerWeek, SUGAR, SUGAR_EVENING, 7 * 60 + 30)
         if ((p.workoutsPerWeek ?: 0) > 0) add(check(EXERCISE, p.workoutsPerWeek!!, 17 * 60 + 30, ReminderKind.HABIT))
+        val yesterday = today.minusDays(1)
         if (p.doctorVisits.isNotEmpty()) add(
-            // The first reminder comes one interval from now, not straight away.
+            // Counted from yesterday, so the first one comes an interval from now and not later today.
             ReminderEntity(title = DOCTOR, kind = ReminderKind.TEST.key, frequency = p.doctorVisits, minuteOfDay = 10 * 60,
-                dayOfMonth = today.dayOfMonth, monthOfYear = today.monthValue, notes = "Book your next visit"),
+                dayOfMonth = yesterday.dayOfMonth, monthOfYear = yesterday.monthValue, notes = "Book your next visit"),
         )
     }
 

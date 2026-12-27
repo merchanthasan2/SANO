@@ -1,8 +1,6 @@
 package com.sano.fasting.ui.meds
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,24 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Medication
-import androidx.compose.material.icons.rounded.MonitorHeart
-import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,14 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sano.fasting.data.MedLogEntity
 import com.sano.fasting.data.MedicationEntity
 import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.UserSettings
@@ -66,31 +50,29 @@ import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.DayBucket
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.Refills
 import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.ReminderKind
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.ClinicalPanelMark
-import com.sano.fasting.ui.components.DaypartHorizonBadge
-import com.sano.fasting.ui.components.DoseStatusRingButton
-import com.sano.fasting.ui.components.DoseVisualState
+import com.sano.fasting.ui.care.RefillSheet
+import com.sano.fasting.ui.components.ColourBlock
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.KairoCelebrationBurst
 import com.sano.fasting.ui.components.KairoEmptyScene
-import com.sano.fasting.ui.components.KairoRollingText
-import com.sano.fasting.ui.components.LinearMeter
-import com.sano.fasting.ui.components.Pill
+import com.sano.fasting.ui.components.PieceRow
+import com.sano.fasting.ui.components.Pieces
 import com.sano.fasting.ui.components.SanoCard
-import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.SanoIconWell
-import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.SegmentedChoice
-import com.sano.fasting.ui.components.kairoEntrance
+import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.fast.rememberNow
 import com.sano.fasting.ui.health.MedicationSheet
+import com.sano.fasting.ui.home.reminderLook
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -117,6 +99,7 @@ fun MedsScreen(
     }
 
     var editMed by remember { mutableStateOf<MedicationEntity?>(null) }
+    var refill by remember { mutableStateOf<MedicationEntity?>(null) }
     var newMed by remember { mutableStateOf(false) }
     var editReminder by remember { mutableStateOf<ReminderEntity?>(null) }
     var newReminder by remember { mutableStateOf<ReminderEntity?>(null) }
@@ -157,7 +140,6 @@ fun MedsScreen(
                         icon = Icons.Rounded.NotificationsActive,
                         contentDescription = "Test notification",
                         onClick = { vm.sendTestNotification() },
-                        tint = MaterialTheme.colorScheme.primary,
                     )
                     SanoIconWell(
                         icon = Icons.Rounded.Settings,
@@ -177,51 +159,26 @@ fun MedsScreen(
             }
 
             if (section == 0) {
-                item {
-                    val allTakenToday = doses.isNotEmpty() && takenCount == doses.size
-                    Box(Modifier.kairoEntrance(0)) {
-                        SanoCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ClinicalPanelMark("meds", MaterialTheme.colorScheme.primary, size = 40.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("TODAY'S DOSES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    KairoRollingText(
-                                        text = if (doses.isEmpty()) "No doses due today" else "$takenCount of ${doses.size} taken",
-                                        style = MaterialTheme.typography.titleLarge,
-                                    )
-                                    Text(
-                                        when {
-                                            dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} dose${if (dueOrOverdue.size == 1) "" else "s"} due now"
-                                            nextDoseInfo != null -> "Next: ${nextDoseInfo.first.name} (${CadenceSchedule.nextBadge(nextDoseInfo.second, nowMs)})"
-                                            adherence != null -> "7-day adherence: ${(adherence * 100).toInt()}%"
-                                            else -> "Schedule morning, afternoon, evening or night doses"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (doses.isNotEmpty()) {
-                                    Pill("${(takenCount * 100) / doses.size}%", MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                            if (doses.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
-                                LinearMeter(takenCount.toFloat() / doses.size.coerceAtLeast(1), MaterialTheme.colorScheme.primary, height = 6.dp)
-                            }
-                            if (dueOrOverdue.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                SanoPrimaryButton(
-                                    text = if (dueOrOverdue.size == 1) "Mark the due dose taken" else "All ${dueOrOverdue.size} due taken",
-                                    onClick = { vm.takeAllDueMeds(dueOrOverdue) },
-                                    icon = Icons.Rounded.Check,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    height = 46.dp,
+                if (doses.isNotEmpty()) item {
+                    ColourBlock(Hue.MEDICINES) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("$takenCount of ${doses.size} taken", style = MaterialTheme.typography.headlineMedium)
+                                Text(
+                                    when {
+                                        dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} waiting for you"
+                                        nextDoseInfo != null -> "Next: ${nextDoseInfo.first.name}, ${CadenceSchedule.nextBadge(nextDoseInfo.second, nowMs)}"
+                                        else -> "Nothing more today"
+                                    } + (adherence?.let { "\n${(it * 100).toInt()}% taken in the last 7 days" } ?: ""),
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
+                            VitaIcon("capsule_bottle", Hue.MEDICINES, size = 64.dp, onFill = true)
                         }
-                        if (allTakenToday) {
-                            KairoCelebrationBurst(trigger = takenCount, modifier = Modifier.matchParentSize())
+                        // One capsule for each dose.
+                        val ink = Hue.MEDICINES.colors.onFill
+                        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            doses.forEach { d -> Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(if (d.taken) ink else ink.copy(alpha = 0.22f))) }
                         }
                     }
                 }
@@ -231,7 +188,12 @@ fun MedsScreen(
                     DayBucket.entries.filter { it in grouped }.forEach { bucket ->
                         val list = grouped.getValue(bucket)
                         item(key = "bucket_${bucket.name}") {
-                            DoseBucketCard(bucket, list, nowMinute, onToggle = { d, next -> vm.setDose(d, next) }, onLater = { vm.remindLater(it) })
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SectionTitle(bucket.title)
+                                val (waiting, others) = list.partition { Health.doseStatus(it, nowMinute).needsAnswer() }
+                                waiting.forEach { d -> DoseBlock(d, nowMinute, onChange = { vm.setDose(d, it) }, onLater = { vm.remindLater(d) }) }
+                                if (others.isNotEmpty()) Pieces(rows = others.map { d -> { shape -> DosePiece(shape, d, nowMinute) { vm.setDose(d, it) } } })
+                            }
                         }
                     }
                 } else if (meds.isEmpty()) {
@@ -247,101 +209,27 @@ fun MedsScreen(
                     }
                 }
 
-                item {
-                    SectionTitle("All medicines", action = "Add") { newMed = true }
-                }
-                if (meds.isEmpty()) {
+                if (meds.isNotEmpty()) {
+                    item { SectionTitle("All medicines", action = "Add") { newMed = true } }
                     item {
-                        SanoCard(Modifier.fillMaxWidth()) {
-                            Text(
-                                "Tap Add medicine to set up your medicine schedule and reminders.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else {
-                    items(meds, key = { "med_${it.id}" }) { m ->
-                        val times = Health.parseTimes(m.times)
-                        val nextAt = remember(m, nowMs) { CadenceSchedule.nextForMedication(m, nowMs)?.first }
-                        val timeText = if (times.isEmpty() || ReminderCadence.of(m.frequency) == ReminderCadence.AS_NEEDED) {
-                            "As needed"
-                        } else {
-                            times.joinToString(", ") { Format.minuteOfDay(it) }
-                        }
-                        val cadenceText = CadenceSchedule.scheduleSummary(m.frequency, null, m.daysOfWeek, m.dayOfMonth, m.monthOfYear)
-                        val tone = if (m.active) Brand.Teal else MaterialTheme.colorScheme.outline
-                        SanoCard(
-                            Modifier.fillMaxWidth().kairoEntrance(2),
-                            onClick = { editMed = m },
-                            contentPadding = PaddingValues(16.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ClinicalPanelMark("meds", tone, size = 40.dp, animated = false)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(m.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (m.dose.isNotBlank()) Pill(m.dose, Brand.Mint)
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        "$cadenceText · $timeText",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    val sub = listOfNotNull(
-                                        if (!m.active) "Paused" else nextAt?.let { "Next: ${CadenceSchedule.nextBadge(it, nowMs)}" },
-                                        m.instructions.takeIf { it.isNotBlank() },
-                                    ).joinToString(" · ")
-                                    if (sub.isNotBlank()) {
-                                        Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
+                        Pieces(rows = meds.map { m ->
+                            { shape ->
+                                val times = Health.parseTimes(m.times)
+                                val schedule = if (times.isEmpty() || ReminderCadence.of(m.frequency) == ReminderCadence.AS_NEEDED) "As needed"
+                                else CadenceSchedule.scheduleSummary(m.frequency, null, m.daysOfWeek, m.dayOfMonth, m.monthOfYear) + ", " + times.joinToString(", ") { Format.minuteOfDay(it) }
+                                PieceRow(
+                                    shape, listOf(m.name, m.dose).filter { it.isNotBlank() }.joinToString(", "),
+                                    listOfNotNull(if (m.active) schedule else "Paused", Refills.label(m)).joinToString("\n"),
+                                    if (Refills.isLow(m)) "refill" else "pill", if (m.active) Hue.MEDICINES else Hue.LABS, onClick = { editMed = m },
+                                    trailing = if (m.stock != null) ({ SanoTonalButton("Refill", onClick = { refill = m }) }) else null,
+                                )
                             }
-                        }
+                        })
                     }
                 }
             } else {
                 item {
-                    val activeReminders = reminders.filter { it.enabled }
-                    val nextRem = activeReminders.mapNotNull { r -> CadenceSchedule.nextForReminder(r, nowMs)?.let { r to it } }
-                        .minByOrNull { it.second }
-                    SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = Brand.Lilac) {
-                        Text("REMINDERS & TESTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        KairoRollingText(
-                            text = if (activeReminders.isEmpty()) "No active reminders" else "${activeReminders.size} active reminder${if (activeReminders.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            nextRem?.let { (r, at) -> "Next: ${r.title} (${CadenceSchedule.nextBadge(at, nowMs)})" }
-                                ?: "Schedule daily, weekly, monthly or yearly alerts for lab tests, vitals & habits.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SanoPrimaryButton(
-                                text = "Add reminder",
-                                onClick = { newReminder = ReminderEntity(title = "") },
-                                icon = Icons.Rounded.Add,
-                                modifier = Modifier.weight(1f),
-                                height = 46.dp,
-                            )
-                            SanoTonalButton(
-                                text = "Test",
-                                onClick = { vm.sendTestNotification() },
-                                icon = Icons.Rounded.NotificationsActive,
-                                accent = Brand.Lilac,
-                                height = 46.dp,
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    SectionTitle("Scheduled reminders", action = "Add") { newReminder = ReminderEntity(title = "") }
+                    SectionTitle("Reminders", action = "Add") { newReminder = ReminderEntity(title = "") }
                 }
                 if (reminders.isEmpty()) {
                     item {
@@ -351,24 +239,34 @@ fun MedsScreen(
                                 "No custom reminders yet",
                                 "Create daily, weekly, monthly or yearly reminders for blood tests, blood pressure, glucose, weigh-ins or check-ups.",
                                 scene = KairoEmptyScene.NO_REMINDERS,
-                                accent = Brand.Lilac,
                             )
                         }
                     }
                 } else {
-                    items(reminders, key = { "rem_${it.id}" }) { r ->
-                        ReminderRowCard(
-                            r = r,
-                            nowMs = nowMs,
-                            onEdit = { editReminder = r },
-                            onToggle = { vm.toggleReminder(r, it) },
-                            onDone = { vm.markReminderDone(r) },
-                        )
+                    item {
+                        Pieces(rows = reminders.map { r ->
+                            { shape ->
+                                val (icon, hue) = reminderLook(r)
+                                val next = CadenceSchedule.nextForReminder(r, nowMs)
+                                PieceRow(
+                                    shape, r.title,
+                                    listOfNotNull(
+                                        CadenceSchedule.scheduleSummary(r.frequency, r.minuteOfDay, r.daysOfWeek, r.dayOfMonth, r.monthOfYear),
+                                        next?.let { "Next: ${CadenceSchedule.nextBadge(it, nowMs)}" }, r.lastCompletedAt?.let { "Done ${Format.dayTime(it)}" },
+                                    ).joinToString("\n"), icon, hue, onClick = { editReminder = r },
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        SanoTonalButton("Done", onClick = { vm.markReminderDone(r) })
+                                        SanoSwitch(r.enabled, { vm.toggleReminder(r, it) }, Modifier.semantics { contentDescription = "Remind me: ${r.title}" })
+                                    }
+                                }
+                            }
+                        })
                     }
                 }
 
                 if (dueItems.isNotEmpty()) {
-                    item { SectionTitle("Lab & check-up schedule") }
+                    item { SectionTitle("Tests and check-ups") }
                     items(dueItems, key = { "due_${it.title}" }) { d ->
                         SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -402,9 +300,13 @@ fun MedsScreen(
             text = { Text(if (section == 0) "Add medicine" else "Add reminder") },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            shape = CircleShape,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
+
+    refill?.let { m -> RefillSheet(m, onDismiss = { refill = null }) { vm.refill(m, it); refill = null } }
 
     if (newMed || editMed != null) {
         MedicationSheet(
@@ -428,89 +330,3 @@ fun MedsScreen(
     }
 }
 
-@Composable
-private fun DoseBucketCard(
-    bucket: DayBucket,
-    doses: List<Health.Dose>,
-    nowMinute: Int,
-    onToggle: (Health.Dose, Boolean?) -> Unit,
-    onLater: (Health.Dose) -> Unit,
-) {
-    val partIndex = bucket.ordinal
-    val tint = when (bucket) {
-        DayBucket.MORNING -> Brand.Amber
-        DayBucket.AFTERNOON -> Brand.Mint
-        DayBucket.EVENING -> Brand.Lilac
-        DayBucket.NIGHT -> Brand.Sky
-    }
-    val taken = doses.count { it.taken }
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(partIndex + 1), contentPadding = PaddingValues(vertical = 10.dp), accent = tint) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            DaypartHorizonBadge(partIndex = partIndex, size = 36.dp, animated = true)
-            Spacer(Modifier.width(10.dp))
-            Text(bucket.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            KairoRollingText(
-                text = "$taken of ${doses.size}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        LinearMeter(taken.toFloat() / doses.size.coerceAtLeast(1), tint, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), height = 5.dp)
-        doses.forEach { d ->
-            DoseRow(d, nowMinute, onChange = { onToggle(d, it) }, modifier = Modifier.padding(horizontal = 16.dp), onLater = { onLater(d) })
-        }
-    }
-}
-
-@Composable
-private fun ReminderRowCard(
-    r: ReminderEntity,
-    nowMs: Long,
-    onEdit: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-    onDone: () -> Unit,
-) {
-    val kind = ReminderKind.of(r.kind)
-    val cadence = ReminderCadence.of(r.frequency)
-    val (icon, tint) = when (kind) {
-        ReminderKind.TEST -> Icons.Rounded.Science to Brand.Lilac
-        ReminderKind.VITAL -> Icons.Rounded.MonitorHeart to Brand.Rose
-        ReminderKind.MEDICATION -> Icons.Rounded.Medication to Brand.Teal
-        ReminderKind.HABIT -> Icons.Rounded.EventAvailable to Brand.Mint
-        ReminderKind.OTHER -> Icons.Rounded.NotificationsActive to Brand.Sky
-    }
-    val nextAt = remember(r, nowMs) { CadenceSchedule.nextForReminder(r, nowMs) }
-    val summary = CadenceSchedule.scheduleSummary(r.frequency, r.minuteOfDay, r.daysOfWeek, r.dayOfMonth, r.monthOfYear)
-
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onEdit, contentPadding = PaddingValues(14.dp), accent = tint) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon, tint, size = 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(r.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Pill(cadence.label, tint)
-                }
-                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val statusBits = buildList {
-                    if (nextAt != null) add("Next: ${CadenceSchedule.nextBadge(nextAt, nowMs)}")
-                    r.lastCompletedAt?.let { add("Done ${Format.dayTime(it)}") }
-                }
-                if (statusBits.isNotEmpty()) {
-                    Text(statusBits.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            Switch(checked = r.enabled, onCheckedChange = onToggle)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SanoChoicePill(
-                text = "Mark done",
-                selected = false,
-                icon = Icons.Rounded.Check,
-                accent = tint,
-                onClick = onDone,
-            )
-        }
-    }
-}

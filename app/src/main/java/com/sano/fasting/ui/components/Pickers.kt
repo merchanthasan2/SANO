@@ -1,27 +1,20 @@
 package com.sano.fasting.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -43,15 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sano.fasting.ui.theme.Sano
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -169,93 +161,23 @@ fun TextInputDialog(
     )
 }
 
-/** Tactile spring-sliding pill switch replacing stock segmented button rows. */
+/** One capsule with the chosen part filled. */
 @Composable
-fun <T> SanoSegmentedSwitch(
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (options.isEmpty()) return
-    val idx = options.indexOf(selected).coerceAtLeast(0)
+fun <T> SegmentedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
-    val outerShape = RoundedCornerShape(15.dp)
-    val thumbShape = RoundedCornerShape(11.dp)
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(outerShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, outerShape)
-            .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant, outerShape)
-            .padding(3.dp),
+    Row(
+        modifier.fillMaxWidth().clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp).height(IntrinsicSize.Min).selectableGroup(),
     ) {
-        val segWidth = maxWidth / options.size
-        val offsetX by animateDpAsState(
-            targetValue = segWidth * idx,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-            label = "segThumbX",
-        )
-        Box(
-            Modifier
-                .offset(x = offsetX)
-                .width(segWidth)
-                .fillMaxHeight()
-                .shadow(if (Sano.extras.isDark) 0.dp else 2.dp, thumbShape)
-                .clip(thumbShape)
-                .background(
-                    if (Sano.extras.isDark) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLowest,
-                    thumbShape,
-                )
-                .border(
-                    0.8.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = if (Sano.extras.isDark) 0.45f else 0.25f),
-                    thumbShape,
-                ),
-        )
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            options.forEach { o ->
-                val isSel = o == selected
-                val textColor by animateColorAsState(
-                    if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    tween(180),
-                    label = "segText",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(thumbShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(o)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label(o),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        options.forEach { o ->
+            val on = o == selected
+            Box(
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .selectable(on, role = Role.Tab) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(o) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center) }
         }
     }
 }
-
-@Composable
-fun <T> SegmentedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) =
-    SanoSegmentedSwitch(options, selected, label, onSelect, modifier)
 
 @Composable
 fun ChoiceDialog(title: String, options: List<String>, selected: Int, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {

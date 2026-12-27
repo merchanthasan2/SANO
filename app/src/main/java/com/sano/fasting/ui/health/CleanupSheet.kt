@@ -32,7 +32,7 @@ import com.sano.fasting.health.CleanupPlan
 import com.sano.fasting.health.RecordKind
 import com.sano.fasting.ui.CleanupState
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.GradientButton
+import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.journal.SheetScaffold
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -48,11 +48,11 @@ fun CleanupSheet(vm: SanoViewModel, s: UserSettings, onDismiss: () -> Unit) {
             CleanupState.Deleting -> Working("Deleting…")
             is CleanupState.Failed -> {
                 Text("That didn't work: ${st.reason}", style = MaterialTheme.typography.bodyLarge)
-                GradientButton("Check again", { vm.findDuplicates() }, Modifier.fillMaxWidth())
+                SanoPrimaryButton("Check again", { vm.findDuplicates() }, Modifier.fillMaxWidth())
             }
             is CleanupState.Done -> {
                 Text("Deleted ${records(st.count)}.", style = MaterialTheme.typography.bodyLarge)
-                GradientButton("Done", onDismiss, Modifier.fillMaxWidth())
+                SanoPrimaryButton("Done", onDismiss, Modifier.fillMaxWidth())
             }
             is CleanupState.Found -> Found(st.plan, s.unitSystem, vm, onDismiss)
         }
@@ -67,7 +67,7 @@ private fun Found(plan: CleanupPlan, units: UnitSystem, vm: SanoViewModel, onDis
             "Only the kinds of data VitaSync may both read and write in Health Connect were checked.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        GradientButton("Done", onDismiss, Modifier.fillMaxWidth())
+        SanoPrimaryButton("Done", onDismiss, Modifier.fillMaxWidth())
         return
     }
     var copies by remember(plan) { mutableStateOf(false) }
@@ -84,7 +84,7 @@ private fun Found(plan: CleanupPlan, units: UnitSystem, vm: SanoViewModel, onDis
         (if (repeats) plan.repeatRecords else emptyList())
     val entries = if (repeats) plan.repeats else emptyList()
     val total = records.size + entries.size
-    GradientButton(if (total == 0) "Choose what to delete" else "Delete ${records(total)}", { confirm = true }, Modifier.fillMaxWidth(), enabled = total > 0)
+    SanoPrimaryButton(if (total == 0) "Choose what to delete" else "Delete ${records(total)}", { confirm = true }, Modifier.fillMaxWidth(), enabled = total > 0)
 
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },

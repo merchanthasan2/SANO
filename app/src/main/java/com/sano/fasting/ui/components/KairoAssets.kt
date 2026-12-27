@@ -2,25 +2,17 @@ package com.sano.fasting.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -30,10 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sano.fasting.ui.theme.Brand
-import com.sano.fasting.ui.theme.LocalSimpleMode
-import com.sano.fasting.ui.theme.legible
-import com.sano.fasting.ui.theme.Sano
+import com.sano.fasting.ui.theme.Hue
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -41,251 +30,6 @@ import kotlin.math.sin
 
 private const val TWO_PI_F = (2.0 * PI).toFloat()
 private val MORNING_RAY_DEGREES = floatArrayOf(-45f, 0f, 45f)
-
-/**
- * Signature Kairo crest: subtle orbiting meridian ring, botanical emerald eclipse core,
- * and glowing rhythm pulse curve — cached brushes & strokes for zero-allocation frames.
- */
-@Composable
-fun KairoBrandCrest(
-    modifier: Modifier = Modifier,
-    size: Dp = 64.dp,
-    animated: Boolean = true,
-    accent: Color = Brand.Mint,
-) {
-    val orbit = if (animated) rememberKairoPhase(periodMs = 14000, label = "crestOrbit").value else 0f
-    val pulse = if (animated) rememberKairoPulse(periodMs = 3000, min = 0.92f, max = 1.06f, label = "crestPulse").value else 1f
-    val leafPath = remember { Path() }
-    val pulsePath = remember { Path() }
-
-    Spacer(
-        modifier
-            .size(size)
-            .drawWithCache {
-                val cx = this.size.width / 2f
-                val cy = this.size.height / 2f
-                val r = this.size.minDimension / 2f
-                val k = r * 0.38f
-
-                val auraBrush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.24f), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = (r * 0.98f).coerceAtLeast(1f),
-                )
-                val sweepBrush = Brush.sweepGradient(
-                    listOf(accent.copy(alpha = 0.08f), accent.copy(alpha = 0.75f), accent.copy(alpha = 0.14f)),
-                    center = Offset(cx, cy),
-                )
-                val vesselBrush = Brush.verticalGradient(listOf(Brand.ForestTile, Brand.ForestDeep))
-                val petalBrush = Brush.linearGradient(
-                    listOf(accent.copy(alpha = 0.32f), Brand.Teal.copy(alpha = 0.18f)),
-                    start = Offset(cx - k, cy - k),
-                    end = Offset(cx + k, cy + k),
-                )
-                val orbitStroke = Stroke(width = (r * 0.055f).coerceAtLeast(1.4.dp.toPx()))
-                val rimStroke = Stroke(width = 1.dp.toPx())
-                val leafStroke = Stroke(width = (r * 0.055f).coerceAtLeast(1.4.dp.toPx()), join = StrokeJoin.Round)
-                val pulseStroke = Stroke(
-                    width = (r * 0.06f).coerceAtLeast(1.5.dp.toPx()),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                )
-
-                leafPath.reset()
-                leafPath.moveTo(cx, cy - k * 0.92f)
-                leafPath.cubicTo(cx + k * 0.95f, cy - k * 0.4f, cx + k * 0.85f, cy + k * 0.72f, cx, cy + k * 0.92f)
-                leafPath.cubicTo(cx - k * 0.85f, cy + k * 0.72f, cx - k * 0.95f, cy - k * 0.4f, cx, cy - k * 0.92f)
-                leafPath.close()
-
-                pulsePath.reset()
-                pulsePath.moveTo(cx - k * 0.85f, cy + k * 0.08f)
-                pulsePath.lineTo(cx - k * 0.34f, cy + k * 0.08f)
-                pulsePath.lineTo(cx - k * 0.12f, cy - k * 0.38f)
-                pulsePath.lineTo(cx + k * 0.14f, cy + k * 0.38f)
-                pulsePath.lineTo(cx + k * 0.34f, cy - k * 0.04f)
-                pulsePath.lineTo(cx + k * 0.85f, cy - k * 0.04f)
-
-                onDrawBehind {
-                    drawCircle(brush = auraBrush, radius = r * 0.98f * (0.94f + (pulse - 0.92f) * 0.4f), center = Offset(cx, cy))
-
-                    rotate(degrees = orbit * 360f, pivot = Offset(cx, cy)) {
-                        drawCircle(brush = sweepBrush, radius = r * 0.86f, center = Offset(cx, cy), style = orbitStroke)
-                        drawCircle(
-                            color = Color.White,
-                            radius = (r * 0.075f).coerceAtLeast(2.dp.toPx()),
-                            center = Offset(cx + r * 0.86f, cy),
-                        )
-                    }
-
-                    drawCircle(brush = vesselBrush, radius = r * 0.68f, center = Offset(cx, cy))
-                    drawCircle(color = accent.copy(alpha = 0.45f), radius = r * 0.68f, center = Offset(cx, cy), style = rimStroke)
-                    drawPath(path = leafPath, brush = petalBrush)
-                    drawPath(path = leafPath, color = accent.copy(alpha = 0.85f), style = leafStroke)
-                    drawPath(path = pulsePath, color = Color.White, style = pulseStroke)
-                }
-            },
-    )
-}
-
-/** Animated Daypart horizon vector badge: Morning / Afternoon / Evening / Night. */
-@Composable
-fun DaypartHorizonBadge(
-    partIndex: Int,
-    modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
-    animated: Boolean = true,
-) {
-    val extras = Sano.extras
-    val accent = when (partIndex) {
-        0 -> extras.morningAmber
-        1 -> extras.afternoonMint
-        2 -> extras.eveningIndigo
-        else -> extras.nightSlate
-    }
-    val phase = if (animated) rememberKairoPhase(periodMs = 6000, label = "daypart").value else 0f
-    val pulse = if (animated) rememberKairoPulse(periodMs = 2800, min = 0.85f, max = 1.08f, label = "daypartPulse").value else 1f
-    val surfaceBg = MaterialTheme.colorScheme.surface
-    val cardBg = if (extras.isDark) Color(0xFF141B19) else Color.White
-    val fillAlpha = if (extras.isDark) 0.16f else 0.12f
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(11.dp))
-            .border(0.9.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Spacer(
-            Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val w = this.size.width
-                    val h = this.size.height
-                    val corner = CornerRadius(11.dp.toPx(), 11.dp.toPx())
-                    val bgFill = accent.copy(alpha = fillAlpha)
-                    val cx = w / 2f
-                    val cy = h / 2f
-                    val unit = w * 0.25f
-
-                    onDrawBehind {
-                        drawRoundRect(color = bgFill, cornerRadius = corner)
-                        when (partIndex) {
-                            0 -> {
-                                val sunY = cy + unit * 0.18f - (pulse - 0.96f) * unit * 0.6f
-                                drawCircle(color = accent.copy(alpha = 0.25f), radius = unit * 0.92f, center = Offset(cx, sunY))
-                                drawCircle(color = accent, radius = unit * 0.56f, center = Offset(cx, sunY))
-                                for (i in MORNING_RAY_DEGREES.indices) {
-                                    val rad = (-90f + MORNING_RAY_DEGREES[i]) * (PI.toFloat() / 180f)
-                                    val cR = cos(rad)
-                                    val sR = sin(rad)
-                                    drawLine(
-                                        color = accent,
-                                        start = Offset(cx + cR * unit * 0.78f, sunY + sR * unit * 0.78f),
-                                        end = Offset(cx + cR * unit * 1.12f, sunY + sR * unit * 1.12f),
-                                        strokeWidth = 1.6.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                    )
-                                }
-                                drawLine(
-                                    color = accent.copy(alpha = 0.85f),
-                                    start = Offset(cx - unit * 1.15f, cy + unit * 0.62f),
-                                    end = Offset(cx + unit * 1.15f, cy + unit * 0.62f),
-                                    strokeWidth = 1.7.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-                            1 -> {
-                                drawCircle(color = accent.copy(alpha = 0.22f * pulse), radius = unit * 1.0f, center = Offset(cx, cy))
-                                drawCircle(color = accent, radius = unit * 0.58f, center = Offset(cx, cy))
-                                rotate(degrees = phase * 90f, pivot = Offset(cx, cy)) {
-                                    for (i in 0 until 6) {
-                                        val rad = (i * 60f) * (PI.toFloat() / 180f)
-                                        val cR = cos(rad)
-                                        val sR = sin(rad)
-                                        drawLine(
-                                            color = accent.copy(alpha = 0.9f),
-                                            start = Offset(cx + cR * unit * 0.82f, cy + sR * unit * 0.82f),
-                                            end = Offset(cx + cR * unit * 1.12f, cy + sR * unit * 1.12f),
-                                            strokeWidth = 1.5.dp.toPx(),
-                                            cap = StrokeCap.Round,
-                                        )
-                                    }
-                                }
-                            }
-                            2 -> {
-                                drawCircle(color = accent.copy(alpha = 0.24f), radius = unit * 0.92f, center = Offset(cx, cy - unit * 0.1f))
-                                drawCircle(color = accent, radius = unit * 0.55f, center = Offset(cx, cy - unit * 0.05f))
-                                val offset = sin(phase * TWO_PI_F) * 1.dp.toPx()
-                                drawLine(
-                                    color = surfaceBg,
-                                    start = Offset(cx - unit * 1.25f, cy + unit * 0.24f),
-                                    end = Offset(cx + unit * 1.25f, cy + unit * 0.24f),
-                                    strokeWidth = 3.2.dp.toPx(),
-                                )
-                                drawLine(
-                                    color = accent,
-                                    start = Offset(cx - unit * 1.15f + offset, cy + unit * 0.24f),
-                                    end = Offset(cx + unit * 1.15f + offset, cy + unit * 0.24f),
-                                    strokeWidth = 1.6.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                                drawLine(
-                                    color = accent.copy(alpha = 0.65f),
-                                    start = Offset(cx - unit * 0.72f - offset, cy + unit * 0.72f),
-                                    end = Offset(cx + unit * 0.72f - offset, cy + unit * 0.72f),
-                                    strokeWidth = 1.5.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-                            else -> {
-                                drawCircle(color = accent, radius = unit * 0.85f, center = Offset(cx - unit * 0.1f, cy + unit * 0.05f))
-                                drawCircle(color = cardBg, radius = unit * 0.70f, center = Offset(cx + unit * 0.26f, cy - unit * 0.18f))
-                                val sAlpha = 0.45f + 0.5f * sin(phase * TWO_PI_F)
-                                drawCircle(color = accent.copy(alpha = sAlpha), radius = 1.7.dp.toPx(), center = Offset(cx + unit * 0.75f, cy - unit * 0.65f))
-                                drawCircle(color = accent.copy(alpha = 1f - sAlpha * 0.45f), radius = 1.3.dp.toPx(), center = Offset(cx + unit * 0.52f, cy + unit * 0.58f))
-                            }
-                        }
-                    }
-                },
-        )
-    }
-}
-
-/** Custom clinical vector badge replacing emojis across all 16 health tracking domains. */
-@Composable
-fun ClinicalPanelMark(
-    areaKey: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
-    animated: Boolean = true,
-) {
-    @Suppress("NAME_SHADOWING") val accent = accent.legible()
-    val phase = if (animated && !LocalSimpleMode.current) rememberKairoPhase(periodMs = 7000, label = "panelMark").value else 0f
-    val containerShape = RoundedCornerShape((size.value * 0.30f).dp)
-    val workPath = remember { Path() }
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(containerShape)
-            .border(0.9.dp, accent.copy(alpha = 0.28f), containerShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Spacer(
-            Modifier
-                .fillMaxSize()
-                .padding(size * 0.22f)
-                .drawWithCache {
-                    val r = this.size.minDimension / 2f
-                    val stroke = Stroke(width = (r * 0.19f).coerceAtLeast(1.5.dp.toPx()), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    onDrawBehind {
-                        drawClinicalGlyph(areaKey, accent, phase, stroke, workPath)
-                    }
-                },
-        )
-    }
-}
 
 private fun DrawScope.drawClinicalGlyph(key: String, accent: Color, phase: Float, stroke: Stroke, path: Path) {
     val w = size.width
@@ -514,122 +258,27 @@ fun MealQualityVectorMark(
     )
 }
 
-enum class KairoEmptyScene { NO_MEDS, NO_REMINDERS, NO_LABS, NO_REPORTS, ALL_CAUGHT_UP, NO_FASTS }
+/** Which picture an empty screen shows. */
+enum class KairoEmptyScene(val picture: String) {
+    NO_MEDS("empty_medicines"), NO_REMINDERS("morning"), NO_LABS("afternoon"), NO_REPORTS("afternoon"), ALL_CAUGHT_UP("all_done"), NO_FASTS("evening")
+}
 
-/** Multi-plane illustrated empty state scenes with gentle ambient motion and cached shaders/strokes. */
+/** The app's mark: a round tablet snapped on its score line. */
 @Composable
-fun KairoSpotEmptyScene(
-    scene: KairoEmptyScene,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    size: Dp = 88.dp,
-) {
-    val phase by rememberKairoPhase(periodMs = 5400, label = "emptyScene")
-    val path = remember { Path() }
+fun BrandMark(modifier: Modifier = Modifier, size: Dp = 64.dp) = VitaIcon("brand", Hue.MEDICINES, modifier, size)
 
-    Spacer(
-        modifier
-            .size(size)
-            .drawWithCache {
-                val cx = this.size.width / 2f
-                val cy = this.size.height / 2f
-                val r = this.size.minDimension / 2f
-                val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val haloStroke = Stroke(width = 1.dp.toPx())
-                val thinStroke = Stroke(width = 1.3.dp.toPx())
-                val checkStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val haloBrush = Brush.radialGradient(
-                    listOf(accent.copy(alpha = 0.18f), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = (r * 0.96f).coerceAtLeast(1f),
-                )
+/** The drawing for a tracked area, by its key. */
+@Composable
+fun AreaMark(areaKey: String, accent: Color, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    val hue = Hue.of(accent)
+    val name = areaDrawing(areaKey)
+    if (hue != null) VitaIcon(name, hue, modifier, size) else VitaGlyph(name, accent, modifier, size)
+}
 
-                onDrawBehind {
-                    val dy = (sin(phase * TWO_PI_F) * 2.5f).dp.toPx()
-                    drawCircle(brush = haloBrush, radius = r * 0.96f, center = Offset(cx, cy))
-                    drawCircle(color = accent.copy(alpha = 0.14f), radius = r * 0.72f, center = Offset(cx, cy), style = haloStroke)
-
-                    when (scene) {
-                        KairoEmptyScene.NO_MEDS -> {
-                            rotate(degrees = -34f, pivot = Offset(cx, cy + dy)) {
-                                drawRoundRect(
-                                    color = accent.copy(alpha = 0.22f),
-                                    topLeft = Offset(cx - r * 0.20f, cy - r * 0.44f + dy),
-                                    size = Size(r * 0.40f, r * 0.88f),
-                                    cornerRadius = CornerRadius(r * 0.20f, r * 0.20f),
-                                )
-                                drawRoundRect(
-                                    color = accent,
-                                    topLeft = Offset(cx - r * 0.20f, cy - r * 0.44f + dy),
-                                    size = Size(r * 0.40f, r * 0.88f),
-                                    cornerRadius = CornerRadius(r * 0.20f, r * 0.20f),
-                                    style = stroke,
-                                )
-                                drawLine(accent, Offset(cx - r * 0.20f, cy + dy), Offset(cx + r * 0.20f, cy + dy), strokeWidth = 1.8.dp.toPx())
-                            }
-                            drawCircle(accent.copy(alpha = 0.7f), radius = 2.dp.toPx(), center = Offset(cx + r * 0.45f, cy - r * 0.35f - dy))
-                            drawCircle(accent.copy(alpha = 0.45f), radius = 1.4.dp.toPx(), center = Offset(cx - r * 0.46f, cy + r * 0.28f + dy))
-                        }
-                        KairoEmptyScene.NO_REMINDERS -> {
-                            drawCircle(accent.copy(alpha = 0.22f), radius = r * 0.46f, center = Offset(cx, cy + dy), style = thinStroke)
-                            drawArc(accent, startAngle = 210f, sweepAngle = 120f, useCenter = false, topLeft = Offset(cx - r * 0.36f, cy - r * 0.38f + dy), size = Size(r * 0.72f, r * 0.72f), style = stroke)
-                            drawCircle(accent, radius = r * 0.24f, center = Offset(cx, cy + dy), style = stroke)
-                            drawCircle(accent, radius = 2.4.dp.toPx(), center = Offset(cx, cy + r * 0.36f + dy))
-                        }
-                        KairoEmptyScene.NO_LABS -> {
-                            drawRoundRect(
-                                color = accent.copy(alpha = 0.14f),
-                                topLeft = Offset(cx - r * 0.18f, cy - r * 0.42f + dy),
-                                size = Size(r * 0.36f, r * 0.84f),
-                                cornerRadius = CornerRadius(r * 0.18f, r * 0.18f),
-                            )
-                            drawRoundRect(
-                                color = accent,
-                                topLeft = Offset(cx - r * 0.18f, cy - r * 0.42f + dy),
-                                size = Size(r * 0.36f, r * 0.84f),
-                                cornerRadius = CornerRadius(r * 0.18f, r * 0.18f),
-                                style = stroke,
-                            )
-                            drawLine(accent.copy(alpha = 0.6f), Offset(cx - r * 0.28f, cy - r * 0.42f + dy), Offset(cx + r * 0.28f, cy - r * 0.42f + dy), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(accent, Offset(cx - r * 0.14f, cy + r * 0.08f + dy), Offset(cx + r * 0.14f, cy + r * 0.08f + dy), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                        }
-                        KairoEmptyScene.NO_REPORTS -> {
-                            drawRoundRect(
-                                color = accent.copy(alpha = 0.14f),
-                                topLeft = Offset(cx - r * 0.34f, cy - r * 0.42f + dy),
-                                size = Size(r * 0.68f, r * 0.84f),
-                                cornerRadius = CornerRadius(r * 0.12f, r * 0.12f),
-                            )
-                            drawRoundRect(
-                                color = accent,
-                                topLeft = Offset(cx - r * 0.34f, cy - r * 0.42f + dy),
-                                size = Size(r * 0.68f, r * 0.84f),
-                                cornerRadius = CornerRadius(r * 0.12f, r * 0.12f),
-                                style = stroke,
-                            )
-                            drawLine(accent, Offset(cx - r * 0.18f, cy - r * 0.14f + dy), Offset(cx + r * 0.18f, cy - r * 0.14f + dy), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(accent.copy(alpha = 0.6f), Offset(cx - r * 0.18f, cy + r * 0.08f + dy), Offset(cx + r * 0.08f, cy + r * 0.08f + dy), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                            drawCircle(accent, radius = 2.4.dp.toPx(), center = Offset(cx + r * 0.16f, cy + r * 0.24f + dy))
-                        }
-                        KairoEmptyScene.ALL_CAUGHT_UP -> {
-                            drawCircle(accent.copy(alpha = 0.20f), radius = r * 0.42f, center = Offset(cx, cy + dy))
-                            drawCircle(accent, radius = r * 0.42f, center = Offset(cx, cy + dy), style = stroke)
-                            path.reset()
-                            path.moveTo(cx - r * 0.18f, cy + dy)
-                            path.lineTo(cx - r * 0.04f, cy + r * 0.15f + dy)
-                            path.lineTo(cx + r * 0.22f, cy - r * 0.14f + dy)
-                            drawPath(path, color = accent, style = checkStroke)
-                        }
-                        KairoEmptyScene.NO_FASTS -> {
-                            drawArc(accent, startAngle = -90f, sweepAngle = 240f, useCenter = false, topLeft = Offset(cx - r * 0.42f, cy - r * 0.42f + dy), size = Size(r * 0.84f, r * 0.84f), style = stroke)
-                            drawCircle(accent, radius = 2.5.dp.toPx(), center = Offset(cx, cy + dy))
-                            drawLine(accent, Offset(cx, cy + dy), Offset(cx, cy - r * 0.24f + dy), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(accent.copy(alpha = 0.7f), Offset(cx, cy + dy), Offset(cx + r * 0.18f, cy + r * 0.10f + dy), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                        }
-                    }
-                }
-            },
-    )
+fun areaDrawing(areaKey: String): String = when (areaKey) {
+    "fasting" -> "fasting"; "meals" -> "food"; "water" -> "water"; "weight" -> "weight"; "measurements" -> "measure"
+    "bp" -> "heart_pressure"; "glucose" -> "blood_sugar"; "vitals" -> "pulse"; "ketones" -> "lab"; "thyroid" -> "thyroid"
+    "lipids" -> "lab"; "organs" -> "kidney"; "vitamins" -> "vitamins"; "cycle" -> "cycle"; "meds" -> "medicines"; else -> "checkup"
 }
 
 /** Animated 28-day endocrine phase wave for the Period & Cycle Hero card. */
@@ -641,7 +290,7 @@ fun KairoHormoneWave(
     ovulationColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val phase by rememberKairoPhase(periodMs = 6800, label = "hormoneWave")
+    val marker = MaterialTheme.colorScheme.onSurface
     val p1 = remember { Path() }
     val p2 = remember { Path() }
     val len = cycleLength.coerceIn(21, 45)
@@ -649,14 +298,14 @@ fun KairoHormoneWave(
 
     Spacer(
         modifier.drawWithCache {
-            val estStroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
-            val lhStroke = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
+            val estStroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            val lhStroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
             onDrawBehind {
                 val w = size.width
                 val h = size.height
                 if (w <= 0f || h <= 0f) return@onDrawBehind
                 val baseline = h * 0.82f
-                val sway = sin(phase * TWO_PI_F) * 2.5.dp.toPx()
+                val sway = 0f
 
                 p1.reset()
                 p2.reset()
@@ -688,14 +337,13 @@ fun KairoHormoneWave(
                 val dayFrac = ((cycleDay.coerceIn(1, len) - 1).toFloat() / (len - 1).coerceAtLeast(1))
                 val dayX = dayFrac * w
                 drawLine(
-                    color = Color.White.copy(alpha = 0.25f),
+                    color = marker.copy(alpha = 0.4f),
                     start = Offset(dayX, h * 0.12f),
                     end = Offset(dayX, baseline),
                     strokeWidth = 1.2.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
-                drawCircle(color = Color.White.copy(alpha = 0.32f), radius = 7.dp.toPx(), center = Offset(dayX, baseline))
-                drawCircle(color = Color.White, radius = 3.2.dp.toPx(), center = Offset(dayX, baseline))
+                                drawCircle(color = marker, radius = 5.dp.toPx(), center = Offset(dayX, baseline))
             }
         },
     )

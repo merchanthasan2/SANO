@@ -1,0 +1,120 @@
+package com.sano.fasting.ui.care
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sano.fasting.data.ReminderEntity
+import com.sano.fasting.data.UserSettings
+import com.sano.fasting.domain.Care
+import com.sano.fasting.domain.CareItem
+import com.sano.fasting.domain.CareTopic
+import com.sano.fasting.domain.Format
+import com.sano.fasting.domain.LifeStage
+import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.ColourBlock
+import com.sano.fasting.ui.components.SanoCard
+import com.sano.fasting.ui.components.SanoChoicePill
+import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
+import com.sano.fasting.ui.components.SanoTonalButton
+import com.sano.fasting.ui.components.VitaIcon
+import com.sano.fasting.ui.theme.Hue
+import java.time.LocalDate
+
+val CareTopic.hue: Hue get() = when (this) { CareTopic.WOMEN -> Hue.WOMEN; CareTopic.MEN -> Hue.MEN; CareTopic.SENIOR -> Hue.SENIOR }
+val CareTopic.icon: String get() = when (this) { CareTopic.WOMEN -> "womens_health"; CareTopic.MEN -> "mens_health"; CareTopic.SENIOR -> "senior_care" }
+
+private fun CareItem.reminder(today: LocalDate) = ReminderEntity(
+    title = title, kind = kind.key, frequency = cadence.key, minuteOfDay = minuteOfDay, daysOfWeek = today.dayOfWeek.value.toString(),
+    dayOfMonth = today.dayOfMonth, monthOfYear = today.monthValue,
+)
+
+@Composable
+fun CareScreen(vm: SanoViewModel, s: UserSettings, topic: CareTopic, openCycle: () -> Unit) {
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    val stages = profile?.stages.orEmpty()
+    LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            ColourBlock(topic.hue) {
+                VitaIcon(topic.icon, topic.hue, size = 64.dp, onFill = true)
+                Text(topic.title, style = MaterialTheme.typography.headlineMedium, color = topic.hue.colors.onFill)
+                Text(topic.subtitle, style = MaterialTheme.typography.bodyLarge, color = topic.hue.colors.onFill)
+            }
+        }
+        if (topic == CareTopic.WOMEN && LifeStage.PREGNANT !in stages) {
+            item { PeriodCareCard(vm, s) }
+            item { SanoTonalButton("Open period calendar", onClick = openCycle, modifier = Modifier.fillMaxWidth(), height = 56.dp) }
+        }
+        items(Care.items(topic, stages), key = { it.title }) { item ->
+            val existing = reminders.firstOrNull { it.title == item.title }
+            val on = existing?.enabled == true
+            SanoCard(Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    VitaIcon(item.icon, topic.hue, size = 44.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                        Text(item.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch) { v ->
+                        when {
+                            existing != null -> vm.toggleReminder(existing, v)
+                            v -> vm.saveReminder(item.reminder(LocalDate.now()))
+                        }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Remind me: ${item.cadence.label.lowercase()}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    SanoSwitch(on, onCheckedChange = null)
+                }
+            }
+        }
+        item { Text(Care.NOTE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** A quiet timer for changing a pad, tampon or cup. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PeriodCareCard(vm: SanoViewModel, s: UserSettings) {
+    val running = s.periodCareChangedAt > 0L
+    SanoCard(Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            VitaIcon("pad", Hue.WOMEN, size = 44.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Pad and tampon timer", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (running) "Changed at ${Format.time(s.periodCareChangedAt)}. Next change by ${Format.time(s.periodCareChangedAt + s.periodCareHours * 3_600_000L)}."
+                    else "Get a discreet reminder to change. Never leave a tampon in for more than 8 hours.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(4, 6, 8).forEach { h -> SanoChoicePill("$h hours", selected = s.periodCareHours == h, onClick = { vm.updateSettings { it.copy(periodCareHours = h) } }) }
+        }
+        SanoPrimaryButton(if (running) "Changed again" else "Changed just now", onClick = { vm.updateSettings { it.copy(periodCareChangedAt = System.currentTimeMillis()) } },
+            modifier = Modifier.fillMaxWidth(), height = 56.dp)
+        if (running) SanoTonalButton("Stop reminding me", onClick = { vm.updateSettings { it.copy(periodCareChangedAt = 0L) } }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), height = 52.dp)
+    }
+}
