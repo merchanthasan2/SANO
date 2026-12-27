@@ -64,6 +64,12 @@ data class MedicationEntity(
     @ColumnInfo(defaultValue = "1") val dayOfMonth: Int = 1,
     /** Month of year (1..12) when frequency is "yearly". */
     @ColumnInfo(defaultValue = "1") val monthOfYear: Int = 1,
+    /** Tablets (or ml, puffs…) left at home; null when not counted. */
+    val stock: Double? = null,
+    /** How much of the stock one dose uses. */
+    @ColumnInfo(defaultValue = "1") val perDose: Double = 1.0,
+    /** How much a new pack holds, remembered from the last refill. */
+    val packSize: Double? = null,
 )
 
 @Serializable
@@ -155,4 +161,42 @@ data class EmergencyCardEntity(
     val contactPhone: String = "",
     val contact2Name: String = "",
     val contact2Phone: String = "",
+)
+
+/** Answers from the setup questions. There is only ever one row; it lives in the encrypted database because it is health data. */
+@Serializable
+@Entity(tableName = "health_profile")
+data class HealthProfileEntity(
+    @PrimaryKey val id: Int = 1,
+    /** "me" or "other" (someone the person cares for). */
+    val forWhom: String = "me",
+    val birthYear: Int? = null,
+    /** "female", "male", "other" or "" when not answered. */
+    val sex: String = "",
+    /** Comma-separated [com.sano.fasting.domain.LifeStage] keys. */
+    val lifeStages: String = "",
+    /** Comma-separated keys from [com.sano.fasting.domain.ProfilePlan.conditions]. */
+    val conditions: String = "",
+    val workoutsPerWeek: Int? = null,
+    /** 14 means twice a day. */
+    val bpPerWeek: Int? = null,
+    val sugarPerWeek: Int? = null,
+    /** A [com.sano.fasting.domain.ReminderCadence] key, or "" for no regular visits. */
+    val doctorVisits: String = "",
+    val completedAt: Long = 0,
+) {
+    val stages: Set<String> get() = lifeStages.split(',').filter { it.isNotBlank() }.toSet()
+    val conditionSet: Set<String> get() = conditions.split(',').filter { it.isNotBlank() }.toSet()
+    fun age(year: Int = java.time.LocalDate.now().year): Int? = birthYear?.let { year - it }
+    fun isSenior(year: Int = java.time.LocalDate.now().year): Boolean = (age(year) ?: 0) >= 60
+}
+
+/** One exercise session. */
+@Serializable
+@Entity(tableName = "workouts", indices = [Index("time")])
+data class WorkoutEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val time: Long,
+    val kind: String = "Walk",
+    val minutes: Int = 30,
 )

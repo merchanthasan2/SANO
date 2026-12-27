@@ -18,11 +18,16 @@ enum class ReminderCadence(val key: String, val label: String) {
     DAILY("daily", "Daily"),
     WEEKLY("weekly", "Weekly"),
     MONTHLY("monthly", "Monthly"),
+    QUARTERLY("quarterly", "Every 3 months"),
+    HALF_YEARLY("half_yearly", "Every 6 months"),
     YEARLY("yearly", "Yearly"),
     AS_NEEDED("as_needed", "As needed");
 
+    /** Months between occurrences, for cadences counted in months. */
+    val months: Int? get() = when (this) { MONTHLY -> 1; QUARTERLY -> 3; HALF_YEARLY -> 6; YEARLY -> 12; else -> null }
+
     companion object {
-        val repeating: List<ReminderCadence> = listOf(DAILY, WEEKLY, MONTHLY, YEARLY)
+        val repeating: List<ReminderCadence> = entries - AS_NEEDED
         fun of(key: String?): ReminderCadence = entries.firstOrNull { it.key == key } ?: DAILY
     }
 }
@@ -97,10 +102,9 @@ object CadenceSchedule {
             date.dayOfWeek.value in days
         }
         ReminderCadence.MONTHLY -> date.dayOfMonth == dayOfMonth.coerceIn(1, date.lengthOfMonth())
-        ReminderCadence.YEARLY -> {
-            val targetMonth = monthOfYear.coerceIn(1, 12)
-            date.monthValue == targetMonth && date.dayOfMonth == dayOfMonth.coerceIn(1, date.lengthOfMonth())
-        }
+        ReminderCadence.QUARTERLY, ReminderCadence.HALF_YEARLY, ReminderCadence.YEARLY ->
+            Math.floorMod(date.monthValue - monthOfYear.coerceIn(1, 12), ReminderCadence.of(frequency).months!!) == 0 &&
+                date.dayOfMonth == dayOfMonth.coerceIn(1, date.lengthOfMonth())
         ReminderCadence.AS_NEEDED -> false
     }
 
@@ -144,15 +148,14 @@ object CadenceSchedule {
                 }
                 null
             }
-            ReminderCadence.YEARLY -> {
-                val month = monthOfYear.coerceIn(1, 12)
-                var year = nowDt.year
-                repeat(5) {
-                    val ym = YearMonth.of(year, month)
-                    val d = ym.atDay(dayOfMonth.coerceIn(1, ym.lengthOfMonth()))
-                    val dt = d.atTime(time)
+            ReminderCadence.QUARTERLY, ReminderCadence.HALF_YEARLY, ReminderCadence.YEARLY -> {
+                val step = ReminderCadence.of(frequency).months!!
+                var ym = YearMonth.from(nowDt)
+                while (Math.floorMod(ym.monthValue - monthOfYear.coerceIn(1, 12), step) != 0) ym = ym.plusMonths(1)
+                repeat(3) {
+                    val dt = ym.atDay(dayOfMonth.coerceIn(1, ym.lengthOfMonth())).atTime(time)
                     if (dt.isAfter(nowDt)) return dt.atZone(zone).toInstant().toEpochMilli()
-                    year++
+                    ym = ym.plusMonths(step.toLong())
                 }
                 null
             }
@@ -202,6 +205,7 @@ object CadenceSchedule {
                 "Weekly ($names)$timePart"
             }
             ReminderCadence.MONTHLY -> "Monthly (${ordinal(dayOfMonth.coerceIn(1, 31))})$timePart"
+            ReminderCadence.QUARTERLY, ReminderCadence.HALF_YEARLY -> "${cadence.label} (${ordinal(dayOfMonth.coerceIn(1, 31))})$timePart"
             ReminderCadence.YEARLY -> {
                 val mName = Month.of(monthOfYear.coerceIn(1, 12)).getDisplayName(TextStyle.SHORT, Locale.getDefault())
                 "Yearly ($mName ${dayOfMonth.coerceIn(1, 31)})$timePart"

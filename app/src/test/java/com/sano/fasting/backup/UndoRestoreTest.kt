@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sano.fasting.data.EmergencyCardEntity
+import com.sano.fasting.data.HealthProfileEntity
+import com.sano.fasting.data.WorkoutEntity
 import com.sano.fasting.data.SanoDatabase
 import com.sano.fasting.data.SanoRepository
 import com.sano.fasting.data.SettingsRepository
@@ -45,6 +47,8 @@ class UndoRestoreTest {
         db.openHelper.writableDatabase.execSQL("INSERT INTO report_files (reportId, fileId, name, mime, size) VALUES (1, 'scan', 'a.pdf', 'application/pdf', 3)")
         settings.update { it.copy(name = "Before") }
         repo.saveEmergencyCard(EmergencyCardEntity(allergies = "Penicillin", contactPhone = "555 0100"))
+        repo.saveProfile(HealthProfileEntity(birthYear = 1950, conditions = "bp"))
+        repo.addWorkout(WorkoutEntity(time = 9))
         val before = repo.snapshot(null, "test")
         assertEquals("Penicillin", before.emergencyCard?.allergies)
 

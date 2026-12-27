@@ -15,9 +15,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         FastEntity::class, MealEntity::class, WeightEntity::class, MeasurementEntity::class, WaterEntity::class,
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
         ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
-        EmergencyCardEntity::class,
+        EmergencyCardEntity::class, HealthProfileEntity::class, WorkoutEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -117,7 +117,23 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        /** Version 8 adds medicine stock, the health profile and exercise. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `stock` REAL")
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `perDose` REAL NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `medications` ADD COLUMN `packSize` REAL")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `health_profile` (`id` INTEGER NOT NULL, `forWhom` TEXT NOT NULL, `birthYear` INTEGER, `sex` TEXT NOT NULL, " +
+                        "`lifeStages` TEXT NOT NULL, `conditions` TEXT NOT NULL, `workoutsPerWeek` INTEGER, `bpPerWeek` INTEGER, `sugarPerWeek` INTEGER, " +
+                        "`doctorVisits` TEXT NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE TABLE IF NOT EXISTS `workouts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `time` INTEGER NOT NULL, `kind` TEXT NOT NULL, `minutes` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workouts_time` ON `workouts` (`time`)")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {

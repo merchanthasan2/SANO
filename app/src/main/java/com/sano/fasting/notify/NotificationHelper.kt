@@ -37,6 +37,8 @@ object NotificationHelper {
     const val ID_GOAL = 2
     const val ID_STAGE = 3
     const val ID_REMINDER_BASE = 10
+    private const val ID_REFILL = 4101
+    private const val ID_FAMILY = 4102
     const val ID_HEALTH = 40
 
     private const val BRAND_COLOR = 0xFF1E4038.toInt()
@@ -191,6 +193,22 @@ object NotificationHelper {
             .setContentIntent(openAppIntent(context, MainActivity.ACTION_TOGGLE_FAST, 36))
         )
     }
+
+    fun refill(context: Context, meds: List<MedicationEntity>) {
+        val lines = meds.joinToString("\n") { "${it.name}: ${com.sano.fasting.domain.Refills.label(it)}" }
+        post(context, ID_REFILL, base(context, CHANNEL_MEDS)
+            .setContentTitle(if (meds.size == 1) "Time to refill ${meds[0].name}" else "${meds.size} medicines are running low")
+            .setContentText(lines.replace("\n", ", "))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(lines))
+            .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_MEDS, 37))
+        )
+    }
+
+    fun familySummary(context: Context) = post(context, ID_FAMILY, base(context, CHANNEL_REMINDERS)
+        .setContentTitle("Your week is ready to share")
+        .setContentText("Tap to check it, then send it to family.")
+        .setContentIntent(openAppIntent(context, MainActivity.ACTION_OPEN_SUMMARY, 38))
+    )
 
     fun checkupDue(context: Context, titles: List<String>) {
         if (titles.isEmpty()) return

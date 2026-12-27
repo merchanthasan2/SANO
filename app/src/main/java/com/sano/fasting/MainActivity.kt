@@ -126,11 +126,12 @@ class MainActivity : FragmentActivity() {
         const val ACTION_ADD_WATER = "com.sano.fasting.action.ADD_WATER"
         const val ACTION_OPEN_HEALTH = "com.sano.fasting.action.OPEN_HEALTH"
         const val ACTION_OPEN_MEDS = "com.sano.fasting.action.OPEN_MEDS"
+        const val ACTION_OPEN_SUMMARY = "com.sano.fasting.action.OPEN_SUMMARY"
         const val ACTION_HEALTH_RATIONALE = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
         const val ACTION_VIEW_HEALTH_USAGE = "android.intent.action.VIEW_PERMISSION_USAGE"
         val HANDLED_ACTIONS = setOf(
             ACTION_TOGGLE_FAST, ACTION_LOG_WEIGHT, ACTION_LOG_MEAL, ACTION_ADD_WATER,
-            ACTION_OPEN_HEALTH, ACTION_OPEN_MEDS, ACTION_HEALTH_RATIONALE, ACTION_VIEW_HEALTH_USAGE,
+            ACTION_OPEN_HEALTH, ACTION_OPEN_MEDS, ACTION_OPEN_SUMMARY, ACTION_HEALTH_RATIONALE, ACTION_VIEW_HEALTH_USAGE,
         )
     }
 }

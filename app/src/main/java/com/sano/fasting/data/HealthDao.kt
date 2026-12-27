@@ -86,4 +86,16 @@ interface HealthDao {
     @Query("SELECT * FROM emergency_card WHERE id = 1") suspend fun getEmergencyCard(): EmergencyCardEntity?
     @Upsert suspend fun upsertEmergencyCard(item: EmergencyCardEntity)
     @Query("DELETE FROM emergency_card") suspend fun deleteEmergencyCard()
+
+    // ---- Profile and exercise ----
+    @Query("SELECT * FROM health_profile WHERE id = 1") fun observeProfile(): Flow<HealthProfileEntity?>
+    @Query("SELECT * FROM health_profile WHERE id = 1") suspend fun getProfile(): HealthProfileEntity?
+    @Upsert suspend fun upsertProfile(item: HealthProfileEntity)
+    @Query("DELETE FROM health_profile") suspend fun deleteProfile()
+    @Query("SELECT * FROM workouts ORDER BY time") fun observeWorkouts(): Flow<List<WorkoutEntity>>
+    @Query("SELECT * FROM workouts ORDER BY time") suspend fun getWorkouts(): List<WorkoutEntity>
+    @Insert suspend fun insertWorkout(item: WorkoutEntity): Long
+    @Insert suspend fun insertWorkouts(items: List<WorkoutEntity>)
+    @Query("DELETE FROM workouts WHERE id = :id") suspend fun deleteWorkout(id: Long)
+    @Query("DELETE FROM workouts") suspend fun deleteAllWorkouts()
 }

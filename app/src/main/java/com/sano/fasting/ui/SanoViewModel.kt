@@ -12,6 +12,7 @@ import com.sano.fasting.data.BackupData
 import com.sano.fasting.data.FastEntity
 import com.sano.fasting.data.MealEntity
 import com.sano.fasting.data.MeasurementEntity
+import com.sano.fasting.data.UnitSystem
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.WaterEntity
 import com.sano.fasting.data.WeightEntity
@@ -39,6 +40,9 @@ import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.CycleSummary
 import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.data.EmergencyCardEntity
+import com.sano.fasting.data.HealthProfileEntity
+import com.sano.fasting.data.WorkoutEntity
+import com.sano.fasting.domain.ProfilePlan
 import com.sano.fasting.notify.DoseSnoozes
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.health.BleMonitorState
@@ -72,6 +76,15 @@ import android.net.Uri
 /** Single activity-scoped ViewModel shared by every screen. */
 /** A short message; with [undo] it offers an Undo button. */
 class UiMessage(val text: String, val undo: (() -> Unit)? = null)
+
+/** Everything the setup questions collected. [settings] carries the plain preferences (units, name, height, simple mode…). */
+data class ProfileAnswers(
+    val profile: HealthProfileEntity,
+    val settings: UserSettings,
+    val emergency: EmergencyCardEntity,
+    val weightKg: Double? = null,
+    val lastPeriodStart: LocalDate? = null,
+)
 
 sealed interface CleanupState {
     data object Searching : CleanupState
@@ -287,6 +300,48 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         toast(if (dose.med.remind && c.settings.current().remindMeds) "I'll remind you in 10 minutes" else "Reminders are off for ${dose.med.name}")
     }
 
+    // ---- Refills, exercise, profile ----
+    fun refill(med: MedicationEntity, amount: Double) = viewModelScope.launch(Dispatchers.IO) { repo.refill(med.id, amount); toast("${med.name} refilled") }
+
+    val workouts: StateFlow<List<WorkoutEntity>> = c.fromDb { workouts }.state(emptyList())
+    fun addWorkout(kind: String, minutes: Int) = viewModelScope.launch(Dispatchers.IO) {
+        val id = repo.addWorkout(WorkoutEntity(time = System.currentTimeMillis(), kind = kind, minutes = minutes))
+        messages.trySend(UiMessage("$kind added, $minutes min") { viewModelScope.launch(Dispatchers.IO) { repo.deleteWorkout(id) } })
+    }
+
+    val profile: StateFlow<HealthProfileEntity?> = c.fromDb { profile }.state(null)
+
+    /** Saves the setup answers and creates the reminders they ask for. */
+    fun saveProfile(answers: ProfileAnswers) = viewModelScope.launch(Dispatchers.IO) {
+        val p = answers.profile.copy(completedAt = System.currentTimeMillis())
+        val (save, delete) = ProfilePlan.changes(repo.getProfile(), p, repo.getReminders())
+        save.forEach { repo.saveReminder(it) }
+        delete.forEach { repo.deleteReminder(it) }
+        repo.saveProfile(p)
+        val card = answers.emergency.let { e -> if (e.conditions.isBlank()) e.copy(conditions = ProfilePlan.conditionNames(p)) else e }
+        if (card != EmergencyCardEntity(name = card.name)) repo.saveEmergencyCard(card)
+        answers.weightKg?.let { kg ->
+            if (repo.getWeights().maxByOrNull { it.time }?.kg != kg) repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = kg))
+        }
+        answers.lastPeriodStart?.let { savePeriod(it, answers.settings.periodLengthDays) }
+        val hasMeds = repo.getMeds().isNotEmpty()
+        c.settings.update { now ->
+            val first = !now.onboardingDone
+            val areas = ProfilePlan.areas(p, hasMeds || first, now.fastingCheckedAt > 0 && now.trackedAreas?.contains(HealthArea.FASTING.key) == true)
+            val a = answers.settings
+            now.copy(
+                onboardingDone = true, healthSetupDone = true, name = a.name.trim(), unitSystem = a.unitSystem, heightCm = a.heightCm, simpleMode = a.simpleMode,
+                glucoseUnit = a.glucoseUnit, cycleLengthDays = a.cycleLengthDays, periodLengthDays = a.periodLengthDays, lastTested = a.lastTested,
+                startWeightKg = now.startWeightKg ?: answers.weightKg,
+                waterGoalMl = if (first && a.unitSystem == UnitSystem.IMPERIAL) 2366 else now.waterGoalMl,
+                glassSizeMl = if (first && a.unitSystem == UnitSystem.IMPERIAL) 237 else now.glassSizeMl,
+                remindPeriod = now.remindPeriod || (first && HealthArea.CYCLE in areas),
+                // Later runs only add what the answers call for; they never hide something already tracked.
+                trackedAreas = HealthArea.entries.filter { it in areas || (!first && it.key in now.trackedAreas.orEmpty()) }.map { it.key },
+            )
+        }
+    }
+
     // ---- Emergency card, steps ----
     val emergencyCard: StateFlow<EmergencyCardEntity?> = c.fromDb { emergencyCard }.state(null)
     fun saveEmergencyCard(card: EmergencyCardEntity) = viewModelScope.launch(Dispatchers.IO) { repo.saveEmergencyCard(card); toast("Emergency card saved") }
@@ -373,6 +428,14 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Settings ----
     fun updateSettings(transform: (UserSettings) -> UserSettings) = viewModelScope.launch(Dispatchers.IO) { c.settings.update(transform) }
 
+    /** Marks the days of a period, leaving days that already have an entry alone. */
+    private suspend fun savePeriod(start: LocalDate, length: Int) {
+        val today = LocalDate.now()
+        val logged = repo.getCycleEntries().map { it.epochDay }.toSet()
+        (0 until length.coerceIn(2, 10)).map { start.plusDays(it.toLong()) }.filter { !it.isAfter(today) && it.toEpochDay() !in logged }
+            .forEach { repo.saveCycleEntry(CycleEntryEntity(epochDay = it.toEpochDay(), flow = "medium")) }
+    }
+
     fun completeOnboarding(
         s: UserSettings,
         currentWeightKg: Double?,
@@ -388,16 +451,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         if (currentWeightKg != null) {
             repo.saveWeight(WeightEntity(time = System.currentTimeMillis(), kg = currentWeightKg))
         }
-        if (lastPeriodStart != null) {
-            val today = LocalDate.now()
-            val len = s.periodLengthDays.coerceIn(2, 10)
-            for (offset in 0 until len) {
-                val d = lastPeriodStart.plusDays(offset.toLong())
-                if (!d.isAfter(today)) {
-                    repo.saveCycleEntry(CycleEntryEntity(epochDay = d.toEpochDay(), flow = "medium"))
-                }
-            }
-        }
+        if (lastPeriodStart != null) savePeriod(lastPeriodStart, s.periodLengthDays)
     }
 
     // ---- Backup ----

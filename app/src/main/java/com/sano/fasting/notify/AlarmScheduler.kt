@@ -58,6 +58,9 @@ object AlarmScheduler {
     const val TYPE_WATER = "water"
     const val TYPE_MEDS = "meds"
     const val TYPE_MED_REPEAT = "med_repeat"
+    const val TYPE_REFILL = "refill"
+    const val TYPE_FAMILY_SUMMARY = "family_summary"
+    const val TYPE_PERIOD_CARE = "period_care"
     const val TYPE_CHECKUP = "checkup"
     const val TYPE_CUSTOM_REMINDER = "custom_reminder"
     const val TYPE_PERIOD = "period"
@@ -66,6 +69,7 @@ object AlarmScheduler {
         TYPE_FAST_END_SOON to 101, TYPE_FAST_END to 102, TYPE_EATING_CLOSING to 103, TYPE_FAST_START to 104,
         TYPE_FIRST_MEAL to 105, TYPE_LAST_MEAL to 106, TYPE_WEIGH_IN to 107, TYPE_WATER to 108,
         TYPE_MEDS to 109, TYPE_CHECKUP to 110, TYPE_CUSTOM_REMINDER to 111, TYPE_PERIOD to 112, TYPE_MED_REPEAT to 113,
+        TYPE_REFILL to 114, TYPE_FAMILY_SUMMARY to 115, TYPE_PERIOD_CARE to 116,
     )
     private fun stageCode(i: Int) = 120 + i
 
@@ -145,6 +149,9 @@ object AlarmScheduler {
                 want(TYPE_MED_REPEAT, fixedCodes.getValue(TYPE_MED_REPEAT), at) { putExtra(EXTRA_AT, at) }
             }
         }
+        if (s.remindRefills && health.medications.any { it.active && it.stock != null }) want(TYPE_REFILL, fixedCodes.getValue(TYPE_REFILL), nextDaily(10 * 60, now))
+        if (s.remindFamilySummary) want(TYPE_FAMILY_SUMMARY, fixedCodes.getValue(TYPE_FAMILY_SUMMARY), nextWeekly(s.familySummaryDay, s.familySummaryMinute, now))
+        if (s.periodCareChangedAt > 0L) want(TYPE_PERIOD_CARE, fixedCodes.getValue(TYPE_PERIOD_CARE), s.periodCareChangedAt + s.periodCareHours * HOUR)
         if (s.remindCheckups) nextCheckupReminder(s, health, now)?.let { want(TYPE_CHECKUP, fixedCodes.getValue(TYPE_CHECKUP), it) }
         if (s.remindPeriod) {
             val summary = CycleTracker.summarize(health.cycleEntries, s.cycleLengthDays, s.periodLengthDays, Format.localDate(now))

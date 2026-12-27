@@ -77,6 +77,14 @@ class ReminderReceiver : BroadcastReceiver() {
                         NotificationHelper.medication(context, it.med, it.day, it.slot, repeat = true, last = it.last && s.repeatMedReminders)
                     }
                 }
+                AlarmScheduler.TYPE_REFILL -> if (s.remindRefills) {
+                    RefillNotices(context).takeNew(c.repository.getMeds()).takeIf { it.isNotEmpty() }?.let { NotificationHelper.refill(context, it) }
+                }
+                AlarmScheduler.TYPE_FAMILY_SUMMARY -> if (s.remindFamilySummary) NotificationHelper.familySummary(context)
+                AlarmScheduler.TYPE_PERIOD_CARE -> NotificationHelper.reminder(
+                    // Worded so it gives nothing away on a lock screen.
+                    context, 8, "Time to freshen up", "It has been ${s.periodCareHours} hours.", "Done", FastActionReceiver.ACTION_PERIOD_CARE,
+                )
                 AlarmScheduler.TYPE_CHECKUP -> if (s.remindCheckups) {
                     val now = System.currentTimeMillis()
                     val due = Health.dueItems(c.repository.getLabs(), c.repository.getReports(), s.lastTested, s.trackedAreas?.let { HealthProfile.tracked(s) }).filter { it.dueTime <= now + 86_400_000L }
@@ -143,6 +151,10 @@ class FastActionReceiver : BroadcastReceiver() {
                 ACTION_END -> c.controller.endFast()
                 ACTION_TOGGLE -> c.controller.toggleFast()
                 ACTION_ADD_WATER -> c.controller.addWater()
+                ACTION_PERIOD_CARE -> {
+                    c.settings.update { it.copy(periodCareChangedAt = System.currentTimeMillis()) }
+                    NotificationHelper.cancel(context, NotificationHelper.ID_REMINDER_BASE + 8)
+                }
                 ACTION_MED_TAKEN, ACTION_MED_SKIPPED, ACTION_MED_LATER -> {
                     val medId = intent.getLongExtra(EXTRA_MED, -1)
                     val day = intent.getLongExtra(EXTRA_DAY, -1)
@@ -179,6 +191,7 @@ class FastActionReceiver : BroadcastReceiver() {
         const val ACTION_MED_TAKEN = "com.sano.fasting.MED_TAKEN"
         const val ACTION_MED_SKIPPED = "com.sano.fasting.MED_SKIPPED"
         const val ACTION_MED_LATER = "com.sano.fasting.MED_LATER"
+        const val ACTION_PERIOD_CARE = "com.sano.fasting.PERIOD_CARE"
         const val ACTION_REMINDER_DONE = "com.sano.fasting.REMINDER_DONE"
         private const val EXTRA_MED = "med"
         private const val EXTRA_DAY = "day"

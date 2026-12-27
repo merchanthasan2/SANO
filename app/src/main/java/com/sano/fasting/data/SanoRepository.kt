@@ -31,6 +31,8 @@ data class BackupData(
     val reminders: List<ReminderEntity> = emptyList(),
     val cycleEntries: List<CycleEntryEntity> = emptyList(),
     val emergencyCard: EmergencyCardEntity? = null,
+    val profile: HealthProfileEntity? = null,
+    val workouts: List<WorkoutEntity> = emptyList(),
     /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
     val attachments: List<BackupAttachment> = emptyList(),
 )
@@ -160,6 +162,19 @@ class SanoRepository(private val db: SanoDatabase) {
         health.getReminder(id)?.let { health.upsertReminder(it.copy(lastNotifiedAt = at)) }
     }
 
+    /** Adds [amount] to what is left of a medicine and remembers it as the pack size. */
+    suspend fun refill(medId: Long, amount: Double) = db.withTransaction {
+        health.getMed(medId)?.let { health.upsertMed(it.copy(stock = (it.stock ?: 0.0) + amount, packSize = amount)) }
+    }
+
+    // ---- Profile and exercise ----
+    val profile get() = health.observeProfile()
+    suspend fun getProfile() = health.getProfile()
+    suspend fun saveProfile(p: HealthProfileEntity) = health.upsertProfile(p.copy(id = 1))
+    val workouts get() = health.observeWorkouts()
+    suspend fun addWorkout(w: WorkoutEntity) = health.insertWorkout(w)
+    suspend fun deleteWorkout(id: Long) = health.deleteWorkout(id)
+
     // ---- Emergency card ----
     val emergencyCard get() = health.observeEmergencyCard()
     suspend fun saveEmergencyCard(card: EmergencyCardEntity) = health.upsertEmergencyCard(card.copy(id = 1))
@@ -186,6 +201,11 @@ class SanoRepository(private val db: SanoDatabase) {
             taken == null -> existing?.let { health.deleteMedLog(it) }
             existing != null -> health.upsertMedLog(existing.copy(taken = taken, time = System.currentTimeMillis()))
             else -> health.upsertMedLog(MedLogEntity(medId = medId, day = day, slot = slot, time = System.currentTimeMillis(), taken = taken))
+        }
+        // Keep the count of what is left at home in step with doses marked taken or undone.
+        val change = (if (existing?.taken == true) 1 else 0) - (if (taken == true) 1 else 0)
+        if (change != 0) health.getMed(medId)?.let { m ->
+            m.stock?.let { health.upsertMed(m.copy(stock = (it + change * m.perDose).coerceAtLeast(0.0))) }
         }
         Unit
     }
@@ -226,6 +246,8 @@ class SanoRepository(private val db: SanoDatabase) {
         reminders = health.getReminders(),
         cycleEntries = health.getCycleEntries(),
         emergencyCard = health.getEmergencyCard(),
+        profile = health.getProfile(),
+        workouts = health.getWorkouts(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -245,6 +267,8 @@ class SanoRepository(private val db: SanoDatabase) {
         health.insertReminders(data.reminders)
         health.insertCycleEntries(data.cycleEntries)
         data.emergencyCard?.let { health.upsertEmergencyCard(it) }
+        data.profile?.let { health.upsertProfile(it) }
+        health.insertWorkouts(data.workouts)
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
@@ -291,6 +315,6 @@ class SanoRepository(private val db: SanoDatabase) {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()
         health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
         health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders(); health.deleteAllCycleEntries()
-        health.deleteEmergencyCard()
+        health.deleteEmergencyCard(); health.deleteProfile(); health.deleteAllWorkouts()
     }
 }

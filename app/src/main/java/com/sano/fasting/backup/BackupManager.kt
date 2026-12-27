@@ -160,8 +160,8 @@ class BackupManager(
     }
 
     private fun BackupData.hasEntries(): Boolean = listOf(
-        fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries,
-    ).any { it.isNotEmpty() } || emergencyCard != null
+        fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries, workouts,
+    ).any { it.isNotEmpty() } || emergencyCard != null || profile != null
 
     // ---- Auto backup -------------------------------------------------------------------------------------------------
 

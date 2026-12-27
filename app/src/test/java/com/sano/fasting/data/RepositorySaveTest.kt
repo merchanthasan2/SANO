@@ -42,6 +42,21 @@ class RepositorySaveTest {
         db.close()
     }
 
+    @Test
+    fun takingAndUndoingDosesKeepsTheStockCountRight() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SanoDatabase::class.java).allowMainThreadQueries().build()
+        val repo = SanoRepository(db)
+        repo.saveMed(MedicationEntity(name = "A", times = "480", stock = 10.0, perDose = 2.0))
+        val id = repo.getMeds().single().id
+        suspend fun left() = repo.getMed(id)!!.stock
+        repo.setDose(id, 1, 480, true); assertEquals(8.0, left()!!, 0.0)
+        repo.setDose(id, 1, 480, true); assertEquals("pressing Taken twice counts once", 8.0, left()!!, 0.0)
+        repo.setDose(id, 1, 480, false); assertEquals(10.0, left()!!, 0.0)
+        repo.setDose(id, 1, 480, true); repo.setDose(id, 1, 480, null); assertEquals(10.0, left()!!, 0.0)
+        repo.refill(id, 30.0); assertEquals(40.0, left()!!, 0.0); assertEquals(30.0, repo.getMed(id)!!.packSize!!, 0.0)
+        db.close()
+    }
+
     /** Runs every upgrade step from the first release (version 1); Room refuses to open it if any table differs from what it expects. */
     @Test
     fun databaseFromTheFirstReleaseUpgradesWithItsData() = runBlocking {

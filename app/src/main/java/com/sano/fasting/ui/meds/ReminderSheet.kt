@@ -101,8 +101,8 @@ fun CadenceControls(
         ReminderCadence.MONTHLY -> {
             DayOfMonthStepper(dayOfMonth, onDayOfMonthChange)
         }
-        ReminderCadence.YEARLY -> {
-            Text("Month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ReminderCadence.QUARTERLY, ReminderCadence.HALF_YEARLY, ReminderCadence.YEARLY -> {
+            Text(if (cadence == ReminderCadence.YEARLY) "Month" else "Starting month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Month.entries.forEach { m ->
                     FilterChip(

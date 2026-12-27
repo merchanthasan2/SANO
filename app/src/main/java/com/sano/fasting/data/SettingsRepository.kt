@@ -107,6 +107,17 @@ data class UserSettings(
     val periodLengthDays: Int = 5,
     val remindPeriod: Boolean = false,
     val periodReminderDaysBefore: Int = 2,
+    /** When a pad, tampon or cup was last changed, while a reminder is running; otherwise 0. */
+    val periodCareChangedAt: Long = 0L,
+    val periodCareHours: Int = 6,
+    // Care
+    val remindRefills: Boolean = true,
+    /** Weekly nudge to send the family summary. */
+    val remindFamilySummary: Boolean = false,
+    val familySummaryDay: Int = 7,
+    val familySummaryMinute: Int = 18 * 60,
+    /** Hides the "tell us about you" card after it was closed. */
+    val profileCardDismissed: Boolean = false,
     // In-app updates
     val updateSourceUrl: String = com.sano.fasting.update.AppUpdater.DEFAULT_SOURCE_URL,
     val autoCheckUpdates: Boolean = true,
