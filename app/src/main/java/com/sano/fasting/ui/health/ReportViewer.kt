@@ -129,7 +129,7 @@ private fun AttachmentBody(vm: SanoViewModel, f: ReportFileEntity, onZoom: (Zoom
             Column(Modifier.weight(1f)) {
                 Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val pages = (opened as? Opened.Pdf)?.holder?.pageCount
-                Text(listOfNotNull(formatBytes(f.size), pages?.let { "$it ${if (it == 1) "page" else "pages"}" }).joinToString(" · "),
+                Text(listOfNotNull(formatBytes(f.size), pages?.let { "$it ${if (it == 1) "page" else "pages"}" }).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Share ${f.name}") }
@@ -167,7 +167,7 @@ private fun PdfReaderDialog(holder: PdfHolder, title: String, onZoom: (ZoomTarge
                 items(holder.pageCount) { i ->
                     Text("Page ${i + 1} of ${holder.pageCount}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    PdfPage(holder, i, width = 1400) { bmp -> onZoom(ZoomTarget(bmp, "$title · page ${i + 1}")) }
+                    PdfPage(holder, i, width = 1400) { bmp -> onZoom(ZoomTarget(bmp, "$title, page ${i + 1}")) }
                 }
             }
         }
@@ -187,7 +187,7 @@ private fun PdfPage(holder: PdfHolder, index: Int, width: Int, onZoom: (Bitmap) 
 private fun Page(bitmap: Bitmap, onClick: () -> Unit) {
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     Image(
-        image, contentDescription = "Document page — tap to zoom",
+        image, contentDescription = "Document page, tap to zoom",
         contentScale = ContentScale.FillWidth,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
     )

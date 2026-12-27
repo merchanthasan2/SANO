@@ -33,7 +33,12 @@ import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.LocalSimpleMode
 
-private fun details(d: Health.Dose) = listOf(d.med.dose, d.med.instructions, d.med.purpose).filter { it.isNotBlank() }.joinToString(", ")
+/** "Blood pressure" becomes "blood pressure" after a comma, but "HIV" keeps its capitals. */
+private fun midSentence(s: String) = if (s.drop(1).any { it.isUpperCase() }) s else s.replaceFirstChar(Char::lowercase)
+
+private fun details(d: Health.Dose) = listOf(d.med.dose, midSentence(d.med.instructions), d.med.purpose.trim().let { p ->
+    if (p.isEmpty()) "" else "for " + midSentence(p)
+}).filter { it.isNotBlank() }.joinToString(", ")
 
 fun Health.DoseStatus.needsAnswer() = this == Health.DoseStatus.DUE_NOW || this == Health.DoseStatus.OVERDUE
 

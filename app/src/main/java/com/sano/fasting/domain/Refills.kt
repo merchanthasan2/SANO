@@ -45,9 +45,9 @@ object Refills {
         if (stock <= 0.0) return "None left"
         return when (val d = daysLeft(m)) {
             null -> left
-            0 -> "$left · less than a day"
-            1 -> "$left · about 1 day"
-            else -> "$left · about $d days"
+            0 -> "$left, less than a day"
+            1 -> "$left, about 1 day"
+            else -> "$left, about $d days"
         }
     }
 }

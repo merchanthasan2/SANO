@@ -182,7 +182,7 @@ fun LineChart(
             val p = pts[i]
             drawLine(color.copy(alpha = 0.5f), Offset(p.x, g.top), Offset(p.x, g.bottom), strokeWidth = 1.dp.toPx())
             drawCircle(surface, 6.dp.toPx(), p); drawCircle(color, 4.dp.toPx(), p)
-            val tip = measurer.measure(tooltip?.invoke(i) ?: "${valueLabel(points[i].value)} · ${dateLabel(points[i].time)}", tipStyle)
+            val tip = measurer.measure(tooltip?.invoke(i) ?: "${valueLabel(points[i].value)}, ${dateLabel(points[i].time)}", tipStyle)
             val w = tip.size.width + 20.dp.toPx(); val h = tip.size.height + 12.dp.toPx()
             val x = (p.x - w / 2).coerceIn(0f, size.width - w)
             val y = (p.y - h - 12.dp.toPx()).coerceAtLeast(0f)

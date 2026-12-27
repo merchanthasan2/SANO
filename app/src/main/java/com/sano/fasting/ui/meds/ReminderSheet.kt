@@ -184,7 +184,7 @@ fun ReminderSheet(
                             minuteOfDay = p.minuteOfDay
                             notes = p.notes
                         },
-                        label = { Text("${p.title} · ${p.cadence.label}") },
+                        label = { Text("${p.title}, ${p.cadence.label}") },
                     )
                 }
             }
@@ -231,7 +231,7 @@ fun ReminderSheet(
         ) {
             Icon(Icons.Rounded.Schedule, null)
             Spacer(Modifier.width(8.dp))
-            Text("Time · ${Format.minuteOfDay(minuteOfDay)}", modifier = Modifier.weight(1f))
+            Text("Time, ${Format.minuteOfDay(minuteOfDay)}", modifier = Modifier.weight(1f))
             Text("Change")
         }
 

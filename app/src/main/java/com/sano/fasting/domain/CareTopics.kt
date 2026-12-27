@@ -49,7 +49,7 @@ object Care {
     private val all: Map<CareTopic, List<CareItem>> = mapOf(
         CareTopic.WOMEN to listOf(
             CareItem("Check pad and tampon supplies", "Restock before your next period.", "pad", ReminderCadence.MONTHLY, stages = setOf(LifeStage.PERIODS)),
-            CareItem("Breast awareness", "Know how yours normally look and feel. See a doctor about any lump, dimpling or discharge.", "womens_health", ReminderCadence.MONTHLY),
+            CareItem("Breast awareness", "Know how yours normally look and feel. See a doctor about any lump, dimpling or discharge.", "checkup", ReminderCadence.MONTHLY),
             CareItem("Cervical screening", "Ask when your next smear or HPV test is due. It's often every 3 to 5 years.", "checkup", ReminderCadence.YEARLY, ReminderKind.TEST),
             CareItem("Pregnancy appointment", "Bring your questions and your medicine list. Ask before starting or stopping any medicine.", "pregnancy", ReminderCadence.MONTHLY, ReminderKind.TEST, stages = setOf(LifeStage.PREGNANT)),
             CareItem("Iron and haemoglobin test", "Heavy periods and pregnancy can lower iron. Ask if you're often tired.", "lab", ReminderCadence.YEARLY, ReminderKind.TEST, stages = setOf(LifeStage.PERIODS, LifeStage.PREGNANT)),
@@ -57,7 +57,7 @@ object Care {
             CareItem("Menopause review", "Hot flushes, sleep, mood and any bleeding after menopause are all worth raising.", "menopause", ReminderCadence.HALF_YEARLY, stages = setOf(LifeStage.MENOPAUSE)),
         ),
         CareTopic.MEN to listOf(
-            CareItem("Know what's normal", "Notice any new lump, swelling or ache in a testicle, and see a doctor about it.", "mens_health", ReminderCadence.MONTHLY),
+            CareItem("Know what's normal", "Notice any new lump, swelling or ache in a testicle, and see a doctor about it.", "checkup", ReminderCadence.MONTHLY),
             CareItem("Prostate conversation", "From about 50, or 45 with a family history, ask your doctor whether a PSA test makes sense for you.", "prostate_check", ReminderCadence.YEARLY, ReminderKind.TEST),
             CareItem("Heart check", "Blood pressure and cholesterol, even when you feel well.", "heart_pressure", ReminderCadence.YEARLY, ReminderKind.TEST),
             CareItem("Strength and movement", "Muscle work on two days a week helps weight, sugar and mood.", "workout", ReminderCadence.WEEKLY),
@@ -66,7 +66,7 @@ object Care {
         CareTopic.SENIOR to listOf(
             CareItem("Medicine review", "Ask your doctor or pharmacist to go through everything you take, including supplements.", "capsule_bottle", ReminderCadence.HALF_YEARLY, ReminderKind.TEST),
             CareItem("Balance practice", "Heel-to-toe walking or standing on one leg beside a counter, a few minutes at a time.", "steps", ReminderCadence.DAILY),
-            CareItem("Home safety walk-through", "Loose rugs, dark stairs, slippery bathroom floors. Fix one thing each time.", "senior_care", ReminderCadence.QUARTERLY),
+            CareItem("Home safety walk-through", "Loose rugs, dark stairs, slippery bathroom floors. Fix one thing each time.", "emergency", ReminderCadence.QUARTERLY),
             CareItem("Eye test", "Good sight prevents falls and catches glaucoma and cataracts early.", "eyes", ReminderCadence.YEARLY, ReminderKind.TEST),
             CareItem("Hearing check", "Missing words in conversation is worth a test.", "checkup", ReminderCadence.YEARLY, ReminderKind.TEST),
             CareItem("Vaccines", "Ask which ones are due, such as flu, pneumonia or shingles.", "doctor", ReminderCadence.YEARLY, ReminderKind.TEST),

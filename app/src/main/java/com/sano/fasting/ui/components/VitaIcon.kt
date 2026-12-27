@@ -12,9 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -64,8 +66,11 @@ private fun DrawScope.layer(l: Layer, color: Color) =
 @Composable
 fun VitaIcon(name: String, hue: Hue, modifier: Modifier = Modifier, size: Dp = 40.dp, onFill: Boolean = false, behind: Color = MaterialTheme.colorScheme.surface) {
     val c = hue.colors
-    if (onFill) VitaGlyph(name, c.onFill, modifier, size, behind = c.fill) else Drawing(name, modifier, size, behind, c, null)
+    Drawing(name, modifier, size, if (onFill) c.fill else behind, if (onFill) onBlock(hue, c) else c, null)
 }
+
+/** On its own colour block an icon trades the block's colour for white, so it keeps two tones. */
+private fun onBlock(hue: Hue, c: HueColors) = if (hue == Hue.EMERGENCY) HueColors(Color.White, c.fill, Color.White) else HueColors(Color.White, c.onFill, c.onFill)
 
 /** The same icon in a single colour. */
 @Composable
@@ -123,6 +128,52 @@ private fun sceneColor(role: String, ink: Color): Color = when {
     }.light.fill
 }
 
+/** Draws an icon on its colour block for a picture made outside the screen. */
+fun drawIconOnBlock(context: Context, canvas: android.graphics.Canvas, name: String, hue: Hue, x: Float, y: Float, size: Float) {
+    val c = onBlock(hue, hue.light)
+    drawLayers(canvas, VitaArt.get(context, name, scene = false), x, y, size / 48f) { d ->
+        if (d.role == "cut") hue.light.fill else if (d.role == "fill") c.fill else if (d.on) c.onFill else c.ink
+    }
+}
+
+/** Draws a scene standing on the line [ground]. */
+fun drawSceneOn(context: Context, canvas: android.graphics.Canvas, name: String, x: Float, ground: Float, width: Float) {
+    val k = width / 120f
+    drawLayers(canvas, VitaArt.get(context, name, scene = true).filterNot { it.data.backdrop }, x, ground - 83f * k, k) { sceneColor(it.role, Scene.Ink) }
+}
+
+private fun drawLayers(canvas: android.graphics.Canvas, layers: List<Layer>, x: Float, y: Float, k: Float, color: (LayerData) -> Color) {
+    canvas.save(); canvas.translate(x, y); canvas.scale(k, k)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND }
+    layers.forEach { l ->
+        paint.color = color(l.data).toArgb()
+        paint.style = if (l.data.strokeWidth > 0f) android.graphics.Paint.Style.STROKE else android.graphics.Paint.Style.FILL
+        paint.strokeWidth = l.data.strokeWidth
+        canvas.drawPath(l.path.asAndroidPath(), paint)
+    }
+    canvas.restore()
+}
+
+/** The app's mark in its own two colours, for a dark picture. */
+fun drawBrand(context: Context, canvas: android.graphics.Canvas, x: Float, y: Float, size: Float) =
+    drawLayers(canvas, VitaArt.get(context, "brand", scene = false), x, y, size / 48f) { if (it.role == "fill") Hue.MEDICINES.light.fill else Color.White }
+
+/** The subject colour that belongs to a drawing. */
+internal fun drawingHue(name: String): Hue = when (name) {
+    "medicines", "pill", "reminder", "refill", "capsule_bottle" -> Hue.MEDICINES
+    "heart_pressure", "pulse", "health" -> Hue.HEART
+    "blood_sugar" -> Hue.SUGAR
+    "oxygen", "water" -> Hue.WATER
+    "food", "temperature", "vitamins" -> Hue.FOOD
+    "weight", "height", "measure" -> Hue.BODY
+    "steps", "workout", "trends" -> Hue.STEPS
+    "fasting", "sleep" -> Hue.FASTING
+    "cycle", "pad", "womens_health" -> Hue.WOMEN
+    "person", "family", "simple_mode", "sync" -> Hue.SENIOR
+    "emergency" -> Hue.EMERGENCY
+    else -> Hue.LABS
+}
+
 /** The drawn icon for a stock symbol that names a health subject, so older screens show the same set. */
 internal fun drawnIcon(stock: String): String? = when (stock.substringAfterLast('.')) {
     "Medication", "MedicalServices" -> "medicines"
@@ -145,6 +196,13 @@ internal fun drawnIcon(stock: String): String? = when (stock.substringAfterLast(
     "WbSunny" -> "vitamins"
     "ContactPhone" -> "emergency"
     "Share" -> "share"
+    "Person" -> "person"
+    "Height" -> "height"
+    "TextFields" -> "simple_mode"
+    "Autorenew" -> "refill"
+    "LocalDrink" -> "water"
+    "Alarm" -> "reminder"
+    "BluetoothSearching" -> "pulse"
     "Sync" -> "sync"
     "Settings", "Tune" -> "settings"
     "Notifications", "NotificationsActive" -> "reminder"

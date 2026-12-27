@@ -143,6 +143,24 @@ fun HomeScreen(
     val weekStart = Format.startOfDay(today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)))
     val workoutsDone = workouts.count { it.time >= weekStart }
 
+    val profileCard: LazyListScope.() -> Unit = {
+        if (profile == null && !s.profileCardDismissed) block("profile") {
+            SanoCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tell us about you", style = MaterialTheme.typography.headlineSmall)
+                        Text("A few quick questions set up the right reminders and check-ups.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    VitaPicture("person_care", Modifier.size(96.dp))
+                }
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SanoPrimaryButton("Start", onClick = openProfile, modifier = Modifier.weight(1f))
+                    SanoTonalButton("Not now", onClick = { vm.updateSettings { it.copy(profileCardDismissed = true) } }, modifier = Modifier.weight(1f), height = 56.dp)
+                }
+            }
+        }
+    }
+
     LazyColumn(contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") {
             HomeHeader(
@@ -183,21 +201,8 @@ fun HomeScreen(
                 { shape -> PieceRow(shape, "Refill ${m.name}", Refills.label(m), "refill", Hue.MEDICINES) { SanoTonalButton("Refilled", onClick = { sheet = HomeSheet.Refill(m) }) } }
             })
         }
-        if (profile == null && !s.profileCardDismissed) block("profile") {
-            SanoCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Tell us about you", style = MaterialTheme.typography.headlineSmall)
-                        Text("A few quick questions set up the right reminders and check-ups.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    VitaPicture("person_care", Modifier.size(96.dp))
-                }
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SanoPrimaryButton("Start", onClick = openProfile, modifier = Modifier.weight(1f))
-                    SanoTonalButton("Not now", onClick = { vm.updateSettings { it.copy(profileCardDismissed = true) } }, modifier = Modifier.weight(1f), height = 56.dp)
-                }
-            }
-        }
+        // While a dose is waiting, the question can wait too.
+        if (due.isEmpty()) profileCard()
 
         // ---- The rest of today
         val showFasting = activeFast != null || (HealthArea.FASTING in tracked && !simple)
@@ -249,7 +254,8 @@ fun HomeScreen(
         }
         block("readings_title") { SectionTitle("Latest readings") }
         if (tiles.isNotEmpty()) block("readings") { TwoUp(tiles) }
-        block("add") { SanoPrimaryButton("Add a reading", onClick = { sheet = HomeSheet.PickReading }, icon = Icons.Rounded.Add, modifier = Modifier.fillMaxWidth()) }
+        block("add") { SanoTonalButton("Add a reading", onClick = { sheet = HomeSheet.PickReading }, icon = Icons.Rounded.Add, modifier = Modifier.fillMaxWidth(), height = 56.dp) }
+        if (due.isNotEmpty()) profileCard()
         block("emergency") {
             Pieces(rows = listOf { shape -> PieceRow(shape, "Emergency card", "Allergies, medicines and who to call", "emergency", Hue.EMERGENCY, onClick = openEmergency) })
         }

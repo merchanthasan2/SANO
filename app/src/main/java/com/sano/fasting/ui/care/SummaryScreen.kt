@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import com.sano.fasting.ui.components.SanoSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,9 @@ import com.sano.fasting.domain.WeeklySummary
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
+import com.sano.fasting.ui.components.TickDisc
 
 /** A week in plain words for family. The person picks the parts, reads exactly what will be sent, and sends it themselves. */
 @Composable
@@ -57,7 +58,6 @@ fun SummaryScreen(vm: SanoViewModel, s: UserSettings) {
     fun start(intent: Intent) { runCatching { context.startActivity(intent) }.onFailure { vm.toast("No app found for that") } }
 
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Text("Weekly summary", style = MaterialTheme.typography.headlineMedium) }
         if (all.isEmpty()) item {
             Text("Nothing was logged in the last seven days, so there is nothing to send yet.", style = MaterialTheme.typography.bodyLarge)
         } else {
@@ -67,7 +67,7 @@ fun SummaryScreen(vm: SanoViewModel, s: UserSettings) {
                     all.keys.forEach { k ->
                         val on = k.name !in left
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Checkbox) { left = if (it) left - k.name else left + k.name }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(on, onCheckedChange = null); Spacer(Modifier.width(12.dp))
+                            TickDisc(on); Spacer(Modifier.width(12.dp))
                             Text(k.title, style = MaterialTheme.typography.titleSmall)
                         }
                     }

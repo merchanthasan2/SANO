@@ -50,7 +50,6 @@ fun EmergencyScreen(vm: SanoViewModel, s: UserSettings) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Text("Emergency card", style = MaterialTheme.typography.headlineMedium) }
         listOf(card.contactName to card.contactPhone, card.contact2Name to card.contact2Phone).filter { it.second.isNotBlank() }.forEach { (name, phone) ->
             item { SanoPrimaryButton("Call ${name.ifBlank { phone }}", onClick = { dial(phone) }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Call, height = 64.dp) }
         }

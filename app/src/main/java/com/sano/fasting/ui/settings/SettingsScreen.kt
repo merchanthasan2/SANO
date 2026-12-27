@@ -9,23 +9,21 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Brightness6
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Height
@@ -43,7 +40,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalDrink
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -51,7 +47,6 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Restore
@@ -60,21 +55,17 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -110,17 +100,17 @@ import com.sano.fasting.ui.components.BrandMark
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.LinearMeter
-import com.sano.fasting.ui.components.SanoCard
-import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.PageTop
+import com.sano.fasting.ui.components.PieceGroup
 import com.sano.fasting.ui.components.SanoPrimaryButton
-import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
+import com.sano.fasting.ui.components.SettingPiece
+import com.sano.fasting.ui.components.SwitchPiece
 import com.sano.fasting.ui.components.TextInputDialog
 import com.sano.fasting.ui.components.TimeOfDayDialog
 import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.fast.PlanSheet
 import com.sano.fasting.ui.theme.Brand
-import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.update.AppUpdater
 import com.sano.fasting.update.UpdateState
 import java.util.Locale
@@ -190,218 +180,192 @@ fun SettingsScreen(
         if (vm.backups.hasPassword) exportEnc.launch(name) else exportJson.launch(name)
     }
 
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        contentWindowInsets = WindowInsets(0),
-        containerColor = Color.Transparent,
-        topBar = {
-            LargeTopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
-                windowInsets = WindowInsets(0),
-                scrollBehavior = scroll,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        PageTop("Settings", onBack)
         LazyColumn(
-            Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Group("Profile") {
-                    SettingRow(Icons.Rounded.Person, Brand.Mint, "Name", s.name.ifBlank { "Add your name" }) { dialog = Dialog.Text("name") }
-                    SettingRow(Icons.Rounded.Straighten, Brand.Sky, "Units", if (units == UnitSystem.METRIC) "Metric (kg, cm)" else "Imperial (lb, in)") { dialog = Dialog.Choice("units") }
-                    SettingRow(Icons.Rounded.Height, Brand.Lilac, "Height", s.heightCm?.let { Format.height(it, units) } ?: "Not set") { dialog = Dialog.Text("height") }
-                    SettingRow(Icons.Rounded.Flag, Brand.Rose, "Goal weight", s.goalWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("goal") }
-                    SettingRow(Icons.Rounded.MonitorWeight, Brand.Teal, "Starting weight", s.startWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("start") }
+                PieceGroup("Profile") {
+                    SettingPiece(Icons.Rounded.Person, "Name", s.name.ifBlank { "Add your name" }) { dialog = Dialog.Text("name") }
+                    SettingPiece(Icons.Rounded.Straighten, "Units", if (units == UnitSystem.METRIC) "Metric (kg, cm)" else "Imperial (lb, in)") { dialog = Dialog.Choice("units") }
+                    SettingPiece(Icons.Rounded.Height, "Height", s.heightCm?.let { Format.height(it, units) } ?: "Not set") { dialog = Dialog.Text("height") }
+                    SettingPiece(Icons.Rounded.MonitorWeight, "Goal weight", s.goalWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("goal") }
+                    SettingPiece(Icons.Rounded.MonitorWeight, "Starting weight", s.startWeightKg?.let { Format.weight(it, units) } ?: "Not set") { dialog = Dialog.Text("start") }
                 }
             }
             if (HealthArea.FASTING in tracked) {
                 item {
-                    Group("Fasting") {
-                        SettingRow(Icons.Rounded.Timer, Brand.Mint, "Fasting plan", "${s.plan.title} · ${s.plan.name}") { dialog = Dialog.Plan }
-                        SwitchRow(Icons.Rounded.NotificationsActive, Brand.Teal, "Live timer notification", "Countdown on your lock screen while fasting", s.ongoingNotification) { v ->
+                    PieceGroup("Fasting") {
+                        SettingPiece(Icons.Rounded.Timer, "Fasting plan", "${s.plan.title}, fast for ${s.plan.fastHours} hours") { dialog = Dialog.Plan }
+                        SwitchPiece(Icons.Rounded.NotificationsActive, "Live timer notification", "Countdown on your lock screen while fasting", s.ongoingNotification) { v ->
                             vm.updateSettings { it.copy(ongoingNotification = v) }
                         }
                     }
                 }
             }
             item {
-                Group("Reminders & tests") {
-                    if (!canNotify) ActionRow(Icons.Rounded.Notifications, MaterialTheme.colorScheme.error, "Notifications are off", "Allow them so VitaSync can remind you", "Allow") {
+                PieceGroup("Reminders & tests") {
+                    if (!canNotify) ActionPiece(Icons.Rounded.Notifications, "Notifications are off", "Allow them so VitaSync can remind you", "Allow") {
                         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openAppNotificationSettings(context)
                     }
-                    if (!exactOk && Build.VERSION.SDK_INT >= 31) ActionRow(Icons.Rounded.Alarm, Brand.Amber, "Precise timing", "Allow exact alarms so reminders arrive on the minute", "Allow") {
+                    if (!exactOk && Build.VERSION.SDK_INT >= 31) ActionPiece(Icons.Rounded.Alarm, "Precise timing", "Allow exact alarms so reminders arrive on the minute", "Allow") {
                         runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }
                     }
-                    ActionRow(
+                    ActionPiece(
                         Icons.Rounded.NotificationsActive,
-                        Brand.Mint,
                         "Test reminder notification",
                         "Verify notifications and alert sound immediately",
                         "Test",
                     ) { vm.sendTestNotification() }
-                    SettingRow(
+                    SettingPiece(
                         Icons.Rounded.EventAvailable,
-                        Brand.Lilac,
                         "Custom reminders & lab tests",
-                        "${reminders.count { it.enabled }} active · daily, weekly, monthly or yearly",
+                        "${reminders.count { it.enabled }} active, daily, weekly, monthly or yearly",
                     ) { openReminders() }
-                    SwitchRow(Icons.Rounded.Medication, Brand.Teal, "Medicine reminders", "At each dose time, with Taken, In 10 min and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
-                    SwitchRow(Icons.Rounded.Medication, Hue.MEDICINES.tint, "Refill reminders", "When a counted medicine is running low", s.remindRefills) { v -> vm.updateSettings { it.copy(remindRefills = v) } }
-                    if (s.remindMeds) SwitchRow(Icons.Rounded.Alarm, Brand.Teal, "Repeat until answered", "Every 10 minutes for up to an hour", s.repeatMedReminders) { v -> vm.updateSettings { it.copy(repeatMedReminders = v) } }
-                    SwitchRow(
+                    SwitchPiece(Icons.Rounded.Medication, "Medicine reminders", "At each dose time, with Taken, In 10 min and Skip buttons", s.remindMeds) { v -> vm.updateSettings { it.copy(remindMeds = v) } }
+                    SwitchPiece(Icons.Rounded.Autorenew, "Refill reminders", "When a counted medicine is running low", s.remindRefills) { v -> vm.updateSettings { it.copy(remindRefills = v) } }
+                    if (s.remindMeds) SwitchPiece(Icons.Rounded.Alarm, "Repeat until answered", "Every 10 minutes for up to an hour", s.repeatMedReminders) { v -> vm.updateSettings { it.copy(repeatMedReminders = v) } }
+                    SwitchPiece(
                         Icons.Rounded.EventAvailable,
-                        Brand.Lilac,
                         "Check-up & test reminders",
                         "${ReminderCadence.of(s.checkupCadence).label} at ${Format.minuteOfDay(s.checkupMinuteOfDay)} when tests are due",
                         s.remindCheckups,
                         onClick = { dialog = Dialog.Time("checkup") },
                     ) { v -> vm.updateSettings { it.copy(remindCheckups = v) } }
-                    if (s.remindCheckups) SettingRow(
+                    if (s.remindCheckups) SettingPiece(
                         Icons.Rounded.EventAvailable,
-                        Brand.Lilac,
                         "Check-up repeat",
                         CadenceSchedule.scheduleSummary(s.checkupCadence, null, s.checkupDayOfWeek.toString(), s.checkupDayOfMonth, s.checkupMonthOfYear),
                     ) { dialog = Dialog.Choice("checkupFreq") }
 
                     val weighCadence = if (s.weighInWeekly && s.weighInCadence == "daily") "weekly" else s.weighInCadence
-                    SwitchRow(
+                    SwitchPiece(
                         Icons.Rounded.MonitorWeight,
-                        Brand.Lilac,
                         "Weigh-in",
                         "${CadenceSchedule.scheduleSummary(weighCadence, s.weighInMinuteOfDay, s.weighInDayOfWeek.toString(), s.weighInDayOfMonth, s.weighInMonthOfYear)}",
                         s.remindWeighIn,
                         onClick = { dialog = Dialog.Time("weighIn") },
                     ) { v -> vm.updateSettings { it.copy(remindWeighIn = v) } }
-                    if (s.remindWeighIn) SettingRow(
+                    if (s.remindWeighIn) SettingPiece(
                         Icons.Rounded.MonitorWeight,
-                        Brand.Lilac,
                         "Weigh-in repeat",
                         ReminderCadence.of(weighCadence).label,
                     ) { dialog = Dialog.Choice("weighFreq") }
 
-                    SwitchRow(
+                    SwitchPiece(
                         Icons.Rounded.Restaurant,
-                        Brand.Rose,
                         "Meal reminders",
-                        "${ReminderCadence.of(s.mealCadence).label} · ${Format.minuteOfDay(s.firstMealMinuteOfDay)} & ${Format.minuteOfDay(s.lastMealMinuteOfDay)}",
+                        "${ReminderCadence.of(s.mealCadence).label}, ${Format.minuteOfDay(s.firstMealMinuteOfDay)} & ${Format.minuteOfDay(s.lastMealMinuteOfDay)}",
                         s.remindMeals,
                         onClick = { dialog = Dialog.Time("firstMeal") },
                     ) { v -> vm.updateSettings { it.copy(remindMeals = v) } }
                     if (s.remindMeals) {
-                        SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Evening meal time", Format.minuteOfDay(s.lastMealMinuteOfDay)) { dialog = Dialog.Time("lastMeal") }
-                        SettingRow(Icons.Rounded.Restaurant, Brand.Rose, "Meal reminder repeat", ReminderCadence.of(s.mealCadence).label) { dialog = Dialog.Choice("mealFreq") }
+                        SettingPiece(Icons.Rounded.Restaurant, "Evening meal time", Format.minuteOfDay(s.lastMealMinuteOfDay)) { dialog = Dialog.Time("lastMeal") }
+                        SettingPiece(Icons.Rounded.Restaurant, "Meal reminder repeat", ReminderCadence.of(s.mealCadence).label) { dialog = Dialog.Choice("mealFreq") }
                     }
 
-                    SwitchRow(
+                    SwitchPiece(
                         Icons.Rounded.WaterDrop,
-                        Brand.Sky,
                         "Drink water",
-                        if (s.waterCadence == "daily") "Daily · every ${s.waterIntervalHours}h from 8:00 to 21:00"
+                        if (s.waterCadence == "daily") "Daily, every ${s.waterIntervalHours}h from 8:00 to 21:00"
                         else CadenceSchedule.scheduleSummary(s.waterCadence, s.waterReminderMinuteOfDay, s.waterDayOfWeek.toString(), s.waterDayOfMonth, s.waterMonthOfYear),
                         s.remindWater,
                         onClick = { dialog = Dialog.Choice("waterFreq") },
                     ) { v -> vm.updateSettings { it.copy(remindWater = v) } }
                     if (s.remindWater && s.waterCadence == "daily") {
-                        SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Water interval", "Every ${s.waterIntervalHours}h") { dialog = Dialog.Choice("waterInterval") }
+                        SettingPiece(Icons.Rounded.WaterDrop, "Water interval", "Every ${s.waterIntervalHours}h") { dialog = Dialog.Choice("waterInterval") }
                     } else if (s.remindWater) {
-                        SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Water reminder time", Format.minuteOfDay(s.waterReminderMinuteOfDay)) { dialog = Dialog.Time("waterTime") }
+                        SettingPiece(Icons.Rounded.WaterDrop, "Water reminder time", Format.minuteOfDay(s.waterReminderMinuteOfDay)) { dialog = Dialog.Time("waterTime") }
                     }
 
                     if (HealthArea.CYCLE in tracked) {
-                        SwitchRow(
+                        SwitchPiece(
                             Icons.Rounded.CalendarMonth,
-                            Brand.Rose,
                             "Period & cycle reminder",
                             "${s.periodReminderDaysBefore} days before estimated start (${s.cycleLengthDays}d cycle)",
                             s.remindPeriod,
                         ) { v -> vm.updateSettings { it.copy(remindPeriod = v) } }
                     }
                     if (HealthArea.FASTING in tracked) {
-                        SwitchRow(Icons.Rounded.PlayArrow, Brand.Mint, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
+                        SwitchPiece(Icons.Rounded.Timer, "Start fasting", "Daily at ${Format.minuteOfDay(s.fastStartMinuteOfDay)}", s.remindFastStart,
                             onClick = { dialog = Dialog.Time("fastStart") }) { v -> vm.updateSettings { it.copy(remindFastStart = v) } }
-                        SwitchRow(Icons.Rounded.Flag, Brand.Teal, "Goal reached", "Plus a heads-up 30 minutes before", s.remindFastEnd) { v -> vm.updateSettings { it.copy(remindFastEnd = v) } }
-                        SwitchRow(Icons.Rounded.LocalFireDepartment, Brand.Coral, "Fasting stages", "When you enter fat burning, ketosis and more", s.remindStages) { v -> vm.updateSettings { it.copy(remindStages = v) } }
-                        SwitchRow(Icons.Rounded.Schedule, Brand.Amber, "Eating window closing", "30 minutes before your window ends", s.remindEatingClosing) { v -> vm.updateSettings { it.copy(remindEatingClosing = v) } }
+                        SwitchPiece(Icons.Rounded.Timer, "Goal reached", "Plus a heads-up 30 minutes before", s.remindFastEnd) { v -> vm.updateSettings { it.copy(remindFastEnd = v) } }
+                        SwitchPiece(Icons.Rounded.Timer, "Fasting stages", "When you enter fat burning, ketosis and more", s.remindStages) { v -> vm.updateSettings { it.copy(remindStages = v) } }
+                        SwitchPiece(Icons.Rounded.Schedule, "Eating window closing", "30 minutes before your window ends", s.remindEatingClosing) { v -> vm.updateSettings { it.copy(remindEatingClosing = v) } }
                     }
                 }
             }
             item {
-                Group("Health") {
-                    SettingRow(
-                        Icons.Rounded.Tune, Brand.Mint, "What I track",
+                PieceGroup("Health") {
+                    SettingPiece(
+                        Icons.Rounded.HealthAndSafety, "What I track",
                         "${tracked.size} things chosen",
                     ) { openSetup() }
                     val syncSummary = when {
-                        s.healthConnectEnabled && s.lastHealthSyncAt > 0L -> "Health Connect on · synced ${Format.dayTime(s.lastHealthSyncAt)}"
-                        s.healthConnectEnabled -> "Health Connect on · tap to sync or import"
+                        s.healthConnectEnabled && s.lastHealthSyncAt > 0L -> "Health Connect on, synced ${Format.dayTime(s.lastHealthSyncAt)}"
+                        s.healthConnectEnabled -> "Health Connect on, tap to sync or import"
                         s.lastSamsungImportAt > 0L -> "Samsung Health imported ${Format.dayTime(s.lastSamsungImportAt)}"
                         else -> "Sync via Health Connect or import a Samsung Health export"
                     }
-                    SettingRow(
-                        Icons.Rounded.HealthAndSafety, Brand.Teal, "Google Health & Samsung Health",
+                    SettingPiece(
+                        Icons.Rounded.Sync, "Connected devices and apps",
                         syncSummary,
                     ) { openConnectedHealth() }
-                    SettingRow(Icons.Rounded.Bloodtype, Brand.Amber, "Glucose unit", com.sano.fasting.domain.Health.glucoseUnit(s.glucoseUnit)) { dialog = Dialog.Choice("glucoseUnit") }
+                    SettingPiece(Icons.Rounded.Bloodtype, "Blood sugar unit", com.sano.fasting.domain.Health.glucoseUnit(s.glucoseUnit)) { dialog = Dialog.Choice("glucoseUnit") }
                 }
             }
             item {
-                Group("Hydration") {
-                    SettingRow(Icons.Rounded.WaterDrop, Brand.Sky, "Daily water goal", Format.water(s.waterGoalMl, units)) { dialog = Dialog.Text("waterGoal") }
-                    SettingRow(Icons.Rounded.LocalDrink, Brand.Sky, "Glass size", Format.water(s.glassSizeMl, units)) { dialog = Dialog.Text("glass") }
+                PieceGroup("Water") {
+                    SettingPiece(Icons.Rounded.WaterDrop, "Daily water goal", Format.water(s.waterGoalMl, units)) { dialog = Dialog.Text("waterGoal") }
+                    SettingPiece(Icons.Rounded.LocalDrink, "Glass size", Format.water(s.glassSizeMl, units)) { dialog = Dialog.Text("glass") }
                 }
             }
             item {
-                Group("Appearance") {
-                    SwitchRow(Icons.Rounded.Height, Brand.Teal, "Simple mode", "Bigger text and buttons, and a shorter Today screen", s.simpleMode) { v -> vm.updateSettings { it.copy(simpleMode = v) } }
-                    SettingRow(Icons.Rounded.Brightness6, Brand.Amber, "Theme", when (s.themeMode) {
+                PieceGroup("Appearance") {
+                    SwitchPiece(Icons.Rounded.TextFields, "Simple mode", "Bigger text and buttons, and a shorter Today screen", s.simpleMode) { v -> vm.updateSettings { it.copy(simpleMode = v) } }
+                    SettingPiece(Icons.Rounded.Brightness6, "Theme", when (s.themeMode) {
                         ThemeMode.SYSTEM -> "Match system"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"
                     }) { dialog = Dialog.Choice("theme") }
                 }
             }
             item {
-                Group("Privacy & security") {
-                    SwitchRow(Icons.Rounded.Fingerprint, Brand.Mint, "App lock", "Fingerprint, face or screen lock to open VitaSync", s.appLock) { v ->
+                PieceGroup("Privacy & security") {
+                    SwitchPiece(Icons.Rounded.Fingerprint, "App lock", "Fingerprint, face or screen lock to open VitaSync", s.appLock) { v ->
                         if (v && !canUseDeviceAuth(context)) vm.toast("Set up a screen lock on your phone first")
                         else vm.updateSettings { it.copy(appLock = v) }
                     }
-                    if (s.appLock) SettingRow(Icons.Rounded.Lock, Brand.Mint, "Lock after", lockLabel(s.lockTimeoutSec)) { dialog = Dialog.Choice("lockTimeout") }
-                    SwitchRow(Icons.Rounded.VisibilityOff, Brand.Lilac, "Block screenshots", "Also hides the app's picture in recent apps", s.blockScreenshots) { v ->
+                    if (s.appLock) SettingPiece(Icons.Rounded.Lock, "Lock after", lockLabel(s.lockTimeoutSec)) { dialog = Dialog.Choice("lockTimeout") }
+                    SwitchPiece(Icons.Rounded.VisibilityOff, "Block screenshots", "Also hides the app's picture in recent apps", s.blockScreenshots) { v ->
                         vm.updateSettings { it.copy(blockScreenshots = v) }
                     }
-                    SettingRow(Icons.Rounded.Shield, Brand.Teal, "Your data stays yours",
+                    SettingPiece(Icons.Rounded.Shield, "Your data stays yours",
                         "Your health records are stored encrypted on this phone and never uploaded. The internet is only used to check for app updates.", null)
                 }
             }
             item {
-                Group("Backup & restore") {
-                    SettingRow(Icons.Rounded.Backup, Brand.Mint, "Back up now",
-                        "Save a backup file to your phone, Google Drive or anywhere" + if (s.lastBackupAt > 0) " · last ${Format.dayTime(s.lastBackupAt)}" else "") { backupNow() }
-                    SettingRow(Icons.Rounded.Restore, Brand.Sky, "Restore from backup", "Replaces current data with a backup file") { openBackup.launch(arrayOf("*/*")) }
+                PieceGroup("Backup & restore") {
+                    SettingPiece(Icons.Rounded.Backup, "Back up now",
+                        "Save a backup file to your phone, Google Drive or anywhere" + if (s.lastBackupAt > 0) ", last ${Format.dayTime(s.lastBackupAt)}" else "") { backupNow() }
+                    SettingPiece(Icons.Rounded.Restore, "Restore from backup", "Replaces current data with a backup file") { openBackup.launch(arrayOf("*/*")) }
                     if (s.restoredAt > 0L && System.currentTimeMillis() - s.restoredAt < BackupManager.UNDO_PERIOD_MS) {
-                        SettingRow(Icons.Rounded.Restore, Brand.Amber, "Undo last restore",
-                            "Restored ${Format.dayTime(s.restoredAt)} · can be undone for 7 days") { dialog = Dialog.UndoRestore }
+                        SettingPiece(Icons.Rounded.Restore, "Undo last restore",
+                            "Restored ${Format.dayTime(s.restoredAt)}, can be undone for 7 days") { dialog = Dialog.UndoRestore }
                     }
-                    SwitchRow(Icons.Rounded.Folder, Brand.Amber, "Daily auto-backup",
-                        if (s.backupFolderUri != null) "To ${folderName(s.backupFolderUri)} · keeps last ${s.keepBackups}" else "Choose a folder for automatic daily backups",
+                    SwitchPiece(Icons.Rounded.Folder, "Daily auto-backup",
+                        if (s.backupFolderUri != null) "To ${folderName(s.backupFolderUri)}, keeps last ${s.keepBackups}" else "Choose a folder for automatic daily backups",
                         s.autoBackup && s.backupFolderUri != null) { v ->
                         if (v) pickFolder.launch(null) else vm.updateSettings { it.copy(autoBackup = false) }
                     }
                     if (s.autoBackup && s.backupFolderUri != null) {
-                        SettingRow(Icons.Rounded.Folder, Brand.Amber, "Change backup folder", folderName(s.backupFolderUri)) { pickFolder.launch(null) }
-                        SettingRow(Icons.Rounded.Backup, Brand.Amber, "Run auto-backup now", "Writes a backup into the folder immediately") { vm.runAutoBackupNow() }
+                        SettingPiece(Icons.Rounded.Folder, "Change backup folder", folderName(s.backupFolderUri)) { pickFolder.launch(null) }
+                        SettingPiece(Icons.Rounded.Backup, "Run auto-backup now", "Writes a backup into the folder immediately") { vm.runAutoBackupNow() }
                     }
-                    SettingRow(Icons.Rounded.Key, Brand.Rose, "Backup password",
-                        if (hasBackupPassword) "On — backups are encrypted with AES-256" else "Off — set one to encrypt your backup files") { dialog = Dialog.Text("backupPassword") }
-                    SettingRow(Icons.Rounded.Description, Brand.Lilac, "Export spreadsheet (CSV)", "Fasts, meals, weight, measurements and water as a ZIP of CSV files") {
+                    SettingPiece(Icons.Rounded.Key, "Backup password",
+                        if (hasBackupPassword) "On. Backups are encrypted with AES-256." else "Off. Set one to encrypt your backup files.") { dialog = Dialog.Text("backupPassword") }
+                    SettingPiece(Icons.Rounded.Description, "Export spreadsheet (CSV)", "Fasts, meals, weight, measurements and water as a ZIP of CSV files") {
                         exportCsv.launch("vitasync-export-${java.time.LocalDate.now()}.zip")
                     }
                 }
@@ -412,11 +376,9 @@ fun SettingsScreen(
                 LifecycleResumeEffect(Unit) { resumeTick++; onPauseOrDispose { } }
                 val canInstall = remember(resumeTick) { AppUpdater.canRequestPackageInstalls(context) }
 
-                Group("App updates") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                PieceGroup("App updates") {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(Icons.Rounded.SystemUpdateAlt, Brand.Mint, size = 38.dp)
-                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Version ${AppUpdater.cleanVersion(BuildConfig.VERSION_NAME)}", style = MaterialTheme.typography.titleSmall)
                                 val sub = when (val st = updateState) {
@@ -533,31 +495,29 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    SwitchRow(
+                    SwitchPiece(
                         Icons.Rounded.Sync,
-                        Brand.Mint,
                         "Auto-check on launch",
                         "Checks quietly for new VitaSync releases once every 12 hours",
                         s.autoCheckUpdates,
                     ) { v -> vm.updateSettings { it.copy(autoCheckUpdates = v) } }
-                    SettingRow(
+                    SettingPiece(
                         Icons.Rounded.Link,
-                        Brand.Sky,
                         "Update source URL",
                         if (s.updateSourceUrl == AppUpdater.DEFAULT_SOURCE_URL) "GitHub Releases (merchanthasan2/SANO)" else s.updateSourceUrl,
                     ) { dialog = Dialog.Text("updateSource") }
                 }
             }
             item {
-                Group("About") {
+                PieceGroup("About") {
                     ListItem(
                         leadingContent = { BrandMark(size = 38.dp) },
                         headlineContent = { Text("VitaSync ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall) },
                         supportingContent = { Text("Your health rhythm. Private on-device storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
-                    SettingRow(Icons.Rounded.Info, Brand.Amber, "Health disclaimer", FastingStages.DISCLAIMER, null)
-                    SettingRow(Icons.Rounded.DeleteForever, MaterialTheme.colorScheme.error, "Delete all entries", "Permanently remove fasts, meals, weights and measurements") { dialog = Dialog.DeleteAll }
+                    SettingPiece(Icons.Rounded.Info, "Health disclaimer", FastingStages.DISCLAIMER, null)
+                    SettingPiece(Icons.Rounded.DeleteForever, "Delete all entries", "Permanently remove fasts, meals, weights and measurements") { dialog = Dialog.DeleteAll }
                 }
             }
         }
@@ -630,7 +590,7 @@ fun SettingsScreen(
             }
         }
         is Dialog.Choice -> when (d.key) {
-            "glucoseUnit" -> ChoiceDialog("Glucose unit", listOf("mg/dL (US, India, Pakistan…)", "mmol/L (UK, Canada, Australia…)"), s.glucoseUnit.ordinal, { dialog = null }) { i ->
+            "glucoseUnit" -> ChoiceDialog("Blood sugar unit", listOf("mg/dL (US, India, Pakistan…)", "mmol/L (UK, Canada, Australia…)"), s.glucoseUnit.ordinal, { dialog = null }) { i ->
                 vm.updateSettings { it.copy(glucoseUnit = com.sano.fasting.domain.GlucoseUnit.entries[i]) }; dialog = null
             }
             "units" -> ChoiceDialog("Units", listOf("Metric (kg, cm, ml)", "Imperial (lb, in, fl oz)"), s.unitSystem.ordinal, { dialog = null }) { i ->
@@ -664,7 +624,7 @@ fun SettingsScreen(
             "waterFreq" -> {
                 val opts = ReminderCadence.repeating
                 val cur = ReminderCadence.of(s.waterCadence)
-                ChoiceDialog("Hydration reminder repeat", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
+                ChoiceDialog("Water reminder repeat", opts.map { it.label }, opts.indexOf(cur).coerceAtLeast(0), { dialog = null }) { i ->
                     vm.updateSettings { it.copy(waterCadence = opts[i].key, remindWater = true) }; dialog = null
                 }
             }
@@ -721,7 +681,7 @@ fun SettingsScreen(
             ) { t -> vm.setUpdateSourceUrl(t); dialog = null }
             else -> TextInputDialog(
                 "Backup password", "", "New password", password = true,
-                supporting = "Backups will be encrypted (AES-256). Keep this password safe — without it a backup cannot be restored. Leave empty and save to turn encryption off.",
+                supporting = "Backups will be encrypted (AES-256). Keep this password safe. Without it, a backup cannot be restored. Leave empty and save to turn encryption off.",
                 onDismiss = { dialog = null },
             ) { t -> vm.setBackupPassword(t.ifEmpty { null }); dialog = null }
         }
@@ -734,6 +694,10 @@ private fun lockLabel(sec: Int) = when (sec) {
     60 -> "After 1 minute"
     else -> "After 5 minutes"
 }
+
+@Composable
+private fun ActionPiece(icon: ImageVector, title: String, detail: String, action: String, onClick: () -> Unit) =
+    SettingPiece(icon, title, detail, trailing = { SanoTonalButton(action, onClick = onClick) })
 
 private fun folderName(uri: String): String =
     Uri.decode(uri).substringAfterLast(':').substringAfterLast('/').ifBlank { "selected folder" }
@@ -749,50 +713,3 @@ private fun openAppNotificationSettings(context: Context) {
     }
 }
 
-@Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-        SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), content = content)
-    }
-}
-
-@Composable
-private fun SettingRow(icon: ImageVector, tint: Color, title: String, subtitle: String?, onClick: (() -> Unit)?) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = if (subtitle != null) { { Text(subtitle, style = MaterialTheme.typography.bodySmall) } } else null,
-        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (onClick != null) Modifier.clickableRow(onClick) else Modifier,
-    )
-}
-
-@Composable
-private fun SwitchRow(
-    icon: ImageVector, tint: Color, title: String, subtitle: String, checked: Boolean,
-    onClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
-        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = { SanoSwitch(checked = checked, onCheckedChange = onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickableRow { if (onClick != null) onClick() else onChange(!checked) },
-    )
-}
-
-@Composable
-private fun ActionRow(icon: ImageVector, tint: Color, title: String, subtitle: String, action: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
-        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = { FilledTonalButton(onClick = onClick) { Text(action) } },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
-}
-
-private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)

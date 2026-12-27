@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import com.sano.fasting.R
+import com.sano.fasting.ui.components.drawBrand
+import com.sano.fasting.ui.components.drawIconOnBlock
+import com.sano.fasting.ui.components.drawSceneOn
 import com.sano.fasting.ui.theme.Hue
 import java.io.File
 
@@ -38,6 +41,7 @@ object ShareCard {
             canvas.drawText(TextUtils.ellipsize(value, p, width, TextUtils.TruncateAt.END).toString(), x, y, p)
 
         canvas.drawColor(Color.rgb(31, 53, 80))
+        drawSceneOn(context, canvas, "morning", WIDTH - 80f - 400f, 300f, 380f)
         text(title, 80f, 170f, paint(76f, bold, Color.WHITE))
         text(date, 80f, 235f, paint(40f, medium, Color.rgb(198, 210, 220)))
 
@@ -50,13 +54,30 @@ object ShareCard {
             val hue = hueOf(item.key).light
             val ink = hue.onFill.toArgb()
             canvas.drawRoundRect(RectF(80f, top, WIDTH - 80f, top + height), 56f, 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hue.fill.toArgb() })
-            val middle = top + height / 2 - if (item.detail.isNotEmpty()) 22f else 0f
-            text(item.label, 125f, middle - 34f, paint(36f, medium, ink))
-            text(item.value, 125f, middle + 40f, paint(74f, bold, ink))
-            if (item.detail.isNotEmpty()) text(item.detail, 125f, middle + 86f, paint(34f, medium, ink))
+            // Measured for a block 201 high, and centred in taller ones.
+            val o = top + (height - 201f) / 2
+            val left = 136f
+            val room = WIDTH - 80f - 48f - 112f - 24f - left
+            val detail = item.detail.isNotEmpty()
+            text(item.label, left, o + if (detail) 54f else 74f, paint(34f, medium, ink), room)
+            text(item.value, left, o + if (detail) 122f else 146f, paint(70f, bold, ink), room)
+            if (detail) text(item.detail, left, o + 167f, paint(32f, medium, ink), room)
+            drawIconOnBlock(context, canvas, iconOf(item.key), hueOf(item.key), WIDTH - 80f - 48f - 112f, top + (height - 112f) / 2, 112f)
         }
-        text(context.getString(R.string.app_name), 80f, 1280f, paint(40f, bold, Color.rgb(255, 190, 61)))
+        drawBrand(context, canvas, 80f, 1235f, 64f)
+        text(context.getString(R.string.app_name), 156f, 1281f, paint(40f, bold, Color.rgb(255, 190, 61)))
         return bmp
+    }
+
+    private fun iconOf(key: String) = when (key) {
+        "steps", "steps_week" -> "steps"
+        "water" -> "water"
+        "fast" -> "fasting"
+        "meds" -> "medicines"
+        "weight", "weight_change" -> "weight"
+        "glucose" -> "blood_sugar"
+        "heart_rate" -> "pulse"
+        else -> "heart_pressure"
     }
 
     private fun hueOf(key: String) = when (key) {

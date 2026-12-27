@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MonitorWeight
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -82,7 +81,7 @@ enum class Metric(val label: String, val isWeight: Boolean = false, val isPercen
 private enum class Range(val label: String, val days: Long?) { M1("1M", 30), M3("3M", 90), M6("6M", 180), Y1("1Y", 365), ALL("All", null) }
 
 @Composable
-fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, onSheetHandled: () -> Unit, openSettings: () -> Unit) {
+fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, onSheetHandled: () -> Unit) {
     val weights by vm.weights.collectAsStateWithLifecycle()
     val measurements by vm.measurements.collectAsStateWithLifecycle()
     var metric by rememberSaveable { mutableStateOf(Metric.WEIGHT) }
@@ -103,18 +102,9 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
     val start = s.startWeightKg ?: weights.firstOrNull()?.kg
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.kairoEntrance(0)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Body", style = MaterialTheme.typography.headlineMedium)
-                    Text("Weight, BMI and measurements", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
-            }
-        }
         item {
             SanoCard(Modifier.fillMaxWidth().kairoEntrance(1)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +144,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                     LinearMeter(progress, MaterialTheme.colorScheme.primary, height = 6.dp)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (progress >= 1f) "Goal reached" else "${(progress.coerceIn(0f, 1f) * 100).toInt()}% of goal · ${Format.weight(abs(latest.kg - goal), units)} remaining",
+                        if (progress >= 1f) "Goal reached" else "${(progress.coerceIn(0f, 1f) * 100).toInt()}% of goal, ${Format.weight(abs(latest.kg - goal), units)} remaining",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 } else {
@@ -267,7 +257,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                             Text(
                                 Metric.entries.filter { !it.isWeight }.mapNotNull { mt ->
                                     mt.get(m)?.let { v -> "${mt.label} " + if (mt.isPercent) "${String.format(Locale.getDefault(), "%.1f", v)}%" else Format.length(v, units) }
-                                }.joinToString(" · "),
+                                }.joinToString(", "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -328,7 +318,7 @@ private fun MeasurementGrid(list: List<MeasurementEntity>, units: com.sano.fasti
     val metrics = Metric.entries.filter { !it.isWeight }
     if (list.isEmpty()) {
         SanoCard(Modifier.fillMaxWidth()) {
-            EmptyState(Icons.Rounded.Straighten, "No measurements yet", "Track waist, hips, chest and more — often a better signal than the scale.", scene = KairoEmptyScene.NO_LABS)
+            EmptyState(Icons.Rounded.Straighten, "No measurements yet", "Track waist, hips, chest and more. It often says more than the scale.", scene = KairoEmptyScene.NO_LABS)
         }
         return
     }

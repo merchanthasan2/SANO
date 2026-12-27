@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BluetoothSearching
@@ -26,18 +25,11 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Share
-import com.sano.fasting.data.ReminderEntity
-import com.sano.fasting.domain.ReminderCadence
-import com.sano.fasting.domain.ReminderKind
-import com.sano.fasting.ui.meds.ReminderSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,30 +46,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sano.fasting.data.LabResultEntity
+import com.sano.fasting.data.ReminderEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.GlucoseContext
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
+import com.sano.fasting.domain.ReminderCadence
+import com.sano.fasting.domain.ReminderKind
 import com.sano.fasting.domain.VitalType
-import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.ui.SanoViewModel
-import com.sano.fasting.ui.components.ChartPoint
 import com.sano.fasting.ui.components.AreaMark
+import com.sano.fasting.ui.components.ChartPoint
 import com.sano.fasting.ui.components.ClinicalRangeGauge
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoRollingText
 import com.sano.fasting.ui.components.LineChart
+import com.sano.fasting.ui.components.PageTop
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoChoicePill
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.StatTile
 import com.sano.fasting.ui.components.kairoEntrance
+import com.sano.fasting.ui.meds.ReminderSheet
 import com.sano.fasting.ui.theme.Brand
 import kotlinx.coroutines.launch
 
@@ -90,21 +87,9 @@ private fun DetailScaffold(
     actions: List<Triple<ImageVector, String, () -> Unit>> = emptyList(),
     content: LazyListScope.() -> Unit,
 ) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
-                actions = { actions.forEach { (icon, label, onClick) -> SanoIconWell(icon, label, onClick = onClick) } },
-                windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        PageTop(title, onBack) { actions.forEach { (icon, label, onClick) -> SanoIconWell(icon, label, onClick = onClick) } }
         LazyColumn(
-            Modifier.padding(padding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content,
@@ -170,7 +155,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                             Text(unit, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                         }
                         if (last != null) Text(
-                            listOfNotNull(HealthVisuals.subtitle(last), Format.dayTime(last.time)).joinToString(" · "),
+                            listOfNotNull(HealthVisuals.subtitle(last), Format.dayTime(last.time)).joinToString(", "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -208,7 +193,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                     secondary = if (type == VitalType.BLOOD_PRESSURE) shown.mapNotNull { v -> v.value2?.let { ChartPoint(v.time, it.toFloat()) } } else emptyList(),
                     secondaryColor = Brand.Sky,
                     band = band,
-                    tooltip = { i -> "${HealthVisuals.value(shown[i], units, gu)} $unit · ${Format.shortDate(shown[i].time)}" },
+                    tooltip = { i -> "${HealthVisuals.value(shown[i], units, gu)} $unit, ${Format.shortDate(shown[i].time)}" },
                 )
                 if (type == VitalType.BLOOD_PRESSURE && points.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     LegendDot("Systolic", color); LegendDot("Diastolic", Brand.Sky)
@@ -243,7 +228,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                     Column(Modifier.weight(1f)) {
                         Text("${HealthVisuals.value(v, units, gu)} $unit", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            listOfNotNull(Format.dayTime(v.time), HealthVisuals.subtitle(v), v.note).joinToString(" · "),
+                            listOfNotNull(Format.dayTime(v.time), HealthVisuals.subtitle(v), v.note).joinToString(", "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -337,7 +322,7 @@ fun PanelDetailScreen(
                         val sub = listOfNotNull(
                             latestTime?.let { "Last tested ${Health.ago(it)}" } ?: "No results recorded yet",
                             due?.let { Health.dueLabel(it.dueTime) },
-                        ).joinToString(" · ")
+                        ).joinToString(", ")
                         Text(
                             sub,
                             style = MaterialTheme.typography.bodySmall,
@@ -381,7 +366,7 @@ fun PanelDetailScreen(
                         if (latest != null) {
                             val dec = marker.decimals
                             Text(
-                                "${Health.number(latest.value, dec)} ${latest.unit} · Ref ${Health.range(latest.refLow ?: marker.low, latest.refHigh ?: marker.high, dec)}",
+                                "${Health.number(latest.value, dec)} ${latest.unit}, Ref ${Health.range(latest.refLow ?: marker.low, latest.refHigh ?: marker.high, dec)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -496,7 +481,7 @@ fun LabDetailScreen(vm: SanoViewModel, key: String, onBack: () -> Unit, openRepo
                         }
                         if (last != null) {
                             val (lo, hi) = Health.rangeOf(last)
-                            Text("Tested ${Health.ago(last.time)} · range ${Health.range(lo, hi, decimals)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Tested ${Health.ago(last.time)}, range ${Health.range(lo, hi, decimals)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (last != null) AssessmentPill(Health.lab(last))
@@ -583,7 +568,7 @@ fun ReportDetailScreen(vm: SanoViewModel, id: Long, onBack: () -> Unit, openLab:
             } else Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 type = "*/*"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             }
-            send.putExtra(Intent.EXTRA_SUBJECT, "${report.title} — ${Format.date(report.time)}")
+            send.putExtra(Intent.EXTRA_SUBJECT, "${report.title}, ${Format.date(report.time)}")
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(Intent.createChooser(send, "Share report"))
         }.onFailure { vm.toast("Could not share: ${it.message}") }
@@ -635,7 +620,7 @@ fun ReportDetailScreen(vm: SanoViewModel, id: Long, onBack: () -> Unit, openLab:
                                 Text(r.name, style = MaterialTheme.typography.bodyLarge)
                                 val (lo, hi) = Health.rangeOf(r)
                                 val dec = LabCatalog.of(r.marker)?.decimals ?: 2
-                                Text("${Health.number(r.value, dec)} ${r.unit} · range ${Health.range(lo, hi, dec)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${Health.number(r.value, dec)} ${r.unit}, range ${Health.range(lo, hi, dec)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             AssessmentPill(Health.lab(r))
                             SanoIconWell(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Trend for ${r.name}", onClick = { openLab(labKey(r)) })

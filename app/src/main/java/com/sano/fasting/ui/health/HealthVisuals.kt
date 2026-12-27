@@ -137,7 +137,7 @@ object HealthVisuals {
     fun groupColor(g: LabGroup): Color = when (g) {
         LabGroup.DIABETES -> Hue.SUGAR.tint
         LabGroup.THYROID -> Hue.LABS.tint
-        LabGroup.LIPIDS -> Hue.LABS.tint
+        LabGroup.LIPIDS -> Hue.HEART.tint
         LabGroup.KIDNEY -> Hue.LABS.tint
         LabGroup.LIVER -> Hue.LABS.tint
         LabGroup.BLOOD -> Hue.HEART.tint
@@ -198,7 +198,7 @@ object HealthVisuals {
 
     val vitalHints = mapOf(
         VitalType.BLOOD_PRESSURE to "Sit quietly for 5 minutes, feet flat, arm supported at heart level. Take two readings a minute apart.",
-        VitalType.GLUCOSE to "Note when you measured — fasting, before or after a meal — so readings are compared fairly.",
+        VitalType.GLUCOSE to "Note when you measured (fasting, before or after a meal) so readings are compared fairly.",
         VitalType.HEART_RATE to "Measure at rest, ideally in the morning before getting up.",
         VitalType.SPO2 to "Keep your hand still and warm; nail polish can affect readings.",
         VitalType.KETONES to "Blood ketones (β-hydroxybutyrate) from a finger-prick meter. 0.5–3.0 mmol/L is nutritional ketosis.",

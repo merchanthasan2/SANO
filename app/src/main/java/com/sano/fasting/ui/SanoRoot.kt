@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -79,7 +77,7 @@ import com.sano.fasting.domain.VitalType
 import com.sano.fasting.ui.body.BodyScreen
 import com.sano.fasting.ui.care.CareScreen
 import com.sano.fasting.ui.care.SummaryScreen
-import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.PageTop
 import com.sano.fasting.ui.components.VitaGlyph
 import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.fast.FastScreen
@@ -281,31 +279,28 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 MedsScreen(
                     vm = vm,
                     s = s,
-                    openSettings = { nav.navigate("settings") },
                     initialSection = medsSection,
                     onSectionConsumed = { medsSection = 0 },
                 )
             }
             screen("fast") {
-                WithBack(back) { FastScreen(
-                    vm, s, openSettings = { nav.navigate("settings") }, openJournal = { nav.navigate("journal") }, openBody = { page("body") },
+                WithBack(back, "Fasting") { FastScreen(
+                    vm, s, openJournal = { nav.navigate("journal") }, openBody = { page("body") },
                 ) }
             }
             screen("journal") {
-                JournalScreen(
+                WithBack(back, "Meals and daily log") { JournalScreen(
                     vm, s,
                     sheetRequest = sheetRequest,
                     onSheetHandled = { sheetRequest = null },
-                    openSettings = { nav.navigate("settings") },
-                    onBack = { nav.popBackStack() },
-                )
+                ) }
             }
             screen("body") {
-                WithBack(back) { BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }, openSettings = { nav.navigate("settings") }) }
+                WithBack(back, "Weight") { BodyScreen(vm, s, sheetRequest = sheetRequest, onSheetHandled = { sheetRequest = null }) }
             }
             screen("health") {
                 HealthScreen(
-                    vm, s, openSettings = { nav.navigate("settings") },
+                    vm, s,
                     openVital = { nav.navigate("health/vital/${it.key}") },
                     openLab = { nav.navigate("health/lab/${Uri.encode(it)}") },
                     openPanel = { g -> nav.navigate("health/panel/${g.name}") },
@@ -347,16 +342,16 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 val id = entry.arguments?.getString("id")?.toLongOrNull() ?: -1L
                 ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
-            screen("insights") { WithBack(back) { InsightsScreen(vm, s, openSettings = { nav.navigate("settings") }, openVital = { nav.navigate("health/vital/${it.key}") }) } }
+            screen("insights") { WithBack(back, "Trends") { InsightsScreen(vm, s, openVital = { nav.navigate("health/vital/${it.key}") }) } }
             screen("more") { MoreScreen(vm, s, open = { page(it) }, openProfile = openProfile) }
-            screen("summary") { WithBack(back) { SummaryScreen(vm, s) } }
-            screen("tracking") { WithBack(back) { TrackingScreen(vm) } }
+            screen("summary") { WithBack(back, "Weekly summary") { SummaryScreen(vm, s) } }
+            screen("tracking") { WithBack(back, "What I track") { TrackingScreen(vm) } }
             screen("care/{topic}") { entry ->
                 val topic = CareTopic.of(entry.arguments?.getString("topic"))
-                if (topic != null) WithBack(back) { CareScreen(vm, s, topic, openCycle = { page("health/cycle") }) }
+                if (topic != null) WithBack(back, "") { CareScreen(vm, s, topic, openCycle = { page("health/cycle") }) }
             }
-            screen("emergency") { WithBack(back) { EmergencyScreen(vm, s) } }
-            screen("share") { WithBack(back) { ShareScreen(vm, s) } }
+            screen("emergency") { WithBack(back, "Emergency card") { EmergencyScreen(vm, s) } }
+            screen("share") { WithBack(back, "Share my progress") { ShareScreen(vm, s) } }
             screen("settings") {
                 SettingsScreen(
                     vm, s,
@@ -384,8 +379,8 @@ private fun NavGraphBuilder.screen(route: String, content: @Composable (NavBackS
 
 /** Adds a back button to screens opened from More that have none of their own. */
 @Composable
-private fun WithBack(onBack: () -> Unit, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
-    SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
+private fun WithBack(onBack: () -> Unit, title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+    PageTop(title, onBack)
     Box(Modifier.weight(1f)) { content() }
 }
 

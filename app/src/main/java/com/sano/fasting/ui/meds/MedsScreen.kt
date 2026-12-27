@@ -1,15 +1,15 @@
 package com.sano.fasting.ui.meds
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,7 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,32 +55,32 @@ import com.sano.fasting.domain.ReminderCadence
 import com.sano.fasting.domain.ReminderKind
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.care.RefillSheet
-import com.sano.fasting.ui.components.ColourBlock
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
 import com.sano.fasting.ui.components.KairoEmptyScene
 import com.sano.fasting.ui.components.PieceRow
 import com.sano.fasting.ui.components.Pieces
 import com.sano.fasting.ui.components.SanoCard
-import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoSwitch
 import com.sano.fasting.ui.components.SanoTonalButton
 import com.sano.fasting.ui.components.SectionTitle
 import com.sano.fasting.ui.components.SegmentedChoice
-import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.fast.rememberNow
 import com.sano.fasting.ui.health.MedicationSheet
+import com.sano.fasting.ui.home.Tablet
 import com.sano.fasting.ui.home.reminderLook
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Hue
+import com.sano.fasting.ui.theme.Sano
+import com.sano.fasting.ui.theme.Scene
 import java.time.LocalDate
 import java.time.LocalTime
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedsScreen(
     vm: SanoViewModel,
     s: UserSettings,
-    openSettings: () -> Unit,
     initialSection: Int = 0,
     onSectionConsumed: () -> Unit = {},
 ) {
@@ -108,7 +108,6 @@ fun MedsScreen(
     val nowMinute = LocalTime.now().let { it.hour * 60 + it.minute }
     val doses = remember(meds, logs, today) { Health.dosesOn(today, meds, logs) }
     val takenCount = doses.count { it.taken }
-    val adherence = remember(meds, logs, today) { Health.adherence(meds, logs, 7, today) }
     val dueOrOverdue = remember(doses, nowMinute) {
         doses.filter {
             val st = Health.doseStatus(it, nowMinute)
@@ -136,16 +135,6 @@ fun MedsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    SanoIconWell(
-                        icon = Icons.Rounded.NotificationsActive,
-                        contentDescription = "Test notification",
-                        onClick = { vm.sendTestNotification() },
-                    )
-                    SanoIconWell(
-                        icon = Icons.Rounded.Settings,
-                        contentDescription = "Settings",
-                        onClick = openSettings,
-                    )
                 }
             }
 
@@ -160,26 +149,18 @@ fun MedsScreen(
 
             if (section == 0) {
                 if (doses.isNotEmpty()) item {
-                    ColourBlock(Hue.MEDICINES) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("$takenCount of ${doses.size} taken", style = MaterialTheme.typography.headlineMedium)
-                                Text(
-                                    when {
-                                        dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} waiting for you"
-                                        nextDoseInfo != null -> "Next: ${nextDoseInfo.first.name}, ${CadenceSchedule.nextBadge(nextDoseInfo.second, nowMs)}"
-                                        else -> "Nothing more today"
-                                    } + (adherence?.let { "\n${(it * 100).toInt()}% taken in the last 7 days" } ?: ""),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            VitaIcon("capsule_bottle", Hue.MEDICINES, size = 64.dp, onFill = true)
-                        }
-                        // One capsule for each dose.
-                        val ink = Hue.MEDICINES.colors.onFill
-                        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            doses.forEach { d -> Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(if (d.taken) ink else ink.copy(alpha = 0.22f))) }
-                        }
+                    // Only a dose that needs an answer is marigold, so the day's tally is a dark sill like the one on Today.
+                    SanoCard(Modifier.fillMaxWidth(), color = if (Sano.extras.isDark) Scene.DarkSill else Scene.Ink) {
+                        Text("$takenCount of ${doses.size} taken", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                        Text(
+                            when {
+                                dueOrOverdue.isNotEmpty() -> "${dueOrOverdue.size} waiting for you"
+                                nextDoseInfo != null -> "Next: ${nextDoseInfo.first.name}, ${CadenceSchedule.nextBadge(nextDoseInfo.second, nowMs)}"
+                                else -> "Nothing more today"
+                            },
+                            style = MaterialTheme.typography.bodyLarge, color = Color.White,
+                        )
+                        FlowRow(Modifier.padding(top = 14.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { doses.forEach { Tablet(it, nowMinute) } }
                     }
                 }
 
@@ -202,7 +183,7 @@ fun MedsScreen(
                             EmptyState(
                                 Icons.Rounded.Medication,
                                 "Track your medicines",
-                                "Add medicines across morning, afternoon, evening or night — daily, weekly, monthly, yearly or as needed.",
+                                "Add medicines across morning, afternoon, evening or night, on any schedule.",
                                 scene = KairoEmptyScene.NO_MEDS,
                             )
                         }
@@ -237,7 +218,7 @@ fun MedsScreen(
                             EmptyState(
                                 Icons.Rounded.NotificationsActive,
                                 "No custom reminders yet",
-                                "Create daily, weekly, monthly or yearly reminders for blood tests, blood pressure, glucose, weigh-ins or check-ups.",
+                                "Create daily, weekly, monthly or yearly reminders for blood tests, blood pressure, blood sugar, weigh-ins or check-ups.",
                                 scene = KairoEmptyScene.NO_REMINDERS,
                             )
                         }
@@ -274,7 +255,7 @@ fun MedsScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(d.title, style = MaterialTheme.typography.titleSmall)
-                                    Text("${Health.dueLabel(d.dueTime, nowMs)} · ${d.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${Health.dueLabel(d.dueTime, nowMs)}, ${d.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = {
                                     newReminder = ReminderEntity(

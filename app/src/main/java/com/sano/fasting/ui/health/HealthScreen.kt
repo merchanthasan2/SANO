@@ -23,8 +23,6 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,11 +63,14 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.care.hue
 import com.sano.fasting.ui.care.icon
 import com.sano.fasting.ui.components.AreaMark
+import com.sano.fasting.ui.components.BlockShape
 import com.sano.fasting.ui.components.ClinicalRangeGauge
 import com.sano.fasting.ui.components.ColourBlock
 import com.sano.fasting.ui.components.EmptyState
 import com.sano.fasting.ui.components.IconBadge
+import com.sano.fasting.ui.components.InnerPiece
 import com.sano.fasting.ui.components.KairoEmptyScene
+import com.sano.fasting.ui.components.PieceGroup
 import com.sano.fasting.ui.components.PieceRow
 import com.sano.fasting.ui.components.Pieces
 import com.sano.fasting.ui.components.Pill
@@ -113,7 +115,6 @@ fun labKey(r: LabResultEntity) = if (LabCatalog.of(r.marker) != null) r.marker e
 fun HealthScreen(
     vm: SanoViewModel,
     s: UserSettings,
-    openSettings: () -> Unit,
     openVital: (VitalType) -> Unit,
     openLab: (String) -> Unit,
     openPanel: (LabGroup) -> Unit = {},
@@ -172,9 +173,7 @@ fun HealthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                SanoIconWell(Icons.Rounded.Tune, "Customize trackers", onClick = openSetup)
-                SanoIconWell(Icons.Rounded.Sync, "Connected health", onClick = openConnectedHealth)
-                SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
+                SanoIconWell(Icons.Rounded.Tune, "What I track", onClick = openSetup)
             }
         }
 
@@ -225,7 +224,6 @@ fun HealthScreen(
                     group = LabGroup.THYROID,
                     results = thyroidResults,
                     dueItem = due.firstOrNull { it.group == LabGroup.THYROID },
-                    subtitleOverride = "TSH, Free T4, Free T3, Total T4/T3 & Anti-TPO",
                     onClick = { openPanel(LabGroup.THYROID) },
                     onQuickAdd = { sheet = HealthSheet.Lab("tsh") },
                 )
@@ -287,17 +285,18 @@ fun HealthScreen(
                 active.ifEmpty { listOf(LabGroup.DIABETES, LabGroup.LIPIDS, LabGroup.KIDNEY, LabGroup.VITAMINS) }
             }
 
-            visibleGroups.forEach { g ->
-                item(key = "panel_${g.name}") {
-                    val gResults = labs.filter { (LabCatalog.of(it.marker)?.group) == g }
-                    PanelOverviewCard(
-                        group = g,
-                        results = gResults,
-                        dueItem = due.firstOrNull { it.group == g },
-                        subtitleOverride = null,
-                        onClick = { openPanel(g) },
-                        onQuickAdd = { sheet = HealthSheet.Lab(LabCatalog.inGroup(g).firstOrNull()?.key) },
-                    )
+            item(key = "panels") {
+                PieceGroup {
+                    visibleGroups.forEach { g ->
+                        PanelOverviewCard(
+                            group = g,
+                            results = labs.filter { (LabCatalog.of(it.marker)?.group) == g },
+                            dueItem = due.firstOrNull { it.group == g },
+                            onClick = { openPanel(g) },
+                            onQuickAdd = { sheet = HealthSheet.Lab(LabCatalog.inGroup(g).firstOrNull()?.key) },
+                            shape = InnerPiece,
+                        )
+                    }
                 }
             }
         }
@@ -362,7 +361,7 @@ private fun PeriodTrackerSummaryCard(
     onEnable: () -> Unit,
 ) {
     val cycleColor = Sano.extras.cycle
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = onOpen, contentPadding = PaddingValues(16.dp)) {
+    SanoCard(Modifier.fillMaxWidth().kairoEntrance(1), onClick = { if (!tracked && summary.spans.isEmpty()) onEnable(); onOpen() }, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AreaMark("cycle", cycleColor, size = 40.dp)
             Spacer(Modifier.width(12.dp))
@@ -374,7 +373,7 @@ private fun PeriodTrackerSummaryCard(
                     }
                 }
                 val text = when {
-                    summary.isOnPeriodToday -> "Period active · ${summary.currentPhase?.label ?: "Menstrual"}"
+                    summary.isOnPeriodToday -> "Period active, ${summary.currentPhase?.label ?: "Menstrual"}"
                     summary.daysUntilNextPeriod != null -> {
                         val fmt = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
                         val countdown = when {
@@ -383,17 +382,13 @@ private fun PeriodTrackerSummaryCard(
                             summary.daysUntilNextPeriod < 0 -> "Late by ${-summary.daysUntilNextPeriod}d"
                             else -> "In ${summary.daysUntilNextPeriod} days"
                         }
-                        "$countdown (${summary.nextPeriodStart?.let { fmt.format(it) } ?: ""}) · ${summary.currentPhase?.label ?: ""}"
+                        "$countdown (${summary.nextPeriodStart?.let { fmt.format(it) } ?: ""}), ${summary.currentPhase?.label ?: ""}"
                     }
                     else -> "Dates, flow and symptoms"
                 }
-                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!tracked && summary.spans.isEmpty()) {
-                TextButton(onClick = { onEnable(); onOpen() }) { Text("Set up") }
-            } else {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
-            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
     }
 }
@@ -418,11 +413,11 @@ private fun FastingTrackerSummaryCard(
                 val desc = if (activeFast != null) {
                     val elapsed = activeFast.durationMillis(now)
                     val stage = FastingStages.current(elapsed)
-                    "${Format.duration(elapsed)} elapsed · ${stage.title}"
+                    "${Format.duration(elapsed)} elapsed, ${stage.title}"
                 } else {
-                    "Not currently fasting · tap to view stages or start ${s.plan.title}"
+                    "Not fasting now"
                 }
-                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(8.dp))
             if (activeFast == null) {
@@ -444,19 +439,19 @@ private fun PanelOverviewCard(
     group: LabGroup,
     results: List<LabResultEntity>,
     dueItem: Health.DueItem?,
-    subtitleOverride: String?,
     onClick: () -> Unit,
     onQuickAdd: () -> Unit,
+    shape: Shape = BlockShape,
 ) {
+    val large = LocalDensity.current.fontScale >= 1.3f
     val color = HealthVisuals.groupColor(group)
     val latestPerMarker = results.groupBy { labKey(it) }.mapValues { (_, l) -> l.maxBy { it.time } }
     val ordered = latestPerMarker.values.sortedBy { r ->
         LabCatalog.markers.indexOfFirst { it.key == r.marker }.let { if (it < 0) Int.MAX_VALUE else it }
     }
     val flagged = ordered.count { Health.lab(it).level != Level.NORMAL }
-    val markerNames = subtitleOverride ?: LabCatalog.inGroup(group).take(4).joinToString(" · ") { it.name }
 
-    SanoCard(Modifier.fillMaxWidth().kairoEntrance(2), onClick = onClick, contentPadding = PaddingValues(15.dp)) {
+    SanoCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp), shape = shape) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             VitaIcon(HealthVisuals.groupDrawing(group), Hue.of(color)!!)
             Spacer(Modifier.width(12.dp))
@@ -468,17 +463,17 @@ private fun PanelOverviewCard(
                 if (ordered.isNotEmpty()) {
                     val lastTime = results.maxOf { it.time }
                     Text(
-                        "Last tested ${Health.ago(lastTime)}" + (dueItem?.let { " · ${Health.dueLabel(it.dueTime)}" } ?: ""),
+                        "Last tested ${Health.ago(lastTime)}" + (dueItem?.let { ", ${Health.dueLabel(it.dueTime)}" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (dueItem != null && dueItem.dueTime < System.currentTimeMillis()) Brand.Coral else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Text(markerNames, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("No results yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            SanoIconWell(Icons.Rounded.Add, "Log ${group.title}", onClick = onQuickAdd)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+            if (!large) SanoIconWell(Icons.Rounded.Add, "Add a ${group.title} result", onClick = onQuickAdd)
         }
+        if (large) SanoTonalButton("Add result", onClick = onQuickAdd, modifier = Modifier.padding(start = 52.dp, top = 8.dp))
 
         if (ordered.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -541,7 +536,7 @@ private fun CheckupSummaryBanner(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    lastTest?.let { "Last test ${Health.ago(it)} · ${Format.date(it)}" }
+                    lastTest?.let { "Last test ${Health.ago(it)}, ${Format.date(it)}" }
                         ?: "Record a check-up to track annual lab due dates.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -590,7 +585,7 @@ fun ReportRow(r: ReportEntity, files: Int, results: Int, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(r.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(Format.date(r.time), r.provider).joinToString(" · "),
+                    listOfNotNull(Format.date(r.time), r.provider).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -600,7 +595,7 @@ fun ReportRow(r: ReportEntity, files: Int, results: Int, onClick: () -> Unit) {
                     if (files > 0) "$files ${if (files == 1) "file" else "files"}" else null,
                     if (results > 0) "$results results" else null,
                 )
-                if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (bits.isNotEmpty()) Text(bits.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }

@@ -30,7 +30,7 @@ class CareTest {
         assertNull("not counted", Refills.daysLeft(med.copy(stock = null)))
         assertFalse(Refills.isLow(med.copy(stock = 0.0, active = false)))
         assertTrue(Refills.isLow(med.copy(frequency = "as_needed", times = "", stock = 4.0)))
-        assertEquals("14 left · about 7 days", Refills.label(med.copy(stock = 14.0)))
+        assertEquals("14 left, about 7 days", Refills.label(med.copy(stock = 14.0)))
     }
 
     @Test

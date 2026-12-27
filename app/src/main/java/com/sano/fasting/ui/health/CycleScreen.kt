@@ -146,7 +146,7 @@ fun CycleScreen(
                             Text(
                                 text = when {
                                     summary.currentCycleDay != null && summary.currentPhase != null ->
-                                        "Cycle day ${summary.currentCycleDay} · ${summary.currentPhase!!.label}"
+                                        "Cycle day ${summary.currentCycleDay}, ${summary.currentPhase!!.label}"
                                     else -> "Cycle overview"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
@@ -200,7 +200,7 @@ fun CycleScreen(
                             buildString {
                                 append("Estimated start ${fmt.format(summary.nextPeriodStart)}")
                                 summary.ovulationDay?.let {
-                                    if (!it.isBefore(today.minusDays(2))) append(" · Ovulation est. ${fmt.format(it)}")
+                                    if (!it.isBefore(today.minusDays(2))) append(", Ovulation est. ${fmt.format(it)}")
                                 }
                             }
                         }
@@ -400,7 +400,7 @@ fun CycleScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                     )
                                     Text(
-                                        details.joinToString(" · "),
+                                        details.joinToString(", "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,

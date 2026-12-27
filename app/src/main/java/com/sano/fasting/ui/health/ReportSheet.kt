@@ -201,7 +201,7 @@ fun ReportSheet(
                 Text("Results in this report", style = MaterialTheme.typography.titleMedium)
                 val filled = values.count { parseDecimal(it.value) != null }
                 Text(
-                    if (filled > 0) "$filled values entered — they'll appear in your trends" else "Type in the values to track trends and get re-test reminders",
+                    if (filled > 0) "$filled values entered. They'll appear in your trends" else "Type in the values to track trends and get re-test reminders",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

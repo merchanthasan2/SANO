@@ -155,7 +155,7 @@ fun EndFastSheet(
             Text(if (reached) "Goal complete" else "Ending early?", style = MaterialTheme.typography.headlineSmall)
             Text(
                 if (reached) "You reached your ${fast.targetMinutes / 60}h goal and made it to ${stage.title.lowercase()}."
-                else "Every fast counts. You made it to ${stage.title.lowercase()} — listen to your body.",
+                else "Every fast counts. You made it to ${stage.title.lowercase()}. Listen to your body.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(18.dp))

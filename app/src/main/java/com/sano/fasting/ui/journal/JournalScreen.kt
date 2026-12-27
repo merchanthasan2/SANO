@@ -19,16 +19,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,6 +63,7 @@ import com.sano.fasting.ui.components.MealQualityVectorMark
 import com.sano.fasting.ui.components.MoodVectorMark
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.VitaGlyph
 import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.Sano
@@ -85,8 +85,6 @@ fun JournalScreen(
     s: UserSettings,
     sheetRequest: SheetRequest?,
     onSheetHandled: () -> Unit,
-    openSettings: () -> Unit,
-    onBack: (() -> Unit)? = null,
 ) {
     val completed by vm.completed.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
@@ -122,21 +120,9 @@ fun JournalScreen(
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) {
-                        SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Journal", style = MaterialTheme.typography.headlineMedium)
-                        Text("Daily meals, weight & activity log", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    SanoIconWell(Icons.Rounded.Settings, "Settings", onClick = openSettings)
-                }
-            }
             item {
                 CalendarCard(ym, day, stats.goalDays, stats.partialDays, mealDays,
                     onMonth = { month = it.toString() }, onSelect = { selected = it.toString() })
@@ -171,8 +157,10 @@ fun JournalScreen(
         }
         ExtendedFloatingActionButton(
             onClick = { newMeal = true },
-            icon = { Icon(Icons.Rounded.Restaurant, null) },
-            text = { Text("Log meal") },
+            icon = { VitaGlyph("food", MaterialTheme.colorScheme.onPrimary, size = 28.dp, behind = MaterialTheme.colorScheme.primary) },
+            text = { Text("Log meal", style = MaterialTheme.typography.labelLarge) },
+            shape = CircleShape,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
@@ -323,11 +311,11 @@ private fun FastEntryCard(f: FastEntity, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (f.endTime == null) "Fasting now · ${Format.duration(f.durationMillis())}" else "Fast · ${Format.duration(f.durationMillis())}",
+                    if (f.endTime == null) "Fasting now, ${Format.duration(f.durationMillis())}" else "Fast, ${Format.duration(f.durationMillis())}",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    "${Format.time(f.startTime)} → ${f.endTime?.let { Format.dayTime(it) } ?: "now"} · goal ${f.targetMinutes / 60}h",
+                    "${Format.time(f.startTime)} → ${f.endTime?.let { Format.dayTime(it) } ?: "now"}, goal ${f.targetMinutes / 60}h",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 f.note?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
@@ -347,7 +335,7 @@ private fun MealEntryCard(m: MealEntity, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(m.description.ifBlank { m.type }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Text(
-                    listOfNotNull(m.type, Format.time(m.time), m.calories?.let { "$it kcal" }).joinToString(" · "),
+                    listOfNotNull(m.type, Format.time(m.time), m.calories?.let { "$it kcal" }).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -363,7 +351,7 @@ private fun WeightEntryCard(w: WeightEntity, s: UserSettings) {
             IconBadge(Icons.Rounded.MonitorWeight, Brand.Teal, size = 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Weigh-in · ${Format.weight(w.kg, s.unitSystem)}", style = MaterialTheme.typography.titleMedium)
+                Text("Weigh-in, ${Format.weight(w.kg, s.unitSystem)}", style = MaterialTheme.typography.titleMedium)
                 Text(Format.time(w.time), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

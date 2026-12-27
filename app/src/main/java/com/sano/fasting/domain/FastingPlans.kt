@@ -19,7 +19,7 @@ object FastingPlans {
         FastingPlan("16_8", "16:8", "Leangains", 16, 8, "Popular", "The most popular plan: 16 hours fasting, 8-hour eating window. Usually means skipping breakfast."),
         FastingPlan("18_6", "18:6", "Focused", 18, 6, "Intermediate", "Longer time in the fat-burning zone with a 6-hour eating window, often two meals."),
         FastingPlan("20_4", "20:4", "Warrior", 20, 4, "Advanced", "A compact 4-hour eating window. Best once 16:8 and 18:6 feel easy."),
-        FastingPlan("23_1", "23:1", "OMAD", 23, 1, "Advanced", "One meal a day. Demanding — make that one meal nutrient-dense."),
+        FastingPlan("23_1", "23:1", "OMAD", 23, 1, "Advanced", "One meal a day. Demanding, so make that one meal nutrient-dense."),
         FastingPlan("36_12", "36h", "Monk fast", 36, 12, "Expert", "A full day and two nights. Occasional use only; hydrate and listen to your body."),
     )
 

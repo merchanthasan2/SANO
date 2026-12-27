@@ -5,6 +5,9 @@ import android.app.AlarmManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -101,6 +104,15 @@ class ScreensTest {
 
     private val ready = UserSettings(onboardingDone = true, healthSetupDone = true, name = "Asha", themeMode = ThemeMode.LIGHT)
 
+    /** Opening a page must show that page and must not set off any of its rows. */
+    private fun assertOpened(row: String) {
+        val title = when (row) { "Weight and measurements" -> "Weight"; "Connected devices and apps" -> "Connected devices"; "Settings and backup" -> "Settings"; else -> row }
+        rule.onAllNodesWithText(title).onFirst().assertExists()
+        rule.onAllNodesWithContentDescription("Back").onFirst().assertExists()
+        rule.onAllNodes(isDialog()).assertCountEquals(0)
+        assertEquals(null, org.robolectric.Shadows.shadowOf(activity).nextStartedActivity)
+    }
+
     private fun back() { activity.onBackPressedDispatcher.onBackPressed(); settle() }
 
     @Test
@@ -117,7 +129,7 @@ class ScreensTest {
         open(ready)
         for ((row, name) in listOf("Emergency card" to "emergency", "Weekly summary" to "summary", "Weight and measurements" to "body", "Meals and daily log" to "journal", "Trends" to "trends", "Fasting" to "fasting",
             "What I track" to "tracking", "Share my progress" to "share", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
-            tap("More", last = true); tap(row); shot("${name}_light"); back()
+            tap("More", last = true); tap(row); assertOpened(row); shot("${name}_light"); back()
         }
     }
 
@@ -135,7 +147,10 @@ class ScreensTest {
     fun darkScreens() {
         open(ready.copy(themeMode = ThemeMode.DARK, trackedAreas = HealthArea.entries.map { it.key }))
         shot("today_dark"); tap("Medicines", last = true); shot("medicines_dark"); tap("Health", last = true); shot("health_dark"); tap("More", last = true); shot("more_dark")
-        tap("Fasting"); shot("fasting_dark")
+        for ((row, name) in listOf("Emergency card" to "emergency", "Trends" to "trends", "Fasting" to "fasting", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
+            tap("More", last = true); tap(row); assertOpened(row); shot("${name}_dark"); back()
+        }
+        for (t in com.sano.fasting.domain.CareTopic.entries) { tap("Health", last = true); tap(t.title); shot("care_${t.key}_dark"); back() }
     }
 
     @Test
@@ -159,13 +174,14 @@ class ScreensTest {
             if (next) tap("Next", last = true)
         }
         shot("wizard_00"); n = 1; tap("Let's begin")
-        step("Me"); step(); step(); step("Women's health"); step("Periods and hygiene", next = true); step("1 week ago"); step()
+        step("Me"); step(); shot("wizard_born"); tap("1960s"); step("1964", next = true); step("Women's health"); step("Periods and hygiene", next = true); step("1 week ago"); step()
         step(); step(); step("Diabetes", next = true); step("No known allergies"); step("No")
         step("Every day"); step("3 times a week"); step("110 mg/dL"); step("3"); step("Every 6 months"); step("6 to 12 months ago")
         step(); step()
         shot("wizard_%02d".format(n++)); tap("Skip")
         shot("wizard_%02d".format(n)); tap("Open VitaSync"); settle(); shot("wizard_after")
 
+        assertEquals(1964, runBlocking { c.repository.getProfile() }!!.birthYear)
         val p = runBlocking { c.repository.getProfile() }!!
         assertEquals(listOf(7, 3, 3), listOf(p.bpPerWeek, p.sugarPerWeek, p.workoutsPerWeek))
         assertEquals("half_yearly", p.doctorVisits)

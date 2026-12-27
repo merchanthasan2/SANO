@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,13 +59,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +81,8 @@ import com.sano.fasting.domain.LifeStage
 import com.sano.fasting.domain.ProfilePlan
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.ui.SanoViewModel
+import com.sano.fasting.ui.components.InnerPiece
+import com.sano.fasting.ui.components.PieceGroup
 import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.SnapGap
@@ -126,7 +134,7 @@ fun ProfileWizard(vm: SanoViewModel, s: UserSettings, onClose: (() -> Unit)?) {
         at = list.getOrNull(here + 1)?.name ?: "done"
     }
     /** For single-choice questions: show the choice, then move on by itself. */
-    fun choose(value: Draft) { set(value); scope.launch { delay(220); next(value) } }
+    fun choose(value: Draft) { set(value); scope.launch { delay(350); next(value) } }
     fun finish() { vm.saveProfile(d.answers(s, profile, card)); onClose?.invoke() }
 
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
@@ -189,6 +197,9 @@ fun ProfileWizard(vm: SanoViewModel, s: UserSettings, onClose: (() -> Unit)?) {
                     val q = questions[index]
                     if (q == Question.REMINDERS && Build.VERSION.SDK_INT >= 33) {
                         SanoPrimaryButton("Allow reminders", onClick = { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.weight(1f), height = 64.dp)
+                    } else if (q in singleChoice && !answered(q, d)) {
+                        // Tapping an answer moves on, so a Next button would only do the same as Skip.
+                        Text("Tap an answer", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).heightIn(min = 64.dp).wrapContentHeight())
                     } else SanoPrimaryButton("Next", onClick = {
                         // Next accepts the height or weight on show, even if the ruler was not moved. Skip leaves it unanswered.
                         val shown = when (q) {
@@ -211,12 +222,12 @@ fun ProfileWizard(vm: SanoViewModel, s: UserSettings, onClose: (() -> Unit)?) {
 private fun QuestionCard(hue: Hue, title: String, hint: String?, height: Dp, picture: @Composable BoxScope.(Dp) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(SnapGap)) {
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp)).background(hue.colors.fill)) { picture(height - 14.dp) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
-/** Back, one small capsule per question in the colour of its chapter, and Skip. */
+/** Back, one capsule per chapter that fills as its questions are done, and Skip. */
 @Composable
 private fun TopRow(questions: List<Question>, q: Question, onBack: (() -> Unit)?, onClose: (() -> Unit)?, onSkip: () -> Unit) {
     val at = questions.indexOf(q)
@@ -225,15 +236,34 @@ private fun TopRow(questions: List<Question>, q: Question, onBack: (() -> Unit)?
         if (onClose != null) SanoIconWell(Icons.Rounded.Close, "Close without saving", onClick = onClose)
         Row(
             Modifier.weight(1f).clearAndSetSemantics { contentDescription = "${q.chapter.title}. Question ${at + 1} of ${questions.size}" },
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            questions.forEachIndexed { i, x ->
-                if (i > 0 && questions[i - 1].chapter != x.chapter) Spacer(Modifier.width(3.dp))
-                Box(Modifier.weight(if (i == at) 2.6f else 1f).height(10.dp).clip(CircleShape).background(if (i <= at) x.chapter.hue.colors.fill else MaterialTheme.colorScheme.surfaceVariant))
+            Chapter.entries.forEach { ch ->
+                val own = questions.filter { it.chapter == ch }
+                val done by animateFloatAsState(own.count { questions.indexOf(it) <= at } / own.size.coerceAtLeast(1).toFloat(), tween(260), label = "chapter")
+                Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth(done).fillMaxHeight().clip(CircleShape).background(ch.hue.colors.fill))
+                }
             }
         }
+        Text("${q.chapter.ordinal + 1} of ${Chapter.entries.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
         TextButton(onClick = onSkip, Modifier.heightIn(min = 48.dp)) { Text("Skip", style = MaterialTheme.typography.labelLarge) }
     }
+}
+
+/** Questions with one answer, which move on by themselves. */
+private val singleChoice = setOf(Question.WHO, Question.SEX, Question.LAST_PERIOD, Question.MEDICINES, Question.PRESSURE, Question.SUGAR, Question.SUGAR_UNIT, Question.EXERCISE, Question.DOCTOR, Question.CHECKUP)
+
+private fun answered(q: Question, d: Draft) = when (q) {
+    Question.SEX -> d.sex.isNotEmpty()
+    Question.LAST_PERIOD -> d.lastPeriodDaysAgo != null
+    Question.MEDICINES -> d.takesMedicines != null
+    Question.PRESSURE -> d.bpPerWeek != null
+    Question.SUGAR -> d.sugarPerWeek != null
+    Question.EXERCISE -> d.workoutsPerWeek != null
+    Question.DOCTOR -> d.doctorVisits != null
+    Question.CHECKUP -> d.checkupMonthsAgo != null
+    else -> true
 }
 
 private fun wording(q: Question, d: Draft): Pair<String, String?> {
@@ -294,7 +324,7 @@ private fun ColumnScope.Body(q: Question, d: Draft, medCount: Int, set: (Draft) 
         Question.HEIGHT -> {
             UnitSwitch(listOf("cm", "feet"), if (imperial) 1 else 0) { set(d.copy(units = if (it == 1) UnitSystem.IMPERIAL else UnitSystem.METRIC)) }
             val cm = d.heightCm ?: START_CM
-            if (imperial) Ruler(cm / 2.54, 48.0, 84.0, 1.0, hue, "", { "${it.toInt() / 12} ft ${it.toInt() % 12} in" }, major = 12) { set(d.copy(heightCm = it * 2.54)) }
+            if (imperial) Ruler(cm / 2.54, 48.0, 84.0, 1.0, hue, "", { "${it.toInt() / 12} ft ${it.toInt() % 12} in" }, major = 12, tickLabel = { "${it.toInt() / 12} ft" }) { set(d.copy(heightCm = it * 2.54)) }
             else Ruler(cm, 120.0, 215.0, 1.0, hue, "cm", { "${it.toInt()}" }) { set(d.copy(heightCm = it)) }
         }
         Question.WEIGHT -> {
@@ -330,10 +360,10 @@ private fun ColumnScope.Body(q: Question, d: Draft, medCount: Int, set: (Draft) 
             AnswerTile("6.1 mmol/L", hue, d.glucoseUnit == GlucoseUnit.MMOL_L, detail = "Common in the UK, Canada and Australia") { choose(d.copy(glucoseUnit = GlucoseUnit.MMOL_L)) }
         }
         Question.EXERCISE -> NumberPad((0..7).toList(), d.workoutsPerWeek, hue, { "$it" }, describe = { if (it == 1) "1 day" else "$it days" }) { choose(d.copy(workoutsPerWeek = it)) }
-        Question.DOCTOR -> listOf("Every month" to "monthly", "Every 3 months" to "quarterly", "Every 6 months" to "half_yearly", "Once a year" to "yearly", "Only when something is wrong" to "")
-            .forEach { (label, key) -> AnswerTile(label, hue, d.doctorVisits == key) { choose(d.copy(doctorVisits = key)) } }
-        Question.CHECKUP -> listOf("In the last 3 months" to 1.5, "3 to 6 months ago" to 4.5, "6 to 12 months ago" to 9.0, "More than a year ago" to 18.0, "Never, or not sure" to -1.0)
-            .forEach { (label, months) -> AnswerTile(label, hue, d.checkupMonthsAgo == months) { choose(d.copy(checkupMonthsAgo = months)) } }
+        Question.DOCTOR -> PieceGroup { listOf("Every month" to "monthly", "Every 3 months" to "quarterly", "Every 6 months" to "half_yearly", "Once a year" to "yearly", "Only when something is wrong" to "")
+            .forEach { (label, key) -> AnswerTile(label, hue, d.doctorVisits == key, shape = InnerPiece) { choose(d.copy(doctorVisits = key)) } } }
+        Question.CHECKUP -> PieceGroup { listOf("In the last 3 months" to 1.5, "3 to 6 months ago" to 4.5, "6 to 12 months ago" to 9.0, "More than a year ago" to 18.0, "Never, or not sure" to -1.0)
+            .forEach { (label, months) -> AnswerTile(label, hue, d.checkupMonthsAgo == months, shape = InnerPiece) { choose(d.copy(checkupMonthsAgo = months)) } } }
         Question.CONTACT -> {
             Field(d.contactName, "Name, such as Daughter", null) { set(d.copy(contactName = it)) }
             Field(d.contactPhone, "Phone number", next, KeyboardType.Phone) { set(d.copy(contactPhone = it)) }
@@ -351,9 +381,21 @@ private fun ColumnScope.Body(q: Question, d: Draft, medCount: Int, set: (Draft) 
 }
 
 @Composable
-private fun ColumnScope.Often(value: Int?, hue: Hue, onPick: (Int) -> Unit) =
-    listOf("Not regularly" to 0, "Once a week" to 1, "3 times a week" to 3, "Every day" to 7, "Twice a day" to ProfilePlan.TWICE_DAILY)
-        .forEach { (label, n) -> AnswerTile(label, hue, value == n) { onPick(n) } }
+private fun Often(value: Int?, hue: Hue, onPick: (Int) -> Unit) = PieceGroup {
+    listOf("Not regularly" to 0, "Once a week" to 1, "3 times a week" to 3, "Every day" to 7, "Twice a day" to ProfilePlan.TWICE_DAILY).forEach { (label, n) ->
+        AnswerTile(label, hue, value == n, shape = InnerPiece, trailing = { WeekTablets(ProfilePlan.days(n.coerceAtMost(7)).takeIf { n > 0 }.orEmpty(), if (n > 7) 2 else 1, hue, value == n) }) { onPick(n) }
+    }
+}
+
+/** The week as seven tablets, filled on the days an answer means. */
+@Composable
+private fun WeekTablets(days: List<Int>, rows: Int, hue: Hue, selected: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    repeat(rows) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (day in 1..7) Box(Modifier.size(12.dp).clip(CircleShape).background(if (day in days) (if (selected) hue.colors.onFill else hue.colors.fill) else if (selected) hue.colors.onFill.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant))
+        }
+    }
+}
 
 @Composable
 private fun Welcome() {

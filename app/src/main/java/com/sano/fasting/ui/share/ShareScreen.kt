@@ -44,6 +44,7 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.SanoCard
 import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.SanoTonalButton
+import com.sano.fasting.ui.components.TickDisc
 import com.sano.fasting.ui.health.HealthVisuals
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -92,7 +93,6 @@ fun ShareScreen(vm: SanoViewModel, s: UserSettings) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Text("Share my progress", style = MaterialTheme.typography.headlineMedium) }
         item { Text("Choose up to ${ShareCard.MAX_ITEMS} things for the picture. You'll see it before you send it.", style = MaterialTheme.typography.bodyLarge) }
         if (steps == null && HealthConnectSync.sdkStatus(context) == HealthConnectStatus.AVAILABLE) item {
             SanoTonalButton("Add my steps", onClick = { askSteps.launch(setOf(HealthConnectSync.STEPS_PERMISSION)) }, modifier = Modifier.fillMaxWidth(), height = 56.dp)
@@ -108,10 +108,10 @@ fun ShareScreen(vm: SanoViewModel, s: UserSettings) {
                         },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Checkbox(on, onCheckedChange = null, enabled = on || picked.size < ShareCard.MAX_ITEMS)
+                        TickDisc(on, on || picked.size < ShareCard.MAX_ITEMS)
                         Column(Modifier.weight(1f)) {
                             Text(item.label, style = MaterialTheme.typography.titleSmall)
-                            Text(if (item.sensitive) "${item.value} · private health detail" else item.value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (item.sensitive) "${item.value}, private health detail" else item.value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

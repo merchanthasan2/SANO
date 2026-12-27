@@ -7,7 +7,6 @@ import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.UnitSystem
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -22,9 +21,9 @@ enum class GlucoseUnit { MG_DL, MMOL_L }
 
 enum class VitalType(val key: String, val title: String, val short: String) {
     BLOOD_PRESSURE("bp", "Blood pressure", "Blood pressure"),
-    GLUCOSE("glucose", "Blood glucose", "Glucose"),
+    GLUCOSE("glucose", "Blood sugar", "Blood sugar"),
     HEART_RATE("heart_rate", "Resting heart rate", "Heart rate"),
-    SPO2("spo2", "Blood oxygen", "SpO₂"),
+    SPO2("spo2", "Blood oxygen", "Blood oxygen"),
     KETONES("ketones", "Blood ketones", "Ketones"),
     TEMPERATURE("temperature", "Body temperature", "Temperature");
 
@@ -49,11 +48,11 @@ enum class GlucoseContext(val key: String, val label: String) {
 enum class HeartRateContext(val key: String, val label: String) {
     RESTING("resting", "Resting"),
     /** Lowest continuous sample of the day; recalculated as more samples sync. */
-    RESTING_MIN("resting_min", "Resting · day's lowest"),
+    RESTING_MIN("resting_min", "Resting, day's lowest"),
     /** Most recent continuous sample; may be from exercise. */
-    LATEST("latest", "Latest · not resting"),
+    LATEST("latest", "Latest, not resting"),
     /** Read from a Bluetooth band; may be from exercise. */
-    LIVE("live", "Live · not resting");
+    LIVE("live", "Live, not resting");
 
     companion object {
         fun of(key: String?): HeartRateContext? = entries.firstOrNull { it.key == key }
@@ -126,7 +125,7 @@ object LabCatalog {
         LabMarker("ldl", "LDL cholesterol", LabGroup.LIPIDS, "mg/dL", null, 99.0, 159.0, 0,
             "\"Bad\" cholesterol. Your doctor may set a lower target if you have other risk factors."),
         LabMarker("hdl", "HDL cholesterol", LabGroup.LIPIDS, "mg/dL", 40.0, null, null, 0,
-            "\"Good\" cholesterol — higher is generally better."),
+            "\"Good\" cholesterol. Higher is generally better."),
         LabMarker("trig", "Triglycerides", LabGroup.LIPIDS, "mg/dL", null, 149.0, 199.0, 0,
             "Blood fats that often improve with fasting, less sugar and less alcohol."),
         LabMarker("non_hdl", "Non-HDL cholesterol", LabGroup.LIPIDS, "mg/dL", null, 129.0, 159.0, 0,
@@ -141,7 +140,7 @@ object LabCatalog {
         LabMarker("uric_acid", "Uric acid", LabGroup.KIDNEY, "mg/dL", 3.5, 7.2, null, 1,
             "High levels can cause gout and kidney stones."),
         LabMarker("uacr", "Urine albumin/creatinine", LabGroup.KIDNEY, "mg/g", null, 29.0, 299.0, 0,
-            "Protein in urine — an early sign of kidney damage, important for people with diabetes."),
+            "Protein in urine, an early sign of kidney damage, important for people with diabetes."),
         // Liver
         LabMarker("alt", "ALT (SGPT)", LabGroup.LIVER, "U/L", 7.0, 56.0, null, 0,
             "Liver enzyme; raised levels can indicate liver stress such as fatty liver."),
@@ -231,8 +230,8 @@ object Health {
     // ---- Assessments (typical adult ranges; not a diagnosis) ----
     fun bloodPressure(sys: Double, dia: Double): Assessment = when {
         sys > 180 || dia > 120 -> Assessment(Level.CRITICAL, "Very high")
-        sys >= 140 || dia >= 90 -> Assessment(Level.HIGH, "High · stage 2")
-        sys >= 130 || dia >= 80 -> Assessment(Level.HIGH, "High · stage 1")
+        sys >= 140 || dia >= 90 -> Assessment(Level.HIGH, "High, stage 2")
+        sys >= 130 || dia >= 80 -> Assessment(Level.HIGH, "High, stage 1")
         sys < 90 || dia < 60 -> Assessment(Level.LOW, "Low")
         sys >= 120 -> Assessment(Level.BORDERLINE, "Elevated")
         else -> Assessment(Level.NORMAL, "Normal")
@@ -336,7 +335,7 @@ object Health {
                 val flagged = latestSet.filter { lab(it).level != Level.NORMAL }
                 val months = if (flagged.isNotEmpty()) 3L else 12L
                 val names = latestSet.map { LabCatalog.of(it.marker)?.name ?: it.name }.distinct()
-                val detail = if (flagged.isNotEmpty()) "${flagged.first().let { LabCatalog.of(it.marker)?.name ?: it.name }} was out of range — recheck in 3 months"
+                val detail = if (flagged.isNotEmpty()) "${flagged.first().let { LabCatalog.of(it.marker)?.name ?: it.name }} was out of range. Recheck in 3 months"
                 else names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3}" else ""
                 out += DueItem("${group.title} tests", detail, lastTime, plusMonths(lastTime, months), group)
             }
@@ -345,7 +344,7 @@ object Health {
         if (lastCheckup != null && (answeredCheckup == null || lastCheckup >= answeredCheckup)) {
             out += DueItem("Full body check-up", "Yearly preventive check-up", lastCheckup, plusMonths(lastCheckup, 12), null)
         } else if (answeredCheckup != null) {
-            out += DueItem("Full body check-up", "Yearly preventive check-up · date you gave", answeredCheckup, plusMonths(answeredCheckup, 12), null)
+            out += DueItem("Full body check-up", "Yearly preventive check-up, date you gave", answeredCheckup, plusMonths(answeredCheckup, 12), null)
         }
         // Areas with only an answered "last tested" date (no results logged yet, or older ones).
         HealthArea.entries.filter { it.group == AreaGroup.LABS || it == HealthArea.GLUCOSE }.forEach { area ->
@@ -355,7 +354,7 @@ object Health {
             if (fromResults.any { it.lastTime >= answered }) return@forEach
             out.removeAll(fromResults)
             val title = if (area == HealthArea.GLUCOSE) "Diabetes tests" else "${area.title} tests"
-            out += DueItem(title, "Yearly check · date you gave", answered, plusMonths(answered, 12), groups.first())
+            out += DueItem(title, "Yearly check, date you gave", answered, plusMonths(answered, 12), groups.first())
         }
         val shown = if (tracked == null) out else out.filter { item ->
             val area = item.group?.let { HealthArea.forLabGroup(it) } ?: HealthArea.CHECKUPS
@@ -417,9 +416,9 @@ object Health {
     }
 
     fun doseStatusLabel(dose: Dose, nowMinute: Int): String = when (doseStatus(dose, nowMinute)) {
-        DoseStatus.TAKEN -> dose.log?.let { "Taken · ${Format.time(it.time)}" } ?: "Taken"
+        DoseStatus.TAKEN -> dose.log?.let { "Taken, ${Format.time(it.time)}" } ?: "Taken"
         DoseStatus.SKIPPED -> "Skipped"
-        DoseStatus.OVERDUE -> "Overdue · ${Format.duration((nowMinute - dose.slot) * 60_000L)} ago"
+        DoseStatus.OVERDUE -> "Overdue by ${Format.duration((nowMinute - dose.slot) * 60_000L)}"
         DoseStatus.DUE_NOW -> "Due now"
         DoseStatus.UPCOMING -> "In ${Format.duration((dose.slot - nowMinute) * 60_000L)}"
     }
@@ -448,6 +447,6 @@ object Health {
     }
 
     const val DISCLAIMER = "Ranges shown are typical adult reference ranges and differ by lab, age, sex and condition. " +
-        "VitaSync is not a diagnostic tool — always discuss your results and medicines with your doctor."
+        "VitaSync is not a diagnostic tool. Always discuss your results and medicines with your doctor."
 
 }

@@ -24,8 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.sano.fasting.data.UserSettings
 import com.sano.fasting.data.UnitSystem
+import com.sano.fasting.data.UserSettings
 import com.sano.fasting.domain.Format
 import com.sano.fasting.health.CleanupItem
 import com.sano.fasting.health.CleanupPlan
@@ -33,6 +33,7 @@ import com.sano.fasting.health.RecordKind
 import com.sano.fasting.ui.CleanupState
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.SanoPrimaryButton
+import com.sano.fasting.ui.components.TickDisc
 import com.sano.fasting.ui.journal.SheetScaffold
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -105,7 +106,7 @@ private fun Choice(title: String, explanation: String, items: List<CleanupItem>,
             Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Checkbox(checked, onCheckedChange = null)
+            TickDisc(checked)
             Text("$title (${items.size})", style = MaterialTheme.typography.titleMedium)
         }
         Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,7 +132,7 @@ private fun CleanupItem.describe(units: UnitSystem): String = when (kind) {
     RecordKind.WATER -> "water ${Format.water(value.roundToInt(), units)}"
     RecordKind.MEAL -> "meal ${text.orEmpty()}"
     RecordKind.BLOOD_PRESSURE -> "blood pressure ${value.roundToInt()}/${value2?.roundToInt() ?: "–"}"
-    RecordKind.GLUCOSE -> "glucose ${value.roundToInt()} mg/dL"
+    RecordKind.GLUCOSE -> "blood sugar ${value.roundToInt()} mg/dL"
     RecordKind.HEART_RATE -> "heart rate ${value.roundToInt()} bpm"
     RecordKind.SPO2 -> "blood oxygen ${value.roundToInt()}%"
     RecordKind.TEMPERATURE -> "temperature ${oneDecimal(value)} °C"

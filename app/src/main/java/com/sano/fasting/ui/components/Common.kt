@@ -34,6 +34,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -123,18 +124,69 @@ fun PieceRow(
     onClick: (() -> Unit)? = null, detailColor: Color? = null,
     /** Lets a button move below the words when there is little room. */ wrap: Boolean = true, trailing: (@Composable () -> Unit)? = null,
 ) = Row(
-    modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
+    Modifier.clip(shape).then(modifier).fillMaxWidth().background(MaterialTheme.colorScheme.surface)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     if (icon != null) VitaIcon(icon, hue, size = 40.dp)
     FlowRow(Modifier.weight(1f), maxItemsInEachRow = 2, horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.align(Alignment.CenterVertically).then(if (wrap) Modifier else Modifier.weight(1f))) {
+        Column(Modifier.align(Alignment.CenterVertically).then(if (wrap) Modifier else Modifier.weight(1f).padding(end = 10.dp))) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (trailing != null) Box(Modifier.align(Alignment.CenterVertically)) { trailing() }
+    }
+}
+
+/** A titled run of [PieceRow]s. The group rounds the outer corners, so rows can come and go. */
+@Composable
+fun PieceGroup(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (title != null) SectionTitle(title)
+    Column(Modifier.fillMaxWidth().clip(BlockShape), verticalArrangement = Arrangement.spacedBy(SnapGap), content = content)
+}
+
+/** The shape of a row inside a [PieceGroup]. */
+val InnerPiece = RoundedCornerShape(6.dp)
+
+/** A settings row; the lambda after the brackets is the tap. [icon] shows only when the app has its own drawing for it. */
+@Composable
+fun SettingPiece(icon: ImageVector?, title: String, detail: String?, trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    val drawing = icon?.let { drawnIcon(it.name) }
+    PieceRow(InnerPiece, title, detail, drawing, drawing?.let(::drawingHue) ?: Hue.LABS, onClick = onClick, trailing = trailing)
+}
+
+/** A settings row with a switch. With [onClick] the row opens something and only the switch switches. */
+@Composable
+fun SwitchPiece(icon: ImageVector?, title: String, detail: String?, checked: Boolean, onClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
+    val drawing = icon?.let { drawnIcon(it.name) }
+    PieceRow(
+        InnerPiece, title, detail, drawing, drawing?.let(::drawingHue) ?: Hue.LABS,
+        if (onClick == null) Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange) else Modifier, onClick, wrap = false,
+    ) { SanoSwitch(checked, if (onClick == null) null else onChange, if (onClick == null) Modifier else Modifier.semantics { contentDescription = title }) }
+}
+
+/** The top of every page below the four tabs: back, then the page's name. */
+@Composable
+fun PageTop(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+    Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
+    actions()
+}
+
+/** A tick on a disc, for lists where several things can be chosen. The row around it carries the meaning for screen readers. */
+@Composable
+fun TickDisc(checked: Boolean, enabled: Boolean = true) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(Modifier.size(28.dp)) {
+        val u = size.width / 28f
+        if (checked) {
+            drawCircle(scheme.primary)
+            drawLine(scheme.onPrimary, Offset(8 * u, 14.5f * u), Offset(12.2f * u, 18.6f * u), 3 * u, StrokeCap.Round)
+            drawLine(scheme.onPrimary, Offset(12.2f * u, 18.6f * u), Offset(20 * u, 10 * u), 3 * u, StrokeCap.Round)
+        } else drawCircle(scheme.outline.copy(alpha = if (enabled) 1f else 0.4f), 12.5f * u, style = Stroke(2.5f * u))
     }
 }
 

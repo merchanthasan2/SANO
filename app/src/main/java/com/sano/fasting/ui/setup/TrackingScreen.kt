@@ -22,7 +22,6 @@ import com.sano.fasting.ui.theme.Hue
 fun TrackingScreen(vm: SanoViewModel) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("What I track", style = MaterialTheme.typography.headlineMedium) }
         item { Text("Turning something off hides it. Nothing you've saved is deleted.", style = MaterialTheme.typography.bodyLarge) }
         AreaGroup.entries.forEach { group ->
             item { SectionTitle(group.title) }

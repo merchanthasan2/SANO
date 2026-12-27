@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,15 +60,21 @@ fun HomeHeader(date: String, greeting: String, nowMinute: Int, doses: List<Healt
     val ink = if (dark) Color.White else sky.onLight
     val large = LocalDensity.current.fontScale >= 1.3f || LocalSimpleMode.current
     Column(verticalArrangement = Arrangement.spacedBy(SnapGap)) {
-        Box(Modifier.fillMaxWidth().background(if (dark) sky.dark else sky.light)) {
-            VitaScene(sky.scene, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp).size(if (large) 130.dp else 186.dp, if (large) 80.dp else 112.dp))
-            Column(
-                Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (large) 88.dp else 16.dp)
-                    .heightIn(min = if (large) 0.dp else 108.dp).then(if (large) Modifier else Modifier.widthIn(max = 210.dp)),
-            ) {
-                Text(date, style = MaterialTheme.typography.bodyMedium, color = ink)
-                Text(greeting, style = MaterialTheme.typography.headlineMedium, color = ink, modifier = Modifier.semantics { heading() })
-            }
+        val scale = LocalDensity.current.fontScale
+        @Composable fun words(m: Modifier) = Column(m) {
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = ink)
+            Text(greeting, style = MaterialTheme.typography.headlineMedium, color = ink, modifier = Modifier.semantics { heading() })
+        }
+        val area = Modifier.fillMaxWidth().background(if (dark) sky.dark else sky.light).statusBarsPadding()
+        if (scale >= 1.6f) Column(area.padding(start = 20.dp, top = 16.dp)) {
+            words(Modifier.padding(end = 20.dp))
+            VitaScene(sky.scene, Modifier.align(Alignment.End).padding(end = 8.dp).size(130.dp, 76.dp))
+        } else if (large) Row(area.heightIn(min = 120.dp).padding(start = 20.dp, end = 8.dp)) {
+            words(Modifier.weight(1f).padding(top = 16.dp, bottom = 16.dp))
+            VitaScene(sky.scene, Modifier.align(Alignment.Bottom).size(130.dp, 76.dp))
+        } else Box(area) {
+            VitaScene(sky.scene, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp).size(186.dp, 112.dp))
+            words(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp).heightIn(min = 108.dp).widthIn(max = 210.dp))
         }
         val taken = doses.count { it.taken }
         Row(
@@ -77,14 +82,14 @@ fun HomeHeader(date: String, greeting: String, nowMinute: Int, doses: List<Healt
                 .clickable(role = Role.Button, onClickLabel = "Open medicines", onClick = openMedicines)
                 .then(if (doses.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { contentDescription = "$taken of ${doses.size} doses taken today" })
                 .heightIn(min = 58.dp).padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (doses.size in 3..4 && !large) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (doses.size == 3 && !large) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp),
         ) {
             when {
                 doses.isEmpty() -> Text("No doses today", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                doses.size <= 4 && !large -> doses.forEach { d ->
+                doses.size <= 3 && !large -> doses.forEach { d ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Tablet(d, nowMinute)
-                        Text(Format.minuteOfDay(d.slot).removeSuffix(" AM").removeSuffix(" PM"), style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
+                        Text(Format.minuteOfDay(d.slot), style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
                     }
                 }
                 else -> {
@@ -96,26 +101,40 @@ fun HomeHeader(date: String, greeting: String, nowMinute: Int, doses: List<Healt
     }
 }
 
+private enum class Mark { DONE, DUE, PART, NONE, SKIPPED }
+
 @Composable
-private fun Tablet(d: Health.Dose, nowMinute: Int) {
-    val status = Health.doseStatus(d, nowMinute)
+fun Tablet(d: Health.Dose, nowMinute: Int) = Tablet(when (Health.doseStatus(d, nowMinute)) {
+    Health.DoseStatus.TAKEN -> Mark.DONE
+    Health.DoseStatus.DUE_NOW, Health.DoseStatus.OVERDUE -> Mark.DUE
+    Health.DoseStatus.SKIPPED -> Mark.SKIPPED
+    else -> Mark.NONE
+})
+
+/** A day of doses: a tick when all were taken, half full when some were, a ring when none were. */
+@Composable
+fun DayTablet(taken: Int, total: Int) = Tablet(if (total > 0 && taken == total) Mark.DONE else if (taken > 0) Mark.PART else Mark.NONE)
+
+@Composable
+private fun Tablet(mark: Mark) {
     val marigold = Hue.MEDICINES.colors
     Canvas(Modifier.size(30.dp)) {
         val u = size.width / 30f
         fun at(x: Float, y: Float) = Offset(x * u, y * u)
-        when (status) {
-            Health.DoseStatus.TAKEN -> {
+        when (mark) {
+            Mark.DONE -> {
                 drawCircle(Color.White)
                 drawLine(Scene.Ink, at(9f, 15.5f), at(13.3f, 19.8f), 3 * u, StrokeCap.Round)
                 drawLine(Scene.Ink, at(13.3f, 19.8f), at(21f, 11f), 3 * u, StrokeCap.Round)
             }
-            Health.DoseStatus.DUE_NOW, Health.DoseStatus.OVERDUE -> {
+            Mark.DUE -> {
                 drawCircle(marigold.fill)
                 drawLine(marigold.onFill, at(10f, 20f), at(20f, 10f), 3 * u, StrokeCap.Round)
             }
             else -> {
                 drawCircle(Color(0xFFC6D2DC), 13.5f * u, style = Stroke(2.5f * u))
-                if (d.skipped) drawLine(Color(0xFFC6D2DC), at(10f, 15f), at(20f, 15f), 2.5f * u, StrokeCap.Round)
+                if (mark == Mark.PART) drawArc(Color.White, 90f, 180f, true)
+                if (mark == Mark.SKIPPED) drawLine(Color(0xFFC6D2DC), at(10f, 15f), at(20f, 15f), 2.5f * u, StrokeCap.Round)
             }
         }
     }

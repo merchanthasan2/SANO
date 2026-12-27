@@ -71,10 +71,10 @@ data class ReminderPreset(
 object ReminderPresets {
     val all = listOf(
         ReminderPreset("Blood pressure check", ReminderKind.VITAL, ReminderCadence.DAILY, 8 * 60 + 30, "Measure seated after 5 min rest"),
-        ReminderPreset("Blood glucose check", ReminderKind.VITAL, ReminderCadence.DAILY, 7 * 60 + 30, "Fasting or 2h after meal"),
+        ReminderPreset("Blood sugar check", ReminderKind.VITAL, ReminderCadence.DAILY, 7 * 60 + 30, "Fasting or 2h after meal"),
         ReminderPreset("Weigh-in", ReminderKind.HABIT, ReminderCadence.WEEKLY, 7 * 60 + 30, "Morning before breakfast"),
         ReminderPreset("Monthly health check", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Review vitals, weight and medicines"),
-        ReminderPreset("HbA1c blood test", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Lab check for 3-month glucose average"),
+        ReminderPreset("HbA1c blood test", ReminderKind.TEST, ReminderCadence.MONTHLY, 9 * 60, "Lab check for 3-month blood sugar average"),
         ReminderPreset("Thyroid panel (TSH)", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "TSH, Free T4 / T3"),
         ReminderPreset("Cholesterol & lipid panel", ReminderKind.TEST, ReminderCadence.YEARLY, 9 * 60, "Fasting 10–12 hours before blood draw"),
         ReminderPreset("Period & cycle review", ReminderKind.HABIT, ReminderCadence.MONTHLY, 9 * 60, "Review cycle symptoms & predicted dates"),
@@ -194,7 +194,7 @@ object CadenceSchedule {
         monthOfYear: Int,
     ): String {
         val cadence = ReminderCadence.of(frequency)
-        val timePart = minuteOfDay?.let { " · ${Format.minuteOfDay(it)}" } ?: ""
+        val timePart = minuteOfDay?.let { ", ${Format.minuteOfDay(it)}" } ?: ""
         return when (cadence) {
             ReminderCadence.AS_NEEDED -> "As needed"
             ReminderCadence.DAILY -> "Daily$timePart"
@@ -220,9 +220,9 @@ object CadenceSchedule {
         val days = ChronoUnit.DAYS.between(today, target)
         val t = Format.time(nextMillis)
         return when {
-            days <= 0L -> "Today · $t"
-            days == 1L -> "Tomorrow · $t"
-            days < 7L -> "${target.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} · $t"
+            days <= 0L -> "Today, $t"
+            days == 1L -> "Tomorrow, $t"
+            days < 7L -> "${target.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())}, $t"
             else -> Format.shortDate(nextMillis)
         }
     }

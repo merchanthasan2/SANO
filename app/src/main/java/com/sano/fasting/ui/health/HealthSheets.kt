@@ -290,7 +290,7 @@ fun LabResultSheet(
                 )
             }
             Text(
-                "Reference range on your report (optional)" + (c.marker?.let { " · typical ${Health.range(it.low, it.high, it.decimals)}" } ?: ""),
+                "Reference range on your report (optional)" + (c.marker?.let { ", typical ${Health.range(it.low, it.high, it.decimals)}" } ?: ""),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -479,7 +479,7 @@ fun MedicationSheet(
             }
             if (times.isEmpty()) Text("Pick at least one time of day, or switch Repeat to As needed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text("As needed — log it whenever you take a dose.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("As needed. Log it whenever you take a dose.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Instructions", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

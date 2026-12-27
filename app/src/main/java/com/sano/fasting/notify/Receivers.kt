@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.sano.fasting.SanoApp
-import com.sano.fasting.data.durationMillis
 import com.sano.fasting.domain.CadenceSchedule
 import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Health
@@ -41,7 +40,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 AlarmScheduler.TYPE_EATING_CLOSING -> if (active == null) NotificationHelper.reminder(
                     context, 1, "Eating window closes in 30 min",
-                    "Have your last bite and a glass of water — your next ${s.plan.title} fast starts soon.",
+                    "Have your last bite and a glass of water. Your next ${s.plan.title} fast starts soon.",
                     "Start fast now", FastActionReceiver.ACTION_START,
                 )
                 AlarmScheduler.TYPE_FAST_START -> if (active == null) NotificationHelper.reminder(
@@ -128,7 +127,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 AlarmScheduler.TYPE_WATER -> {
                     val drunk = c.repository.waterTotalOn(LocalDate.now())
                     if (drunk < s.waterGoalMl || s.waterCadence != "daily") NotificationHelper.reminder(
-                        context, 6, "Hydration check-in",
+                        context, 6, "Time for water",
                         "${Format.water(drunk, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)} so far today.",
                         "+${Format.water(s.glassSizeMl, s.unitSystem)}", FastActionReceiver.ACTION_ADD_WATER,
                     )

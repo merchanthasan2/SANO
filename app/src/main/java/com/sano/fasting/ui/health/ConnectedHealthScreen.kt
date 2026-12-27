@@ -4,15 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothSearching
@@ -32,7 +29,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -47,16 +43,10 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import com.sano.fasting.ui.components.SanoSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,15 +81,19 @@ import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.ChoiceDialog
 import com.sano.fasting.ui.components.HeroCard
 import com.sano.fasting.ui.components.IconBadge
-import com.sano.fasting.ui.components.BrandMark
 import com.sano.fasting.ui.components.KairoRollingText
+import com.sano.fasting.ui.components.PageTop
+import com.sano.fasting.ui.components.PieceGroup
 import com.sano.fasting.ui.components.Pill
 import com.sano.fasting.ui.components.SanoCard
-import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SanoPrimaryButton
 import com.sano.fasting.ui.components.SanoTonalButton
+import com.sano.fasting.ui.components.SettingPiece
+import com.sano.fasting.ui.components.SwitchPiece
+import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.components.kairoEntrance
 import com.sano.fasting.ui.theme.Brand
+import com.sano.fasting.ui.theme.Hue
 import kotlinx.coroutines.launch
 
 @Composable
@@ -178,62 +171,35 @@ fun ConnectedHealthScreen(
 
     var showDirectionDialog by remember { mutableStateOf(false) }
     var showBleDialog by remember { mutableStateOf(false) }
+    var showBands by remember { mutableStateOf(false) }
     var showCleanup by remember { mutableStateOf(false) }
     var selectedBandGuide by remember { mutableStateOf<WearableBand?>(null) }
     val hasAnyGranted = neededPermissions.any { it in granted }
     val missingCount = neededPermissions.count { it !in granted }
     val historyGranted = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
 
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        contentWindowInsets = WindowInsets(0),
-        containerColor = Color.Transparent,
-        topBar = {
-            LargeTopAppBar(
-                title = { Text("Connected health") },
-                navigationIcon = { SanoIconWell(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
-                windowInsets = WindowInsets(0),
-                scrollBehavior = scroll,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        PageTop("Connected devices", onBack)
         LazyColumn(
-            Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 HeroCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        BrandMark(size = 44.dp)
-                        Spacer(Modifier.weight(1f))
-                        IconBadge(Icons.Rounded.HealthAndSafety, Brand.Mint, size = 44.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        VitaIcon("sync", Hue.SENIOR, size = 44.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Health Connect", style = MaterialTheme.typography.titleLarge)
+                            Text("Shares readings between VitaSync and your other health apps.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text("Health Connect & Wearables", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Health Connect, heart rate bands and file imports",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Sync weight, hydration, meals, and heart rate via Health Connect, stream live Bluetooth HR from WHOOP, Polar, Garmin or Watch broadcasts, or import Samsung, WHOOP, Oura, Garmin and Fitbit exports.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     Spacer(Modifier.height(14.dp))
                     when (sdkStatus) {
                         HealthConnectStatus.AVAILABLE -> {
                             val badgeText = when {
                                 neededPermissions.isEmpty() -> "Pick categories below"
-                                missingCount == 0 && s.healthConnectEnabled -> "Connected · all permissions granted"
-                                hasAnyGranted && s.healthConnectEnabled -> "Connected · $missingCount permission${if (missingCount == 1) "" else "s"} pending"
+                                missingCount == 0 && s.healthConnectEnabled -> "Connected, all permissions granted"
+                                hasAnyGranted && s.healthConnectEnabled -> "Connected, $missingCount permission${if (missingCount == 1) "" else "s"} pending"
                                 else -> "Ready to connect"
                             }
                             Pill(badgeText, Brand.Mint)
@@ -304,27 +270,26 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Live heart rate band") {
+                PieceGroup("Heart rate band") {
                     val bleSubtitle = when (bleState.status) {
                         BleConnectionStatus.STREAMING -> buildString {
                             append("Streaming ${bleState.liveBpm ?: "--"} bpm")
-                            bleState.connectedName?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                            bleState.connectedName?.takeIf { it.isNotBlank() }?.let { append(", $it") }
                         }
                         BleConnectionStatus.CONNECTING -> "Connecting to ${bleState.connectedName ?: "Bluetooth band"}…"
                         BleConnectionStatus.SCANNING -> "Looking for your heart rate band…"
-                        else -> "Connect WHOOP, Polar, Garmin, Watch HR broadcast"
+                        else -> "See your heart rate live"
                     }
                     val bleActionLabel = when (bleState.status) {
                         BleConnectionStatus.STREAMING, BleConnectionStatus.CONNECTING -> "Live"
                         else -> "Scan"
                     }
-                    SettingRow(
+                    SettingPiece(
                         Icons.Rounded.BluetoothSearching,
-                        Brand.Rose,
-                        "Direct Bluetooth Heart Rate",
+                        "Connect by Bluetooth",
                         bleSubtitle,
                         trailing = {
-                            FilledTonalButton(onClick = { showBleDialog = true }) {
+                            SmallAction(onClick = { showBleDialog = true }) {
                                 Text(bleActionLabel)
                             }
                         },
@@ -334,15 +299,14 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Samsung Health & band exports") {
+                PieceGroup("Other apps") {
                     if (samsungInstalled) {
-                        SettingRow(
+                        SettingPiece(
                             Icons.Rounded.Favorite,
-                            Brand.Teal,
-                            "Live sync with Samsung Health",
-                            "Open Samsung Health -> Settings -> Health Connect and enable Heart rate & Resting heart rate.",
+                            "Samsung Health",
+                            "Open its settings, choose Health Connect, and turn on Heart rate.",
                             trailing = {
-                                FilledTonalButton(onClick = {
+                                SmallAction(onClick = {
                                     if (!HealthConnectSync.openSamsungHealth(context)) {
                                         vm.toast("Could not open Samsung Health")
                                     }
@@ -351,28 +315,26 @@ fun ConnectedHealthScreen(
                             onClick = { HealthConnectSync.openSamsungHealth(context) },
                         )
                     } else {
-                        SettingRow(
+                        SettingPiece(
                             Icons.Rounded.Favorite,
-                            Brand.Teal,
-                            "Live sync with Samsung Health",
-                            "In Samsung Health, turn on Settings -> Health Connect and enable Heart rate & Resting heart rate so your heart rate syncs automatically.",
+                            "Samsung Health",
+                            "In its settings, choose Health Connect and turn on Heart rate.",
                             onClick = null,
                         )
                     }
-                    SettingRow(
+                    SettingPiece(
                         Icons.Rounded.FolderZip,
-                        Brand.Sky,
-                        if (samsungParsing) "Reading band export…" else "Import band export (.zip / .csv)",
+                        if (samsungParsing) "Reading the file…" else "Import a file",
                         if (s.lastSamsungImportAt > 0L) {
-                            "Samsung Health, WHOOP physiological_cycles.csv, Oura, Garmin, or Fitbit · last ${Format.dayTime(s.lastSamsungImportAt)}"
+                            "A zip or CSV from your band's app. Last import ${Format.dayTime(s.lastSamsungImportAt)}"
                         } else {
-                            "Samsung Health, WHOOP physiological_cycles.csv, Oura, Garmin, or Fitbit"
+                            "A zip or CSV from your band's app"
                         },
                         trailing = {
                             if (samsungParsing) {
                                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             } else {
-                                FilledTonalButton(onClick = {
+                                SmallAction(onClick = {
                                     samsungPicker.launch(
                                         arrayOf("application/zip", "application/x-zip-compressed", "text/csv", "text/comma-separated-values", "*/*")
                                     )
@@ -391,19 +353,19 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Supported wearable ecosystems") {
-                    WearableBand.entries.forEach { band ->
+                PieceGroup {
+                    SettingPiece(null, if (showBands) "Hide the list of bands" else "Which bands and watches work?", if (showBands) null else "Set-up steps for ${WearableBand.entries.size} brands", onClick = { showBands = !showBands })
+                    if (showBands) WearableBand.entries.forEach { band ->
                         val isInstalled = band in installedBands
                         val caps = buildList {
                             if (band.supportsHealthConnect) add("Health Connect")
                             if (band.supportsBleHr) add("Live")
                             if (band.supportsFileExport) add("Export")
-                        }.joinToString(" · ")
-                        SettingRow(
+                        }.joinToString(", ")
+                        SettingPiece(
                             icon = Icons.Rounded.Watch,
-                            tint = if (isInstalled) Brand.Mint else Brand.Sky,
                             title = band.displayName,
-                            subtitle = "${band.subtitle} · $caps",
+                            detail = "${band.subtitle}, $caps",
                             trailing = if (isInstalled) {
                                 { Pill("Installed", Brand.Mint) }
                             } else null,
@@ -415,10 +377,9 @@ fun ConnectedHealthScreen(
 
             if (sdkStatus == HealthConnectStatus.AVAILABLE) {
                 item {
-                    Group("Health Connect settings") {
-                        SwitchRow(
+                    PieceGroup("Health Connect settings") {
+                        SwitchPiece(
                             Icons.Rounded.Sync,
-                            Brand.Mint,
                             "Auto-sync",
                             "Sync when opening VitaSync and push new logs automatically",
                             s.healthConnectAutoSync,
@@ -429,20 +390,18 @@ fun ConnectedHealthScreen(
                             s.healthConnectExport -> "Export only (write from VitaSync)"
                             else -> "Paused"
                         }
-                        SettingRow(
+                        SettingPiece(
                             Icons.Rounded.Download,
-                            Brand.Sky,
                             "Sync direction",
                             dirLabel,
                         ) { showDirectionDialog = true }
                         if (historySupported && !historyGranted && s.healthConnectImport) {
-                            SettingRow(
+                            SettingPiece(
                                 Icons.Rounded.History,
-                                Brand.Amber,
                                 "Read older history (>30 days)",
                                 "Allow importing entries older than 30 days from Health Connect",
                                 trailing = {
-                                    FilledTonalButton(onClick = {
+                                    SmallAction(onClick = {
                                         permLauncher.launch(neededPermissions + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
                                     }) { Text("Allow") }
                                 },
@@ -451,15 +410,13 @@ fun ConnectedHealthScreen(
                                 },
                             )
                         }
-                        SettingRow(
+                        SettingPiece(
                             Icons.Rounded.Download,
-                            Brand.Teal,
                             "Find duplicates",
                             "Check for repeated records and choose what to remove",
                         ) { showCleanup = true }
-                        SettingRow(
+                        SettingPiece(
                             Icons.Rounded.Settings,
-                            Brand.Lilac,
                             "Manage Health Connect permissions",
                             "Review or revoke VitaSync's access in Android Health Connect",
                         ) {
@@ -472,12 +429,11 @@ fun ConnectedHealthScreen(
             }
 
             item {
-                Group("Data to sync") {
+                PieceGroup("Data to sync") {
                     HealthSyncCategory.entries.forEach { cat ->
                         val checked = cat in enabledCategories
-                        SwitchRow(
+                        SwitchPiece(
                             categoryIcon(cat),
-                            categoryTint(cat),
                             cat.title,
                             cat.subtitle,
                             checked,
@@ -821,7 +777,7 @@ fun BleHeartRateDialog(vm: SanoViewModel, onDismiss: () -> Unit) {
                                             }
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        FilledTonalButton(onClick = { vm.connectBleDevice(device.address) }) {
+                                        SmallAction(onClick = { vm.connectBleDevice(device.address) }) {
                                             Text("Connect")
                                         }
                                     }
@@ -947,52 +903,4 @@ private fun categoryTint(cat: HealthSyncCategory): Color = when (cat) {
 }
 
 @Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
-        )
-        SanoCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), content = content)
-    }
-}
-
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    subtitle: String?,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: (() -> Unit)?,
-) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = if (subtitle != null) { { Text(subtitle, style = MaterialTheme.typography.bodySmall) } } else null,
-        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-    )
-}
-
-@Composable
-private fun SwitchRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
-        leadingContent = { IconBadge(icon, tint, size = 38.dp) },
-        trailingContent = { SanoSwitch(checked = checked, onCheckedChange = onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onChange(!checked) },
-    )
-}
+private fun SmallAction(onClick: () -> Unit, label: @Composable () -> Unit) = FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp)) { label() }

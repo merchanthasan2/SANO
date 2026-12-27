@@ -56,7 +56,7 @@ object Achievements {
             Achievement("lost1", "First kilo", "Lose your first 1 kg", BadgeIcon.SCALE, (lost / 1.0).toFloat().coerceIn(0f, 1f), String.format("%.1f/1 kg", minOf(lost, 1.0))),
             Achievement("lost5", "Lighter", "Lose 5 kg", BadgeIcon.SCALE, (lost / 5.0).toFloat().coerceIn(0f, 1f), String.format("%.1f/5 kg", minOf(lost, 5.0))),
             Achievement("goal", "Goal crusher", "Reach your goal weight", BadgeIcon.TARGET, goalReached, "${(goalReached * 100).toInt()}%"),
-            Achievement("water7", "Hydration hero", "Hit your water goal 7 days running", BadgeIcon.DROP, count(waterBest, 7), lbl(waterBest, 7, "d")),
+            Achievement("water7", "Water hero", "Hit your water goal 7 days running", BadgeIcon.DROP, count(waterBest, 7), lbl(waterBest, 7, "d")),
         )
     }
 }

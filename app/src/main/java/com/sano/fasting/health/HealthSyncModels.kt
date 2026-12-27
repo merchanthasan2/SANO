@@ -11,12 +11,12 @@ import kotlin.math.abs
 /** Health data categories that can sync with Health Connect (and Samsung Health). */
 enum class HealthSyncCategory(val key: String, val title: String, val subtitle: String) {
     WEIGHT("weight", "Weight & body fat", "Weight, body fat % and height"),
-    WATER("water", "Hydration", "Water intake logs"),
+    WATER("water", "Water", "Each drink you log"),
     MEALS("meals", "Meals", "Meal times, names and calories"),
     BLOOD_PRESSURE("bp", "Blood pressure", "Systolic and diastolic readings"),
-    GLUCOSE("glucose", "Blood glucose", "Blood sugar and meal timing"),
-    HEART_RATE("heart_rate", "Heart rate & resting BPM", "Continuous watch & band HR + resting BPM"),
-    VITALS("vitals", "SpO₂ & temperature", "Blood oxygen and body temperature");
+    GLUCOSE("glucose", "Blood sugar", "Readings and meal timing"),
+    HEART_RATE("heart_rate", "Heart rate", "From your watch or band, and resting rate"),
+    VITALS("vitals", "Oxygen and temperature", "Blood oxygen and body temperature");
 
     companion object {
         val DEFAULT_KEYS: List<String> = entries.map { it.key }

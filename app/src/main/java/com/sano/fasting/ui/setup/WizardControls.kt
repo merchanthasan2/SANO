@@ -2,6 +2,7 @@ package com.sano.fasting.ui.setup
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -40,7 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -51,11 +55,13 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sano.fasting.ui.components.BlockShape
-import com.sano.fasting.ui.components.SanoIconWell
 import com.sano.fasting.ui.components.SegmentedChoice
 import com.sano.fasting.ui.components.VitaIcon
 import com.sano.fasting.ui.theme.Hue
@@ -69,12 +75,13 @@ private val TileShape = BlockShape
 @Composable
 fun AnswerTile(
     text: String, hue: Hue, selected: Boolean, icon: String? = null, detail: String? = null,
-    multi: Boolean = false, iconHue: Hue = hue, stacked: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit,
+    multi: Boolean = false, iconHue: Hue = hue, stacked: Boolean = false, modifier: Modifier = Modifier,
+    shape: Shape = TileShape, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     val click = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
     val on = if (selected) hue.colors.onFill else MaterialTheme.colorScheme.onSurface
-    val box = modifier.fillMaxWidth().heightIn(min = 64.dp).clip(TileShape)
+    val box = modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
         .background(if (selected) hue.colors.fill else MaterialTheme.colorScheme.surface)
         .then(if (multi) Modifier.toggleable(selected, role = Role.Checkbox) { click() } else Modifier.selectable(selected, role = Role.RadioButton, onClick = click))
         .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -92,6 +99,7 @@ fun AnswerTile(
     } else Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (icon != null) VitaIcon(icon, if (selected) hue else iconHue, size = 44.dp, onFill = selected)
         words(Modifier.weight(1f))
+        if (trailing != null) trailing()
         if (selected) Icon(Icons.Rounded.Check, null, tint = on)
     }
 }
@@ -150,7 +158,7 @@ fun UnitSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit) =
 
 /** A measuring tape: drag it, or use the buttons for one step at a time. */
 @Composable
-fun Ruler(value: Double, min: Double, max: Double, step: Double, hue: Hue, unit: String, label: (Double) -> String, major: Int = 10, onChange: (Double) -> Unit) {
+fun Ruler(value: Double, min: Double, max: Double, step: Double, hue: Hue, unit: String, label: (Double) -> String, major: Int = 10, tickLabel: (Double) -> String = { "${it.toInt()}" }, onChange: (Double) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val gap = with(LocalDensity.current) { 12.dp.toPx() }
     val ticks = ((max - min) / step).roundToInt()
@@ -168,14 +176,16 @@ fun Ruler(value: Double, min: Double, max: Double, step: Double, hue: Hue, unit:
         if (moved != 0) { rest -= moved * gap; go(current + moved) }
     }
     val c = hue.colors
+    val measurer = rememberTextMeasurer()
+    val tickStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onFill)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            SanoIconWell(Icons.Rounded.Remove, "Less", onClick = { go(now - 1) })
+            StepButton(Icons.Rounded.Remove, "Less") { go(now - 1) }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                 Text(label(min + now * step), style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp), textAlign = TextAlign.Center)
                 if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
             }
-            SanoIconWell(Icons.Rounded.Add, "More", onClick = { go(now + 1) })
+            StepButton(Icons.Rounded.Add, "More") { go(now + 1) }
         }
         Spacer(Modifier.height(16.dp))
         Box(
@@ -197,13 +207,23 @@ fun Ruler(value: Double, min: Double, max: Double, step: Double, hue: Hue, unit:
                     val n = t + zero
                     val length = when { n % major == 0 -> 46.dp; n % major == major / 2 -> 32.dp; else -> 20.dp }.toPx()
                     drawLine(c.onFill.copy(alpha = if (abs(x - mid) < gap / 2) 0f else 0.75f), Offset(x, 0f), Offset(x, length), 2.5.dp.toPx(), StrokeCap.Round)
+                    // The big number above already says what the pointer is on.
+                    if (n % major == 0 && abs(x - mid) > 24.dp.toPx()) {
+                        val words = measurer.measure(tickLabel(min + t * step), tickStyle)
+                        val left = x - words.size.width / 2
+                        if (left >= 0 && left + words.size.width <= size.width) drawText(words, topLeft = Offset(left, 60.dp.toPx()))
+                    }
                 }
-                drawLine(c.onFill, Offset(mid, 0f), Offset(mid, 72.dp.toPx()), 6.dp.toPx(), StrokeCap.Round)
-                drawCircle(c.onFill, 7.dp.toPx(), Offset(mid, 78.dp.toPx()))
+                drawLine(c.onFill, Offset(mid, 0f), Offset(mid, 50.dp.toPx()), 6.dp.toPx(), StrokeCap.Round)
             }
         }
     }
 }
+
+@Composable
+private fun StepButton(icon: ImageVector, label: String, onClick: () -> Unit) = Box(
+    Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
+) { Icon(icon, label, modifier = Modifier.size(28.dp)) }
 
 /** Shows what Simple mode looks like, at its real size. */
 @Composable

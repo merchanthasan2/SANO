@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -92,9 +91,6 @@ import com.sano.fasting.ui.theme.Brand
 import com.sano.fasting.ui.theme.Hue
 import com.sano.fasting.ui.theme.Sano
 import com.sano.fasting.ui.theme.legible
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 @Composable
@@ -109,7 +105,7 @@ private enum class Phase { FASTING, EATING, READY }
 
 @Composable
 fun FastScreen(
-    vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit, openJournal: () -> Unit, openBody: () -> Unit,
+    vm: SanoViewModel, s: UserSettings, openJournal: () -> Unit, openBody: () -> Unit,
 ) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
@@ -135,27 +131,9 @@ fun FastScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(LocalDate.now()),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "Fasting",
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-                if (stats.currentStreak > 0) Pill("${stats.currentStreak}", Brand.Coral, icon = Icons.Rounded.LocalFireDepartment)
-                Spacer(Modifier.width(4.dp))
-                SanoIconWell(icon = Icons.Rounded.Settings, contentDescription = "Settings", onClick = openSettings)
-            }
-        }
-
         item {
             HeroCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +169,7 @@ fun FastScreen(
                             TimeTile("Next fast", Format.dayTime(eatEnd!!), Modifier.weight(1f))
                         }
                         Phase.READY -> {
-                            TimeTile("Plan", "${s.plan.fastHours}h fast · ${s.plan.eatHours}h eat", Modifier.weight(1f))
+                            TimeTile("Plan", "${s.plan.fastHours}h fast, ${s.plan.eatHours}h eat", Modifier.weight(1f))
                             TimeTile("Usual start", Format.minuteOfDay(s.fastStartMinuteOfDay), Modifier.weight(1f))
                         }
                     }
@@ -268,7 +246,7 @@ fun FastScreen(
         AlertDialog(
             onDismissRequest = { stageDetail = null },
             icon = { IconBadge(Visuals.stageIcon(st.kind), Visuals.stageColor(st.kind), size = 52.dp) },
-            title = { Text("${st.startHour}h+ · ${st.title}", textAlign = TextAlign.Center) },
+            title = { Text("${st.startHour}h+, ${st.title}", textAlign = TextAlign.Center) },
             text = { Text(st.description + "\n\n" + FastingStages.DISCLAIMER, style = MaterialTheme.typography.bodyMedium) },
             confirmButton = { TextButton(onClick = { stageDetail = null }) { Text("Got it") } },
         )
@@ -307,7 +285,7 @@ private fun FastRing(phase: Phase, fast: FastEntity?, last: FastEntity?, eatEnd:
                     val remaining = fast.targetMillis - elapsed
                     val pct = (elapsed * 100 / fast.targetMillis.coerceAtLeast(1)).toInt()
                     Text(
-                        if (remaining > 0) "$pct% · ${Format.duration(remaining)} left" else "+${Format.duration(-remaining)} beyond goal",
+                        if (remaining > 0) "$pct%, ${Format.duration(remaining)} left" else "+${Format.duration(-remaining)} beyond goal",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -323,7 +301,7 @@ private fun FastRing(phase: Phase, fast: FastEntity?, last: FastEntity?, eatEnd:
                     Spacer(Modifier.height(10.dp))
                     Text("Your plan", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                     Text(s.plan.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = 48.sp))
-                    Text("${s.plan.name} · ${s.plan.fastHours}h goal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text("${s.plan.fastHours} hours", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -424,7 +402,7 @@ private fun WaterCard(ml: Int, s: UserSettings, onAdd: () -> Unit, onUndo: () ->
             IconBadge(Icons.Rounded.WaterDrop, water, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Hydration", style = MaterialTheme.typography.titleMedium)
+                Text("Water", style = MaterialTheme.typography.titleMedium)
                 KairoRollingText(
                     text = "${Format.water(ml, s.unitSystem)} of ${Format.water(s.waterGoalMl, s.unitSystem)}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -468,7 +446,7 @@ private fun RecentFastRow(f: FastEntity) {
             Column(Modifier.weight(1f)) {
                 Text(Format.duration(f.durationMillis()), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${Format.dayTime(f.startTime)} · goal ${f.targetMinutes / 60}h",
+                    "${Format.dayTime(f.startTime)}, goal ${f.targetMinutes / 60}h",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

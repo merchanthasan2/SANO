@@ -121,15 +121,15 @@ object NotificationHelper {
             .setUsesChronometer(true)
             .addAction(0, "End fast", FastActionReceiver.pendingIntent(context, FastActionReceiver.ACTION_END))
         if (!reached) {
-            builder.setContentTitle("Fasting · ${plan.title}")
-                .setContentText("${stage.title} · goal at ${Format.time(end)}")
+            builder.setContentTitle("Fasting, ${plan.title}")
+                .setContentText("${stage.title}, goal at ${Format.time(end)}")
                 .setWhen(end)
                 .setChronometerCountDown(true)
                 .setProgress(100, pct, false)
                 .setSubText("$pct%")
         } else {
-            builder.setContentTitle("Goal reached · ${Format.duration(elapsed)}")
-                .setContentText("${stage.title} · end your fast whenever you're ready")
+            builder.setContentTitle("Goal reached, ${Format.duration(elapsed)}")
+                .setContentText("${stage.title}, end your fast whenever you're ready")
                 .setWhen(fast.startTime)
                 .setChronometerCountDown(false)
         }
@@ -156,7 +156,7 @@ object NotificationHelper {
     fun stage(context: Context, index: Int) {
         val stage = FastingStages.all.getOrNull(index) ?: return
         post(context, ID_STAGE, base(context, CHANNEL_ALERTS)
-            .setContentTitle("${stage.startHour}h · ${stage.title}")
+            .setContentTitle("${stage.startHour}h, ${stage.title}")
             .setContentText(stage.description)
             .setStyle(NotificationCompat.BigTextStyle().bigText(stage.description))
         )
@@ -166,7 +166,7 @@ object NotificationHelper {
 
     fun medication(context: Context, med: MedicationEntity, day: Long, slot: Int, repeat: Boolean = false, last: Boolean = false) {
         val id = medId(med.id, slot)
-        val text = listOf(med.dose, med.instructions).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Scheduled for ${Format.minuteOfDay(slot)}" } +
+        val text = listOf(med.dose, med.instructions).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "Scheduled for ${Format.minuteOfDay(slot)}" } +
             if (last) "\nThis is the last reminder. If you missed it, check the leaflet or ask your pharmacist. Don't take a double dose." else ""
         val later = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_LATER, med.id, day, slot)
         val taken = FastActionReceiver.medIntent(context, FastActionReceiver.ACTION_MED_TAKEN, med.id, day, slot)
@@ -232,7 +232,7 @@ object NotificationHelper {
         val body = buildString {
             if (isTest) append("[Test] ")
             append(kind.label)
-            append(" · ")
+            append(", ")
             append(cadenceText)
             if (reminder.notes.isNotBlank()) append("\n${reminder.notes}")
         }
