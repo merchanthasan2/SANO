@@ -42,7 +42,7 @@ class AppContainer(context: Context) {
     fun <T> fromDb(block: SanoRepository.() -> Flow<T>): Flow<T> =
         flow { emitAll(repository.block()) }.flowOn(Dispatchers.IO)
     val controller: FastingController by lazy { FastingController(appContext, repository, settings) }
-    val reportStore = com.sano.fasting.health.ReportStore(appContext, secureStore)
+    val reportStore = com.sano.fasting.health.ReportStore(appContext, secureStore::fileKey)
     val healthSyncStore = com.sano.fasting.health.HealthSyncStore(appContext)
     val bleHeartRate by lazy { com.sano.fasting.health.BleHeartRateMonitor(appContext) }
 
@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) {
             repository
             reportStore.clearViewCache()
-            runCatching { reportStore.sweep(repository.allReportFiles().map { it.fileId }.toSet()) }
+            runCatching { reportStore.sweep(repository.allReportFiles().map { it.fileId }.toSet() + backups.filesKeptForUndo()) }
         }
         appScope.launch {
             val health = combine(
@@ -135,7 +135,7 @@ class FastingController(
         val deleted = repository.undoWaterEntity(LocalDate.now())
         refreshWidget()
         if (deleted != null) {
-            com.sano.fasting.health.HealthConnectSync.deleteWater(context, settings, deleted.id)
+            com.sano.fasting.health.HealthConnectSync.deleteWater(context, settings, deleted)
         }
     }
 

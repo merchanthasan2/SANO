@@ -103,13 +103,17 @@ class BackupManager(
     suspend fun restore(data: BackupData) = HealthConnectSync.exclusively { replaceAll(data) }
 
     private suspend fun replaceAll(data: BackupData) = withContext(Dispatchers.IO) {
+        // Fails here, before anything is replaced, if the current data can't be kept.
+        val before = repository.snapshot(settings.current(), BuildConfig.VERSION_NAME)
+        val undoable = before.hasEntries()
+        if (undoable) reportStore.write(UNDO_ID, BackupCodec.encode(before, null)) else reportStore.delete(listOf(UNDO_ID))
         data.attachments.forEach { a ->
             runCatching { reportStore.write(a.fileId, android.util.Base64.decode(a.data, android.util.Base64.NO_WRAP)) }
         }
         repository.restore(data.copy(attachments = emptyList()))
         // Entries synced after the backup was made are gone now, so Health Connect records must be looked at afresh.
         healthSyncStoreProvider().clear()
-        runCatching { reportStore.sweep(data.reportFiles.map { it.fileId }.toSet(), olderThanMs = 0) }
+        runCatching { reportStore.sweep(data.reportFiles.map { it.fileId }.toSet() + filesKeptForUndo(), olderThanMs = 0) }
         data.settings?.let { restored ->
             settings.update { current ->
                 restored.copy(
@@ -120,9 +124,44 @@ class BackupManager(
                 )
             }
         }
-        settings.update { it.copy(lastHealthSyncAt = 0L) }
-        Unit
+        settings.update { it.copy(lastHealthSyncAt = 0L, restoredAt = if (undoable) System.currentTimeMillis() else 0L) }
     }
+
+    /** Brings back what was there before the last restore, dropping anything logged since. */
+    suspend fun undoRestore(): Result<Unit> = HealthConnectSync.exclusively {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val before = BackupCodec.parse(reportStore.read(UNDO_ID)) ?: error("the saved copy is unreadable")
+                repository.restore(before)
+                healthSyncStoreProvider().clear()
+                before.settings?.let { old -> settings.update { old.copy(restoredAt = 0L, lastHealthSyncAt = 0L) } }
+                discardUndo()
+                runCatching { reportStore.sweep(before.reportFiles.map { it.fileId }.toSet(), olderThanMs = 0) }
+                Unit
+            }
+        }
+    }
+
+    suspend fun discardUndo() {
+        reportStore.delete(listOf(UNDO_ID))
+        settings.update { it.copy(restoredAt = 0L) }
+    }
+
+    /** Stored files that must survive until the restore can no longer be undone. Drops the saved copy once it expires. */
+    suspend fun filesKeptForUndo(): Set<String> {
+        if (!reportStore.exists(UNDO_ID)) return emptySet()
+        val restoredAt = settings.current().restoredAt
+        if (restoredAt > 0L && System.currentTimeMillis() - restoredAt > UNDO_PERIOD_MS) {
+            discardUndo()
+            return emptySet()
+        }
+        val files = BackupCodec.parse(reportStore.read(UNDO_ID))?.reportFiles.orEmpty()
+        return files.mapTo(mutableSetOf(UNDO_ID)) { it.fileId }
+    }
+
+    private fun BackupData.hasEntries(): Boolean = listOf(
+        fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries,
+    ).any { it.isNotEmpty() }
 
     // ---- Auto backup -------------------------------------------------------------------------------------------------
 
@@ -229,6 +268,8 @@ class BackupManager(
     }
 
     companion object {
+        private const val UNDO_ID = "undo-restore"
+        const val UNDO_PERIOD_MS = 7 * 24 * 3_600_000L
         const val WORK_NAME = "sano_auto_backup"
         private const val MAX_ATTACHMENT_BYTES = 80L * 1024 * 1024
     }

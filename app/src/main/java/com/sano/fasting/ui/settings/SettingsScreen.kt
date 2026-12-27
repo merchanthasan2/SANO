@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.sano.fasting.BuildConfig
 import com.sano.fasting.backup.BackupFile
+import com.sano.fasting.backup.BackupManager
 import com.sano.fasting.data.BackupData
 import com.sano.fasting.data.ThemeMode
 import com.sano.fasting.data.UnitSystem
@@ -137,6 +138,7 @@ private sealed interface Dialog {
     data class Choice(val key: String) : Dialog
     data object Plan : Dialog
     data object DeleteAll : Dialog
+    data object UndoRestore : Dialog
     data class RestoreConfirm(val data: BackupData) : Dialog
     data class RestorePassword(val file: BackupFile.Encrypted, val error: Boolean = false) : Dialog
 }
@@ -390,6 +392,10 @@ fun SettingsScreen(
                     SettingRow(Icons.Rounded.Backup, Brand.Mint, "Back up now",
                         "Save a backup file to your phone, Google Drive or anywhere" + if (s.lastBackupAt > 0) " · last ${Format.dayTime(s.lastBackupAt)}" else "") { backupNow() }
                     SettingRow(Icons.Rounded.Restore, Brand.Sky, "Restore from backup", "Replaces current data with a backup file") { openBackup.launch(arrayOf("*/*")) }
+                    if (s.restoredAt > 0L && System.currentTimeMillis() - s.restoredAt < BackupManager.UNDO_PERIOD_MS) {
+                        SettingRow(Icons.Rounded.Restore, Brand.Amber, "Undo last restore",
+                            "Restored ${Format.dayTime(s.restoredAt)} · can be undone for 7 days") { dialog = Dialog.UndoRestore }
+                    }
                     SwitchRow(Icons.Rounded.Folder, Brand.Amber, "Daily auto-backup",
                         if (s.backupFolderUri != null) "To ${folderName(s.backupFolderUri)} · keeps last ${s.keepBackups}" else "Choose a folder for automatic daily backups",
                         s.autoBackup && s.backupFolderUri != null) { v ->
@@ -576,6 +582,14 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { vm.deleteAllData(); dialog = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
         )
+        is Dialog.UndoRestore -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            icon = { IconBadge(Icons.Rounded.Restore, Brand.Amber) },
+            title = { Text("Undo the restore?") },
+            text = { Text("Your data goes back to how it was before the restore on ${Format.dayTime(s.restoredAt)}. Anything you logged since then will be lost.") },
+            confirmButton = { TextButton(onClick = { vm.undoRestore(); dialog = null }) { Text("Undo restore") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+        )
         is Dialog.RestoreConfirm -> AlertDialog(
             onDismissRequest = { dialog = null },
             icon = { IconBadge(Icons.Rounded.Restore, Brand.Sky) },
@@ -583,7 +597,7 @@ fun SettingsScreen(
             text = {
                 Text(
                     "From ${Format.dayTime(d.data.exportedAt)}:\n• ${d.data.medications.size} medicines\n• ${d.data.vitals.size} vitals\n• ${d.data.reminders.size} reminders\n" +
-                        "• ${d.data.weights.size} weigh-ins\n• ${d.data.meals.size} meals\n• ${d.data.fasts.size} fasts\n\nYour current data will be replaced."
+                        "• ${d.data.weights.size} weigh-ins\n• ${d.data.meals.size} meals\n• ${d.data.fasts.size} fasts\n\nYour current data will be replaced. You can undo this for 7 days."
                 )
             },
             confirmButton = { TextButton(onClick = { vm.restore(d.data); dialog = null }) { Text("Restore") } },

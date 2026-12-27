@@ -69,6 +69,8 @@ data class UserSettings(
     val backupFolderUri: String? = null,
     val lastBackupAt: Long = 0L,
     val keepBackups: Int = 10,
+    /** When a backup was last restored, while that can still be undone; otherwise 0. */
+    val restoredAt: Long = 0L,
     // Health
     val glucoseUnit: com.sano.fasting.domain.GlucoseUnit = com.sano.fasting.domain.GlucoseUnit.MG_DL,
     val remindMeds: Boolean = true,

@@ -23,6 +23,8 @@ data class VitalEntity(
     val syncSource: String? = null,
     /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
     @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
+    /** Permanent identity in Health Connect; null for entries from before keys existed. See RecordKind.clientRecordId. */
+    val recordKey: String? = null,
 )
 
 /** One lab marker result, optionally linked to the report it came from. */

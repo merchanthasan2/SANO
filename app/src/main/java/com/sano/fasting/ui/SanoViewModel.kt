@@ -40,6 +40,8 @@ import com.sano.fasting.domain.CycleSummary
 import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.notify.NotificationHelper
 import com.sano.fasting.health.BleMonitorState
+import com.sano.fasting.health.CleanupItem
+import com.sano.fasting.health.CleanupPlan
 import com.sano.fasting.health.HealthConnectSync
 import com.sano.fasting.health.HealthSyncCategory
 import com.sano.fasting.health.HealthSyncReport
@@ -66,6 +68,14 @@ import java.time.LocalDate
 import android.net.Uri
 
 /** Single activity-scoped ViewModel shared by every screen. */
+sealed interface CleanupState {
+    data object Searching : CleanupState
+    data class Found(val plan: CleanupPlan) : CleanupState
+    data object Deleting : CleanupState
+    data class Done(val count: Int) : CleanupState
+    data class Failed(val reason: String) : CleanupState
+}
+
 class SanoViewModel(private val c: AppContainer) : ViewModel() {
     private val repo get() = c.repository
     private fun <T> kotlinx.coroutines.flow.Flow<T>.state(initial: T): StateFlow<T> =
@@ -177,7 +187,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun deleteMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteMeal(m); toast("Meal deleted")
-        HealthConnectSync.deleteMeal(c.appContextForUi, c.settings, m.id)
+        HealthConnectSync.deleteMeal(c.appContextForUi, c.settings, m)
     }
     fun addWater(ml: Int? = null) = viewModelScope.launch(Dispatchers.IO) { c.controller.addWater(ml) }
     fun undoWater() = viewModelScope.launch(Dispatchers.IO) { c.controller.undoWater() }
@@ -191,7 +201,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteWeight(w); toast("Entry deleted")
-        HealthConnectSync.deleteWeight(c.appContextForUi, c.settings, w.id)
+        HealthConnectSync.deleteWeight(c.appContextForUi, c.settings, w)
     }
     fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveMeasurement(m)
@@ -200,7 +210,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteMeasurement(m); toast("Entry deleted")
-        HealthConnectSync.deleteMeasurement(c.appContextForUi, c.settings, m.id)
+        HealthConnectSync.deleteMeasurement(c.appContextForUi, c.settings, m)
     }
 
     // ---- Health ----
@@ -360,6 +370,11 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             .onSuccess { c.controller.sync(); toast("Restored ${data.fasts.size} fasts, ${data.meals.size} meals, ${data.weights.size} weigh-ins") }
             .onFailure { toast("Restore failed: ${it.message}") }
     }
+    fun undoRestore() = viewModelScope.launch(Dispatchers.IO) {
+        c.backups.undoRestore()
+            .onSuccess { c.controller.sync(); toast("Your data from before the restore is back") }
+            .onFailure { toast("Could not undo the restore: ${it.message}") }
+    }
     fun runAutoBackupNow() = viewModelScope.launch(Dispatchers.IO) {
         c.backups.runAutoBackup().fold({ toast("Backed up to $it") }, { toast(it.message ?: "Backup failed") })
     }
@@ -422,6 +437,25 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
             } finally {
                 _healthSyncing.value = false
             }
+        }
+    }
+
+    private val _cleanup = MutableStateFlow<CleanupState>(CleanupState.Searching)
+    val cleanup: StateFlow<CleanupState> = _cleanup.asStateFlow()
+
+    fun findDuplicates() {
+        _cleanup.value = CleanupState.Searching
+        viewModelScope.launch(Dispatchers.IO) {
+            _cleanup.value = HealthConnectSync.findDuplicates(c.appContextForUi, repo)
+                .fold({ CleanupState.Found(it) }, { CleanupState.Failed(it.message ?: "unknown error") })
+        }
+    }
+
+    fun deleteDuplicates(records: List<CleanupItem>, entries: List<CleanupItem>) {
+        _cleanup.value = CleanupState.Deleting
+        viewModelScope.launch(Dispatchers.IO) {
+            _cleanup.value = HealthConnectSync.deleteDuplicates(c.appContextForUi, repo, records, entries)
+                .fold({ CleanupState.Done(it) }, { CleanupState.Failed(it.message ?: "unknown error") })
         }
     }
 
@@ -563,7 +597,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
 
     fun deleteAllData() = viewModelScope.launch(Dispatchers.IO) {
         val files = c.repository.allReportFiles().map { it.fileId }
-        c.repository.clearAll(); c.reportStore.delete(files); c.healthSyncStore.clear(); c.controller.sync(); toast("All entries deleted")
+        c.repository.clearAll(); c.reportStore.delete(files); c.healthSyncStore.clear(); c.backups.discardUndo(); c.controller.sync(); toast("All entries deleted")
     }
 
     fun syncReminders() = viewModelScope.launch(Dispatchers.IO) { c.controller.sync() }

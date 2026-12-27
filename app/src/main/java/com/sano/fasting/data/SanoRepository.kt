@@ -2,10 +2,13 @@ package com.sano.fasting.data
 
 import androidx.room.withTransaction
 import com.sano.fasting.domain.Format
+import com.sano.fasting.health.CleanupItem
+import com.sano.fasting.health.RecordKind
 import com.sano.fasting.health.withLegacySyncLabels
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.util.UUID
 
 @Serializable
 data class BackupData(
@@ -92,7 +95,7 @@ class SanoRepository(private val db: SanoDatabase) {
     // caller rebuilt the entry from form fields.
     suspend fun saveMeal(meal: MealEntity): MealEntity = db.withTransaction {
         val old = if (meal.id > 0L) mealDao.get(meal.id) else null
-        val item = meal.copy(syncSource = old?.syncSource ?: meal.syncSource, modifiedAt = System.currentTimeMillis())
+        val item = meal.copy(syncSource = old?.syncSource ?: meal.syncSource, modifiedAt = System.currentTimeMillis(), recordKey = if (old != null) old.recordKey else newRecordKey())
         val id = mealDao.upsert(item)
         if (item.id > 0L) item else item.copy(id = id)
     }
@@ -100,7 +103,7 @@ class SanoRepository(private val db: SanoDatabase) {
 
     suspend fun saveWeight(weight: WeightEntity): WeightEntity = db.withTransaction {
         val old = if (weight.id > 0L) weightDao.get(weight.id) else null
-        val item = weight.copy(syncSource = old?.syncSource ?: weight.syncSource, modifiedAt = System.currentTimeMillis())
+        val item = weight.copy(syncSource = old?.syncSource ?: weight.syncSource, modifiedAt = System.currentTimeMillis(), recordKey = if (old != null) old.recordKey else newRecordKey())
         val id = weightDao.upsert(item)
         if (item.id > 0L) item else item.copy(id = id)
     }
@@ -108,14 +111,14 @@ class SanoRepository(private val db: SanoDatabase) {
 
     suspend fun saveMeasurement(measurement: MeasurementEntity): MeasurementEntity = db.withTransaction {
         val old = if (measurement.id > 0L) measurementDao.get(measurement.id) else null
-        val item = measurement.copy(syncSource = old?.syncSource ?: measurement.syncSource, modifiedAt = System.currentTimeMillis())
+        val item = measurement.copy(syncSource = old?.syncSource ?: measurement.syncSource, modifiedAt = System.currentTimeMillis(), recordKey = if (old != null) old.recordKey else newRecordKey())
         val id = measurementDao.upsert(item)
         if (item.id > 0L) item else item.copy(id = id)
     }
     suspend fun deleteMeasurement(item: MeasurementEntity) = measurementDao.delete(item)
 
     suspend fun addWater(ml: Int, time: Long = System.currentTimeMillis()): WaterEntity {
-        val item = WaterEntity(time = time, ml = ml, modifiedAt = System.currentTimeMillis())
+        val item = WaterEntity(time = time, ml = ml, modifiedAt = System.currentTimeMillis(), recordKey = newRecordKey())
         return item.copy(id = waterDao.insert(item))
     }
 
@@ -129,7 +132,7 @@ class SanoRepository(private val db: SanoDatabase) {
     // ---- Health ----
     suspend fun saveVital(v: VitalEntity): VitalEntity = db.withTransaction {
         val old = if (v.id > 0L) health.getVital(v.id) else null
-        val item = v.copy(syncSource = old?.syncSource ?: v.syncSource, modifiedAt = System.currentTimeMillis())
+        val item = v.copy(syncSource = old?.syncSource ?: v.syncSource, modifiedAt = System.currentTimeMillis(), recordKey = if (old != null) old.recordKey else newRecordKey())
         val id = health.upsertVital(item)
         if (item.id > 0L) item else item.copy(id = id)
     }
@@ -255,12 +258,27 @@ class SanoRepository(private val db: SanoDatabase) {
         sources.meals.forEach { (id, src) -> mealDao.setSyncSource(id, src) }
         sources.vitals.forEach { (id, src) -> health.setVitalSyncSource(id, src) }
         obsoleteVitalIds.forEach { health.deleteVitalById(it) }
-        if (weights.isNotEmpty()) weightDao.insertAll(weights)
-        if (measurements.isNotEmpty()) measurementDao.insertAll(measurements)
-        if (water.isNotEmpty()) waterDao.insertAll(water)
-        if (meals.isNotEmpty()) mealDao.insertAll(meals)
-        if (vitals.isNotEmpty()) health.insertVitals(vitals)
+        if (weights.isNotEmpty()) weightDao.insertAll(weights.map { it.copy(recordKey = it.recordKey ?: newRecordKey()) })
+        if (measurements.isNotEmpty()) measurementDao.insertAll(measurements.map { it.copy(recordKey = it.recordKey ?: newRecordKey()) })
+        if (water.isNotEmpty()) waterDao.insertAll(water.map { it.copy(recordKey = it.recordKey ?: newRecordKey()) })
+        if (meals.isNotEmpty()) mealDao.insertAll(meals.map { it.copy(recordKey = it.recordKey ?: newRecordKey()) })
+        if (vitals.isNotEmpty()) health.insertVitals(vitals.map { it.copy(recordKey = it.recordKey ?: newRecordKey()) })
     }
+
+    /** Removes repeated entries the person chose to clean up. */
+    suspend fun deleteEntries(items: List<CleanupItem>) = db.withTransaction {
+        items.forEach {
+            when (it.kind) {
+                RecordKind.WEIGHT -> weightDao.deleteById(it.rowId)
+                RecordKind.BODY_FAT -> measurementDao.deleteById(it.rowId)
+                RecordKind.WATER -> waterDao.deleteById(it.rowId)
+                RecordKind.MEAL -> mealDao.deleteById(it.rowId)
+                else -> health.deleteVitalById(it.rowId)
+            }
+        }
+    }
+
+    private fun newRecordKey(): String = UUID.randomUUID().toString()
 
     private suspend fun clearAllInternal() {
         fastDao.deleteAll(); mealDao.deleteAll(); weightDao.deleteAll(); measurementDao.deleteAll(); waterDao.deleteAll()

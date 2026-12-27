@@ -625,28 +625,109 @@ object HealthConnectSync {
         pushSingle(context, settings, cat, kClass, v.id, v.syncSource) { toHcVital(v) }
     }
 
-    suspend fun deleteWeight(context: Context, settings: SettingsRepository, id: Long) =
-        deleteByClientId(context, settings, WeightRecord::class, "sano-weight-$id")
+    suspend fun deleteWeight(context: Context, settings: SettingsRepository, w: WeightEntity) =
+        deleteByClientId(context, settings, WeightRecord::class, RecordKind.WEIGHT.clientRecordId(w.id, w.recordKey))
 
-    suspend fun deleteMeasurement(context: Context, settings: SettingsRepository, id: Long) =
-        deleteByClientId(context, settings, BodyFatRecord::class, "sano-bf-$id")
+    suspend fun deleteMeasurement(context: Context, settings: SettingsRepository, m: MeasurementEntity) =
+        deleteByClientId(context, settings, BodyFatRecord::class, RecordKind.BODY_FAT.clientRecordId(m.id, m.recordKey))
 
-    suspend fun deleteWater(context: Context, settings: SettingsRepository, id: Long) =
-        deleteByClientId(context, settings, HydrationRecord::class, "sano-water-$id")
+    suspend fun deleteWater(context: Context, settings: SettingsRepository, w: WaterEntity) =
+        deleteByClientId(context, settings, HydrationRecord::class, RecordKind.WATER.clientRecordId(w.id, w.recordKey))
 
-    suspend fun deleteMeal(context: Context, settings: SettingsRepository, id: Long) =
-        deleteByClientId(context, settings, NutritionRecord::class, "sano-meal-$id")
+    suspend fun deleteMeal(context: Context, settings: SettingsRepository, m: MealEntity) =
+        deleteByClientId(context, settings, NutritionRecord::class, RecordKind.MEAL.clientRecordId(m.id, m.recordKey))
 
     suspend fun deleteVital(context: Context, settings: SettingsRepository, v: VitalEntity) {
-        val (kClass, prefix) = when (VitalType.of(v.type)) {
-            VitalType.BLOOD_PRESSURE -> BloodPressureRecord::class to "sano-bp"
-            VitalType.GLUCOSE -> BloodGlucoseRecord::class to "sano-glucose"
-            VitalType.HEART_RATE -> RestingHeartRateRecord::class to "sano-hr"
-            VitalType.SPO2 -> OxygenSaturationRecord::class to "sano-spo2"
-            VitalType.TEMPERATURE -> BodyTemperatureRecord::class to "sano-temp"
-            else -> return
+        val kind = RecordKind.of(VitalType.of(v.type)) ?: return
+        deleteByClientId(context, settings, recordClass(kind), kind.clientRecordId(v.id, v.recordKey))
+    }
+
+    private fun recordClass(kind: RecordKind): KClass<out Record> = when (kind) {
+        RecordKind.WEIGHT -> WeightRecord::class
+        RecordKind.BODY_FAT -> BodyFatRecord::class
+        RecordKind.WATER -> HydrationRecord::class
+        RecordKind.MEAL -> NutritionRecord::class
+        RecordKind.BLOOD_PRESSURE -> BloodPressureRecord::class
+        RecordKind.GLUCOSE -> BloodGlucoseRecord::class
+        RecordKind.HEART_RATE -> RestingHeartRateRecord::class
+        RecordKind.SPO2 -> OxygenSaturationRecord::class
+        RecordKind.TEMPERATURE -> BodyTemperatureRecord::class
+    }
+
+    // ---- Cleaning up what older versions duplicated -------------------------------------------------------------------
+
+    /** Looks for duplicates without changing anything. Kinds of data Kairo may not both read and write are left out. */
+    suspend fun findDuplicates(context: Context, repo: SanoRepository): Result<CleanupPlan> = exclusively {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val own = mutableListOf<CleanupItem>()
+                val external = mutableListOf<CleanupItem>()
+                val samples = HashMap<Long, Double>()
+                if (sdkStatus(context) == HealthConnectStatus.AVAILABLE) {
+                    val client = HealthConnectClient.getOrCreate(context)
+                    val granted = client.permissionController.getGrantedPermissions()
+                    val range = TimeRangeFilter.before(Instant.now().plus(Duration.ofDays(1)))
+                    RecordKind.entries.forEach { kind ->
+                        val type = recordClass(kind)
+                        if (HealthPermission.getReadPermission(type) !in granted || HealthPermission.getWritePermission(type) !in granted) return@forEach
+                        readAll(client, type, range).forEach { r ->
+                            val item = cleanupItem(kind, r) ?: return@forEach
+                            if (r.metadata.dataOrigin.packageName == context.packageName) own += item else external += item
+                        }
+                    }
+                    if (own.any { it.kind == RecordKind.HEART_RATE } && HealthPermission.getReadPermission(HeartRateRecord::class) in granted) {
+                        val times = own.filter { it.kind == RecordKind.HEART_RATE }.mapTo(HashSet()) { it.time }
+                        readAll(client, HeartRateRecord::class, range).forEach { r ->
+                            if (r.metadata.dataOrigin.packageName != context.packageName) r.samples.forEach { s ->
+                                val t = s.time.toEpochMilli()
+                                if (t in times) samples[t] = s.beatsPerMinute.toDouble()
+                            }
+                        }
+                    }
+                }
+                val entries = KairoEntries(repo.getWeights(), repo.getMeasurements(), repo.getWater(), repo.getMeals(), repo.getVitals())
+                CleanupPlanner.plan(entries, own, external, samples)
+            }
         }
-        deleteByClientId(context, settings, kClass, "$prefix-${v.id}")
+    }
+
+    /** Permanently deletes [records] from Health Connect and [entries] from Kairo. Returns how many were deleted. */
+    suspend fun deleteDuplicates(
+        context: Context,
+        repo: SanoRepository,
+        records: List<CleanupItem>,
+        entries: List<CleanupItem>,
+    ): Result<Int> = exclusively {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (records.isNotEmpty()) {
+                    val client = HealthConnectClient.getOrCreate(context)
+                    records.groupBy { it.kind }.forEach { (kind, items) ->
+                        items.mapNotNull { it.recordId }.chunked(200).forEach { client.deleteRecords(recordClass(kind), it, emptyList()) }
+                    }
+                }
+                repo.deleteEntries(entries)
+                records.size + entries.size
+            }
+        }
+    }
+
+    private fun cleanupItem(kind: RecordKind, r: Record): CleanupItem? {
+        fun item(time: Instant, value: Double, value2: Double? = null, text: String? = null) = CleanupItem(
+            kind, time.toEpochMilli(), value, value2, text, recordId = r.metadata.id, clientRecordId = r.metadata.clientRecordId,
+        )
+        return when (r) {
+            is WeightRecord -> item(r.time, r.weight.inKilograms)
+            is BodyFatRecord -> item(r.time, r.percentage.value)
+            is HydrationRecord -> item(r.endTime, r.volume.inMilliliters)
+            is NutritionRecord -> item(r.endTime, r.energy?.inKilocalories ?: 0.0, text = r.name?.trim()?.ifEmpty { null } ?: defaultMealName(fromHcMealType(r.mealType)))
+            is BloodPressureRecord -> item(r.time, r.systolic.inMillimetersOfMercury, r.diastolic.inMillimetersOfMercury)
+            is BloodGlucoseRecord -> item(r.time, r.level.inMilligramsPerDeciliter)
+            is RestingHeartRateRecord -> item(r.time, r.beatsPerMinute.toDouble())
+            is OxygenSaturationRecord -> item(r.time, r.percentage.value)
+            is BodyTemperatureRecord -> item(r.time, r.temperature.inCelsius)
+            else -> null
+        }
     }
 
     private suspend fun pushSingle(
@@ -716,7 +797,7 @@ object HealthConnectSync {
             time = t,
             zoneOffset = zoneOffset(t),
             weight = Mass.kilograms(w.kg.coerceIn(20.0, 350.0)),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-weight-${w.id}", clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
+            metadata = Metadata.manualEntry(clientRecordId = RecordKind.WEIGHT.clientRecordId(w.id, w.recordKey), clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
         )
     }
 
@@ -727,7 +808,7 @@ object HealthConnectSync {
             time = t,
             zoneOffset = zoneOffset(t),
             percentage = Percentage(pct),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-bf-${m.id}", clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
+            metadata = Metadata.manualEntry(clientRecordId = RecordKind.BODY_FAT.clientRecordId(m.id, m.recordKey), clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
         )
     }
 
@@ -741,7 +822,7 @@ object HealthConnectSync {
             endTime = end,
             endZoneOffset = offset,
             volume = Volume.milliliters(w.ml.coerceIn(1, 5000).toDouble()),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-water-${w.id}", clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
+            metadata = Metadata.manualEntry(clientRecordId = RecordKind.WATER.clientRecordId(w.id, w.recordKey), clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
         )
     }
 
@@ -757,7 +838,7 @@ object HealthConnectSync {
             mealType = toHcMealType(m.type),
             name = m.description.takeIf { it.isNotBlank() }?.take(200),
             energy = m.calories?.takeIf { it in 1..10_000 }?.let { Energy.kilocalories(it.toDouble()) },
-            metadata = Metadata.manualEntry(clientRecordId = "sano-meal-${m.id}", clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
+            metadata = Metadata.manualEntry(clientRecordId = RecordKind.MEAL.clientRecordId(m.id, m.recordKey), clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
         )
     }
 
@@ -777,7 +858,7 @@ object HealthConnectSync {
                     diastolic = Pressure.millimetersOfMercury(dia),
                     bodyPosition = BloodPressureRecord.BODY_POSITION_UNKNOWN,
                     measurementLocation = BloodPressureRecord.MEASUREMENT_LOCATION_UNKNOWN,
-                    metadata = Metadata.manualEntry(clientRecordId = "sano-bp-${v.id}", clientRecordVersion = version),
+                    metadata = Metadata.manualEntry(clientRecordId = RecordKind.BLOOD_PRESSURE.clientRecordId(v.id, v.recordKey), clientRecordVersion = version),
                 )
             }
             VitalType.GLUCOSE -> BloodGlucoseRecord(
@@ -786,26 +867,26 @@ object HealthConnectSync {
                 level = BloodGlucose.milligramsPerDeciliter(v.value.coerceIn(10.0, 900.0)),
                 specimenSource = BloodGlucoseRecord.SPECIMEN_SOURCE_CAPILLARY_BLOOD,
                 relationToMeal = toHcGlucoseRelation(v.context),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-glucose-${v.id}", clientRecordVersion = version),
+                metadata = Metadata.manualEntry(clientRecordId = RecordKind.GLUCOSE.clientRecordId(v.id, v.recordKey), clientRecordVersion = version),
             )
             VitalType.HEART_RATE -> RestingHeartRateRecord(
                 time = t,
                 zoneOffset = offset,
                 beatsPerMinute = v.value.roundToLong().coerceIn(20L, 250L),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-hr-${v.id}", clientRecordVersion = version),
+                metadata = Metadata.manualEntry(clientRecordId = RecordKind.HEART_RATE.clientRecordId(v.id, v.recordKey), clientRecordVersion = version),
             )
             VitalType.SPO2 -> OxygenSaturationRecord(
                 time = t,
                 zoneOffset = offset,
                 percentage = Percentage(v.value.coerceIn(0.0, 100.0)),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-spo2-${v.id}", clientRecordVersion = version),
+                metadata = Metadata.manualEntry(clientRecordId = RecordKind.SPO2.clientRecordId(v.id, v.recordKey), clientRecordVersion = version),
             )
             VitalType.TEMPERATURE -> BodyTemperatureRecord(
                 time = t,
                 zoneOffset = offset,
                 temperature = Temperature.celsius(v.value.coerceIn(30.0, 45.0)),
                 measurementLocation = BodyTemperatureMeasurementLocation.MEASUREMENT_LOCATION_UNKNOWN,
-                metadata = Metadata.manualEntry(clientRecordId = "sano-temp-${v.id}", clientRecordVersion = version),
+                metadata = Metadata.manualEntry(clientRecordId = RecordKind.TEMPERATURE.clientRecordId(v.id, v.recordKey), clientRecordVersion = version),
             )
             else -> null
         }

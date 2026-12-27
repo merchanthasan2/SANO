@@ -36,6 +36,9 @@ class RepositorySaveTest {
         val own = repo.saveWeight(WeightEntity(time = 2, kg = 80.0))
         assertTrue(own.id > 0)
         assertNull(own.syncSource)
+        assertTrue(own.recordKey != null)
+        assertEquals("editing keeps the key", own.recordKey, repo.saveWeight(WeightEntity(id = own.id, time = 2, kg = 81.0)).recordKey)
+        assertTrue(repo.saveWeight(WeightEntity(time = 2, kg = 80.0)).recordKey != own.recordKey)
         db.close()
     }
 
@@ -67,6 +70,8 @@ class RepositorySaveTest {
         val weight = SanoRepository(db).getWeights().single()
         assertEquals(79.2, weight.kg, 0.0)
         assertEquals(0L, weight.modifiedAt)
+        assertNull("exported under its old id already", weight.recordKey)
+        assertNull(SanoRepository(db).saveWeight(weight.copy(kg = 79.0)).recordKey)
         db.close()
     }
 }

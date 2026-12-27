@@ -182,6 +182,7 @@ fun ConnectedHealthScreen(
 
     var showDirectionDialog by remember { mutableStateOf(false) }
     var showBleDialog by remember { mutableStateOf(false) }
+    var showCleanup by remember { mutableStateOf(false) }
     var selectedBandGuide by remember { mutableStateOf<WearableBand?>(null) }
     val hasAnyGranted = neededPermissions.any { it in granted }
     val missingCount = neededPermissions.count { it !in granted }
@@ -460,6 +461,12 @@ fun ConnectedHealthScreen(
                             )
                         }
                         SettingRow(
+                            Icons.Rounded.Download,
+                            Brand.Teal,
+                            "Find duplicates",
+                            "Check for repeated records and choose what to remove",
+                        ) { showCleanup = true }
+                        SettingRow(
                             Icons.Rounded.Settings,
                             Brand.Lilac,
                             "Manage Health Connect permissions",
@@ -506,6 +513,8 @@ fun ConnectedHealthScreen(
             }
         }
     }
+
+    if (showCleanup) CleanupSheet(vm, s, onDismiss = { showCleanup = false })
 
     if (showDirectionDialog) {
         val currentIdx = when {

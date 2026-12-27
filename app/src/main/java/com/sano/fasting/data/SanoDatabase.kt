@@ -16,7 +16,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
         ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -100,7 +100,16 @@ abstract class SanoDatabase : RoomDatabase() {
             add("UPDATE `vitals` SET `context` = 'live' WHERE `type` = 'heart_rate' AND `note` LIKE 'BLE · %'")
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /** Version 6 gives entries a permanent Health Connect identity that survives a reinstall. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("meals", "weights", "measurements", "water", "vitals").forEach { table ->
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `recordKey` TEXT")
+                }
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {

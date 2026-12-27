@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
-import com.sano.fasting.security.SecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -18,13 +17,13 @@ import javax.crypto.spec.SecretKeySpec
  * Keeps report files (PDFs, photos) in app-private storage, each encrypted with AES-256-GCM under a key
  * wrapped by the Android Keystore. Files are only decrypted into the cache while being viewed or shared.
  */
-class ReportStore(private val context: Context, private val secureStore: SecureStore) {
+class ReportStore(private val context: Context, private val fileKey: () -> ByteArray) {
     data class Imported(val fileId: String, val name: String, val mime: String, val size: Long)
 
     private val dir: File get() = File(context.filesDir, "reports").apply { mkdirs() }
     private val viewDir: File get() = File(context.cacheDir, "view").apply { mkdirs() }
     private val captureDir: File get() = File(context.cacheDir, "capture").apply { mkdirs() }
-    private val key by lazy { SecretKeySpec(secureStore.fileKey(), "AES") }
+    private val key by lazy { SecretKeySpec(fileKey(), "AES") }
 
     private fun file(id: String) = File(dir, "$id.enc")
 
