@@ -419,7 +419,7 @@ fun HomeScreen(
             val latestBp = bpList.lastOrNull()
             val glucList = vitals.filter { it.type == VitalType.GLUCOSE.key }.takeLast(10)
             val latestGlucose = glucList.lastOrNull()
-            val hrList = vitals.filter { it.type == VitalType.HEART_RATE.key }.takeLast(10)
+            val hrList = vitals.filter { it.type == VitalType.HEART_RATE.key && HealthVisuals.isComparable(it) }.takeLast(10)
             val latestHr = hrList.lastOrNull()
             val wtList = weights.takeLast(10)
             val latestWeight = wtList.lastOrNull()

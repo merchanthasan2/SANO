@@ -36,6 +36,8 @@ data class HealthSyncReport(
     val exportedCount: Int = 0,
     val skippedDuplicates: Int = 0,
     val updatedHeightCm: Double? = null,
+    /** Own readings Health Connect does not accept, such as a systolic pressure above 200. */
+    val exportRejected: Int = 0,
 ) {
     val totalImported: Int get() = weightsImported + bodyFatImported + waterImported + mealsImported + vitalsImported
 
@@ -51,7 +53,8 @@ data class HealthSyncReport(
         val importedStr = if (parts.isEmpty()) "No new entries" else "Imported ${parts.joinToString(", ")}"
         val exportedStr = if (exportedCount > 0) " · pushed $exportedCount" else ""
         val skippedStr = if (skippedDuplicates > 0) " ($skippedDuplicates duplicate${s(skippedDuplicates)} skipped)" else ""
-        return "$importedStr$exportedStr$skippedStr"
+        val rejectedStr = if (exportRejected > 0) " · $exportRejected reading${s(exportRejected)} outside Health Connect's limits kept only in Kairo" else ""
+        return "$importedStr$exportedStr$skippedStr$rejectedStr"
     }
 
     private fun s(n: Int) = if (n == 1) "" else "s"

@@ -6,7 +6,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
-/** A single vital-sign reading. Blood pressure uses value = systolic, value2 = diastolic, value3 = pulse. Glucose is stored in mg/dL, temperature in °C. */
+/** A single vital-sign reading. Blood pressure uses value = systolic, value2 = diastolic, value3 = pulse. Glucose is stored in mg/dL, temperature in °C.
+ * [context] is a GlucoseContext key for glucose and a HeartRateContext key for heart rate. */
 @Serializable
 @Entity(tableName = "vitals", indices = [Index("time"), Index("type")])
 data class VitalEntity(
@@ -18,6 +19,10 @@ data class VitalEntity(
     val value3: Double? = null,
     val context: String? = null,
     val note: String? = null,
+    /** Package that wrote this entry to Health Connect; null when it was logged in Kairo. Such entries are never exported back. */
+    val syncSource: String? = null,
+    /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
+    @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
 )
 
 /** One lab marker result, optionally linked to the report it came from. */

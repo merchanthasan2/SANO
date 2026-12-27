@@ -150,7 +150,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     }
 
     val cutoff = span.days?.let { System.currentTimeMillis() - it * 86_400_000L } ?: Long.MIN_VALUE
-    val shown = list.filter { it.time >= cutoff && (ctx == null || it.context == ctx) }
+    val shown = list.filter { it.time >= cutoff && (ctx == null || it.context == ctx) && HealthVisuals.isComparable(it) }
 
     val actions = buildList {
         if (type == VitalType.HEART_RATE) {
@@ -160,7 +160,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     }
 
     DetailScaffold(type.title, onBack, actions) {
-        val last = list.lastOrNull()
+        val last = list.lastOrNull(HealthVisuals::isComparable)
         item {
             SanoCard(Modifier.fillMaxWidth().kairoEntrance(0), accent = color) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

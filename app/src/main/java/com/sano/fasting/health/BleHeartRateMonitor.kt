@@ -128,9 +128,30 @@ data class BleMonitorState(
     val sampleCount: Int = 0,
     val hrvRmssdMs: Int? = null,
     val sensorContact: Boolean? = null,
+    /** When [liveBpm] or the latest value in [avgBpm] was measured. */
+    val lastSampleAt: Long? = null,
     val batteryPct: Int? = null,
     val errorMessage: String? = null,
-)
+) {
+    /** Adds one valid reading; [bpmSum] is the total of all readings in the session including this one. */
+    internal fun withReading(packet: BleHeartRatePacket, bpmSum: Long, hrvMs: Int?, at: Long): BleMonitorState {
+        val count = sampleCount + 1
+        return copy(
+            status = BleConnectionStatus.STREAMING,
+            liveBpm = packet.bpm,
+            minBpm = minBpm?.let { minOf(it, packet.bpm) } ?: packet.bpm,
+            avgBpm = (bpmSum.toDouble() / count).roundToInt(),
+            sampleCount = count,
+            hrvRmssdMs = hrvMs ?: hrvRmssdMs,
+            sensorContact = packet.sensorContact ?: sensorContact,
+            lastSampleAt = at,
+            errorMessage = null,
+        )
+    }
+
+    /** The band is off the skin or silent: stop showing the last value as if it were current. */
+    internal fun withoutSignal(contact: Boolean? = sensorContact): BleMonitorState = copy(liveBpm = null, sensorContact = contact)
+}
 
 /**
  * Direct Android Bluetooth Low Energy monitor for standard Heart Rate Service (`0x180D`) wearables
@@ -146,6 +167,9 @@ class BleHeartRateMonitor(context: Context) {
 
         private const val SCAN_TIMEOUT_MS = 15_000L
         private const val MAX_RR_WINDOW = 30
+
+        /** Bands report about once a second; after this long without a reading the last one is out of date. */
+        private const val SIGNAL_TIMEOUT_MS = 10_000L
         private val HR_SERVICE_PARCEL_UUID = ParcelUuid(HEART_RATE_SERVICE)
         private val KNOWN_WEARABLE_NAMES = listOf(
             "whoop",
@@ -178,6 +202,7 @@ class BleHeartRateMonitor(context: Context) {
     private val rrWindow = ArrayDeque<Int>()
     private var activeScanner: BluetoothLeScanner? = null
     private var scanTimeoutJob: Job? = null
+    private var signalTimeoutJob: Job? = null
     private var activeGatt: BluetoothGatt? = null
     private var bpmSum: Long = 0L
     private var intentionalDisconnect = false
@@ -303,6 +328,7 @@ class BleHeartRateMonitor(context: Context) {
                 sampleCount = 0,
                 hrvRmssdMs = null,
                 sensorContact = null,
+                lastSampleAt = null,
                 batteryPct = null,
                 errorMessage = null,
             )
@@ -326,6 +352,7 @@ class BleHeartRateMonitor(context: Context) {
                 sampleCount = 0,
                 hrvRmssdMs = null,
                 sensorContact = null,
+                lastSampleAt = null,
                 batteryPct = null,
                 errorMessage = null,
             )
@@ -422,6 +449,8 @@ class BleHeartRateMonitor(context: Context) {
 
     private fun resetSessionStats() {
         synchronized(lock) {
+            signalTimeoutJob?.cancel()
+            signalTimeoutJob = null
             bpmSum = 0L
             rrWindow.clear()
         }
@@ -641,7 +670,12 @@ class BleHeartRateMonitor(context: Context) {
         if (bytes == null || bytes.isEmpty()) return
         when (uuid) {
             HEART_RATE_MEASUREMENT -> {
-                val packet = BleHeartRateParser.parseMeasurement(bytes) ?: return
+                val packet = BleHeartRateParser.parseMeasurement(bytes)
+                // Bands keep sending while off the wrist: flagged as no contact, or with an impossible rate such as 0.
+                if (packet == null || packet.sensorContact == false) {
+                    loseSignal(contact = if (packet?.sensorContact == false) false else _state.value.sensorContact)
+                    return
+                }
                 val (hrvMs, sumSnapshot) = synchronized(lock) {
                     packet.rrIntervalsMs.forEach { rr ->
                         if (rrWindow.size >= MAX_RR_WINDOW) rrWindow.removeFirst()
@@ -649,28 +683,26 @@ class BleHeartRateMonitor(context: Context) {
                     }
                     val hrv = BleHeartRateParser.computeRmssd(rrWindow.toList()) ?: packet.hrvRmssdMs
                     bpmSum += packet.bpm
+                    signalTimeoutJob?.cancel()
+                    signalTimeoutJob = scope.launch {
+                        delay(SIGNAL_TIMEOUT_MS)
+                        loseSignal()
+                    }
                     hrv to bpmSum
                 }
-                _state.update { cur ->
-                    val nextCount = cur.sampleCount + 1
-                    val nextMin = cur.minBpm?.let { minOf(it, packet.bpm) } ?: packet.bpm
-                    val nextAvg = (sumSnapshot.toDouble() / nextCount).roundToInt()
-                    cur.copy(
-                        status = BleConnectionStatus.STREAMING,
-                        liveBpm = packet.bpm,
-                        minBpm = nextMin,
-                        avgBpm = nextAvg,
-                        sampleCount = nextCount,
-                        hrvRmssdMs = hrvMs ?: cur.hrvRmssdMs,
-                        sensorContact = packet.sensorContact ?: cur.sensorContact,
-                        errorMessage = null,
-                    )
-                }
+                val at = System.currentTimeMillis()
+                _state.update { it.withReading(packet, sumSnapshot, hrvMs, at) }
             }
             BATTERY_LEVEL -> {
                 val pct = (bytes[0].toInt() and 0xFF).coerceIn(0, 100)
                 _state.update { it.copy(batteryPct = pct) }
             }
         }
+    }
+
+    private fun loseSignal(contact: Boolean? = _state.value.sensorContact) {
+        // Beats on either side of a gap are not consecutive, so they can't be compared for HRV.
+        synchronized(lock) { rrWindow.clear() }
+        _state.update { it.withoutSignal(contact) }
     }
 }

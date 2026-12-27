@@ -35,18 +35,23 @@ import com.sano.fasting.data.MealEntity
 import com.sano.fasting.data.MeasurementEntity
 import com.sano.fasting.data.SanoRepository
 import com.sano.fasting.data.SettingsRepository
+import com.sano.fasting.data.SyncSources
 import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.data.WaterEntity
 import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.domain.GlucoseContext
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.VitalType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.reflect.KClass
@@ -155,7 +160,29 @@ object HealthConnectSync {
         }.getOrDefault(false)
     }
 
+    /** Minimum gap between automatic syncs. */
+    const val AUTO_SYNC_INTERVAL_MS = 60_000L
+
+    /** Imports read what is stored, then add what is missing, so two at once would both add the same entries. */
+    private val importMutex = Mutex()
+
+    /** Runs [block] while no sync or file import is in progress. */
+    suspend fun <T> exclusively(block: suspend () -> T): T = importMutex.withLock { block() }
+
+    /** [automatic] syncs do nothing when another sync has just finished, for example one started at the same moment. */
     suspend fun syncNow(
+        context: Context,
+        repo: SanoRepository,
+        settings: SettingsRepository,
+        syncStore: HealthSyncStore,
+        automatic: Boolean = false,
+    ): Result<HealthSyncReport> = exclusively {
+        val sinceLast = System.currentTimeMillis() - settings.current().lastHealthSyncAt
+        if (automatic && sinceLast in 0 until AUTO_SYNC_INTERVAL_MS) Result.success(HealthSyncReport())
+        else runSync(context, repo, settings, syncStore)
+    }
+
+    private suspend fun runSync(
         context: Context,
         repo: SanoRepository,
         settings: SettingsRepository,
@@ -182,6 +209,7 @@ object HealthConnectSync {
             var skippedDuplicates = 0
             var updatedHeightCm: Double? = null
             var exportedCount = 0
+            var exportRejected = 0
 
             if (s.healthConnectImport) {
                 val importedIds = syncStore.importedIds()
@@ -199,8 +227,26 @@ object HealthConnectSync {
                 val newMeals = mutableListOf<MealEntity>()
                 val newVitals = mutableListOf<VitalEntity>()
 
-                fun isNewExternal(meta: Metadata): Boolean =
-                    meta.dataOrigin.packageName != myPkg && meta.id !in importedIds
+                // Entries from before sources were recorded; anything saved since has modifiedAt set or a source.
+                val sources = SyncSources()
+                val oldWeights = UnlabelledEntries(existingWeights.filter { it.syncSource == null && it.modifiedAt == 0L }) { it.time }
+                val oldBodyFat = UnlabelledEntries(existingMeasurements.filter { it.syncSource == null && it.modifiedAt == 0L }) { it.time }
+                val oldWater = UnlabelledEntries(existingWater.filter { it.syncSource == null && it.modifiedAt == 0L }) { it.time }
+                val oldMeals = UnlabelledEntries(existingMeals.filter { it.syncSource == null && it.modifiedAt == 0L }) { it.time }
+                val oldVitals = UnlabelledEntries(existingVitals.filter { it.syncSource == null && it.modifiedAt == 0L }) { it.time }
+
+                var obsoleteVitalIds = emptyList<Long>()
+                var heartRateDays = emptyMap<LocalDate, String>()
+
+                fun isExternal(meta: Metadata): Boolean = meta.dataOrigin.packageName != myPkg
+
+                fun isNewExternal(meta: Metadata): Boolean = isExternal(meta) && meta.id !in importedIds
+
+                fun labelVital(meta: Metadata, type: VitalType, time: Long, value: Double, value2: Double? = null) {
+                    if (!isExternal(meta)) return
+                    oldVitals.claim(time) { HealthDedupe.hasVital(listOf(it), type, time, value, value2) }
+                        ?.let { sources.vitals[it.id] = meta.dataOrigin.packageName }
+                }
 
                 fun syncedNote(meta: Metadata): String? =
                     WearableRegistry.resolvePackageLabel(meta.dataOrigin.packageName)?.let { "Synced · $it" }
@@ -208,13 +254,15 @@ object HealthConnectSync {
                 if (HealthSyncCategory.WEIGHT in categories) {
                     if (HealthPermission.getReadPermission(WeightRecord::class) in granted) {
                         readAll(client, WeightRecord::class, range).forEach { r ->
-                            if (!isNewExternal(r.metadata)) return@forEach
                             val time = r.time.toEpochMilli()
                             val kg = r.weight.inKilograms
+                            if (isExternal(r.metadata)) oldWeights.claim(time) { abs(it.kg - kg) < 0.05 }
+                                ?.let { sources.weights[it.id] = r.metadata.dataOrigin.packageName }
+                            if (!isNewExternal(r.metadata)) return@forEach
                             if (kg in 20.0..350.0) {
                                 if (HealthDedupe.hasWeight(existingWeights, time, kg)) skippedDuplicates++
                                 else {
-                                    val entity = WeightEntity(time = time, kg = kg)
+                                    val entity = WeightEntity(time = time, kg = kg, syncSource = r.metadata.dataOrigin.packageName)
                                     newWeights += entity
                                     existingWeights += entity
                                     weightsImported++
@@ -225,13 +273,15 @@ object HealthConnectSync {
                     }
                     if (HealthPermission.getReadPermission(BodyFatRecord::class) in granted) {
                         readAll(client, BodyFatRecord::class, range).forEach { r ->
-                            if (!isNewExternal(r.metadata)) return@forEach
                             val time = r.time.toEpochMilli()
                             val pct = r.percentage.value
+                            if (isExternal(r.metadata)) oldBodyFat.claim(time) { it.bodyFatPct != null && abs(it.bodyFatPct - pct) < 0.1 }
+                                ?.let { sources.measurements[it.id] = r.metadata.dataOrigin.packageName }
+                            if (!isNewExternal(r.metadata)) return@forEach
                             if (pct in 2.0..75.0) {
                                 if (HealthDedupe.hasBodyFat(existingMeasurements, time, pct)) skippedDuplicates++
                                 else {
-                                    val entity = MeasurementEntity(time = time, bodyFatPct = pct)
+                                    val entity = MeasurementEntity(time = time, bodyFatPct = pct, syncSource = r.metadata.dataOrigin.packageName)
                                     newMeasurements += entity
                                     existingMeasurements += entity
                                     bodyFatImported++
@@ -251,13 +301,15 @@ object HealthConnectSync {
 
                 if (HealthSyncCategory.WATER in categories && HealthPermission.getReadPermission(HydrationRecord::class) in granted) {
                     readAll(client, HydrationRecord::class, range).forEach { r ->
-                        if (!isNewExternal(r.metadata)) return@forEach
                         val time = r.endTime.toEpochMilli()
                         val ml = r.volume.inMilliliters.roundToInt()
+                        if (isExternal(r.metadata)) oldWater.claim(time) { it.ml == ml }
+                            ?.let { sources.water[it.id] = r.metadata.dataOrigin.packageName }
+                        if (!isNewExternal(r.metadata)) return@forEach
                         if (ml in 10..5000) {
                             if (HealthDedupe.hasWater(existingWater, time, ml)) skippedDuplicates++
                             else {
-                                val entity = WaterEntity(time = time, ml = ml)
+                                val entity = WaterEntity(time = time, ml = ml, syncSource = r.metadata.dataOrigin.packageName)
                                 newWater += entity
                                 existingWater += entity
                                 waterImported++
@@ -269,14 +321,16 @@ object HealthConnectSync {
 
                 if (HealthSyncCategory.MEALS in categories && HealthPermission.getReadPermission(NutritionRecord::class) in granted) {
                     readAll(client, NutritionRecord::class, range).forEach { r ->
-                        if (!isNewExternal(r.metadata)) return@forEach
                         val time = r.endTime.toEpochMilli()
                         val type = fromHcMealType(r.mealType)
                         val desc = r.name?.trim()?.takeIf { it.isNotEmpty() } ?: defaultMealName(type)
                         val kcal = r.energy?.inKilocalories?.roundToInt()?.takeIf { it in 1..10_000 }
+                        if (isExternal(r.metadata)) oldMeals.claim(time) { HealthDedupe.hasMeal(listOf(it), time, type, desc, kcal) }
+                            ?.let { sources.meals[it.id] = r.metadata.dataOrigin.packageName }
+                        if (!isNewExternal(r.metadata)) return@forEach
                         if (HealthDedupe.hasMeal(existingMeals, time, type, desc, kcal)) skippedDuplicates++
                         else {
-                            val entity = MealEntity(time = time, type = type, description = desc, calories = kcal)
+                            val entity = MealEntity(time = time, type = type, description = desc, calories = kcal, syncSource = r.metadata.dataOrigin.packageName)
                             newMeals += entity
                             existingMeals += entity
                             mealsImported++
@@ -287,10 +341,11 @@ object HealthConnectSync {
 
                 if (HealthSyncCategory.BLOOD_PRESSURE in categories && HealthPermission.getReadPermission(BloodPressureRecord::class) in granted) {
                     readAll(client, BloodPressureRecord::class, range).forEach { r ->
-                        if (!isNewExternal(r.metadata)) return@forEach
                         val time = r.time.toEpochMilli()
                         val sys = r.systolic.inMillimetersOfMercury
                         val dia = r.diastolic.inMillimetersOfMercury
+                        labelVital(r.metadata, VitalType.BLOOD_PRESSURE, time, sys, dia)
+                        if (!isNewExternal(r.metadata)) return@forEach
                         if (sys in 50.0..260.0 && dia in 30.0..180.0) {
                             if (HealthDedupe.hasVital(existingVitals, VitalType.BLOOD_PRESSURE, time, sys, dia)) skippedDuplicates++
                             else {
@@ -300,6 +355,7 @@ object HealthConnectSync {
                                     value = sys,
                                     value2 = dia,
                                     note = syncedNote(r.metadata),
+                                    syncSource = r.metadata.dataOrigin.packageName,
                                 )
                                 newVitals += entity
                                 existingVitals += entity
@@ -312,9 +368,10 @@ object HealthConnectSync {
 
                 if (HealthSyncCategory.GLUCOSE in categories && HealthPermission.getReadPermission(BloodGlucoseRecord::class) in granted) {
                     readAll(client, BloodGlucoseRecord::class, range).forEach { r ->
-                        if (!isNewExternal(r.metadata)) return@forEach
                         val time = r.time.toEpochMilli()
                         val mgDl = r.level.inMilligramsPerDeciliter
+                        labelVital(r.metadata, VitalType.GLUCOSE, time, mgDl)
+                        if (!isNewExternal(r.metadata)) return@forEach
                         if (mgDl in 20.0..800.0) {
                             if (HealthDedupe.hasVital(existingVitals, VitalType.GLUCOSE, time, mgDl, null)) skippedDuplicates++
                             else {
@@ -325,6 +382,7 @@ object HealthConnectSync {
                                     value = mgDl,
                                     context = ctx,
                                     note = syncedNote(r.metadata),
+                                    syncSource = r.metadata.dataOrigin.packageName,
                                 )
                                 newVitals += entity
                                 existingVitals += entity
@@ -337,14 +395,15 @@ object HealthConnectSync {
 
                 if (HealthSyncCategory.HEART_RATE in categories) {
                     val zone = ZoneId.systemDefault()
-                    val restingDays = mutableSetOf<LocalDate>()
+                    val restingTimes = mutableSetOf<Long>()
                     if (HealthPermission.getReadPermission(RestingHeartRateRecord::class) in granted) {
                         readAll(client, RestingHeartRateRecord::class, range).forEach { r ->
+                            // Kairo's own records must not count as a wearable's resting reading for the day.
+                            if (!isExternal(r.metadata)) return@forEach
                             val time = r.time.toEpochMilli()
                             val bpm = r.beatsPerMinute.toDouble()
-                            if (bpm in 25.0..220.0) {
-                                restingDays += Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-                            }
+                            if (bpm in 25.0..220.0) restingTimes += time
+                            labelVital(r.metadata, VitalType.HEART_RATE, time, bpm)
                             if (!isNewExternal(r.metadata)) return@forEach
                             if (bpm in 25.0..220.0) {
                                 if (HealthDedupe.hasVital(existingVitals, VitalType.HEART_RATE, time, bpm, null)) skippedDuplicates++
@@ -353,7 +412,9 @@ object HealthConnectSync {
                                         time = time,
                                         type = VitalType.HEART_RATE.key,
                                         value = bpm,
+                                        context = HeartRateContext.RESTING.key,
                                         note = syncedNote(r.metadata),
+                                        syncSource = r.metadata.dataOrigin.packageName,
                                     )
                                     newVitals += entity
                                     existingVitals += entity
@@ -364,9 +425,10 @@ object HealthConnectSync {
                         }
                     }
                     if (HealthPermission.getReadPermission(HeartRateRecord::class) in granted) {
+                        // Always look at the whole day: the first samples seen in a sync are rarely its lowest.
                         val samples = mutableListOf<HeartRateSyncAggregator.HrSample>()
                         readAll(client, HeartRateRecord::class, range).forEach { r ->
-                            if (!isNewExternal(r.metadata)) return@forEach
+                            if (!isExternal(r.metadata)) return@forEach
                             val pkg = r.metadata.dataOrigin.packageName
                             r.samples.forEach { s ->
                                 samples += HeartRateSyncAggregator.HrSample(
@@ -375,26 +437,42 @@ object HealthConnectSync {
                                     originPackage = pkg,
                                 )
                             }
-                            newImportedIds += r.metadata.id
                         }
-                        HeartRateSyncAggregator.aggregateDailyContinuousHr(samples, restingDays, zone).forEach { entity ->
-                            if (HealthDedupe.hasVital(existingVitals, VitalType.HEART_RATE, entity.time, entity.value, null)) {
-                                skippedDuplicates++
-                            } else {
-                                newVitals += entity
-                                existingVitals += entity
-                                vitalsImported++
-                            }
-                        }
+                        fun dayOf(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+                        val restingDays = restingTimes.mapTo(mutableSetOf(), ::dayOf)
+                        // Includes minimums the person has corrected by hand.
+                        existingVitals
+                            .filter { it.type == VitalType.HEART_RATE.key && it.syncSource != null && it.context == HeartRateContext.RESTING.key }
+                            .mapTo(restingDays) { dayOf(it.time) }
+
+                        // The first day of the range is cut off part-way, so its minimum can't be trusted.
+                        val firstWholeDay = dayOf(readStart.toEpochMilli()).plusDays(1)
+                        val known = syncStore.heartRateDays()
+                        heartRateDays = HeartRateReconciler.fingerprints(samples, restingDays, zone)
+                            .filter { (day, print) -> day >= firstWholeDay && known[day] != print }
+                        val plan = HeartRateReconciler.plan(
+                            existing = existingVitals,
+                            samples = samples,
+                            changedDays = heartRateDays.keys,
+                            restingDays = restingDays,
+                            restingTimes = restingTimes,
+                            zone = zone,
+                            nowMillis = now.toEpochMilli(),
+                        )
+                        newVitals += plan.insert
+                        existingVitals += plan.insert
+                        obsoleteVitalIds = plan.obsoleteIds
+                        vitalsImported += (plan.insert.size - plan.obsoleteIds.size).coerceAtLeast(0)
                     }
                 }
 
                 if (HealthSyncCategory.VITALS in categories) {
                     if (HealthPermission.getReadPermission(OxygenSaturationRecord::class) in granted) {
                         readAll(client, OxygenSaturationRecord::class, range).forEach { r ->
-                            if (!isNewExternal(r.metadata)) return@forEach
                             val time = r.time.toEpochMilli()
                             val pct = r.percentage.value
+                            labelVital(r.metadata, VitalType.SPO2, time, pct)
+                            if (!isNewExternal(r.metadata)) return@forEach
                             if (pct in 50.0..100.0) {
                                 if (HealthDedupe.hasVital(existingVitals, VitalType.SPO2, time, pct, null)) skippedDuplicates++
                                 else {
@@ -403,6 +481,7 @@ object HealthConnectSync {
                                         type = VitalType.SPO2.key,
                                         value = pct,
                                         note = syncedNote(r.metadata),
+                                        syncSource = r.metadata.dataOrigin.packageName,
                                     )
                                     newVitals += entity
                                     existingVitals += entity
@@ -414,9 +493,10 @@ object HealthConnectSync {
                     }
                     if (HealthPermission.getReadPermission(BodyTemperatureRecord::class) in granted) {
                         readAll(client, BodyTemperatureRecord::class, range).forEach { r ->
-                            if (!isNewExternal(r.metadata)) return@forEach
                             val time = r.time.toEpochMilli()
                             val c = r.temperature.inCelsius
+                            labelVital(r.metadata, VitalType.TEMPERATURE, time, c)
+                            if (!isNewExternal(r.metadata)) return@forEach
                             if (c in 30.0..45.0) {
                                 if (HealthDedupe.hasVital(existingVitals, VitalType.TEMPERATURE, time, c, null)) skippedDuplicates++
                                 else {
@@ -425,6 +505,7 @@ object HealthConnectSync {
                                         type = VitalType.TEMPERATURE.key,
                                         value = c,
                                         note = syncedNote(r.metadata),
+                                        syncSource = r.metadata.dataOrigin.packageName,
                                     )
                                     newVitals += entity
                                     existingVitals += entity
@@ -436,8 +517,9 @@ object HealthConnectSync {
                     }
                 }
 
-                repo.importHealthBatch(newWeights, newMeasurements, newWater, newMeals, newVitals)
+                repo.importHealthBatch(newWeights, newMeasurements, newWater, newMeals, newVitals, obsoleteVitalIds, sources)
                 syncStore.markImported(newImportedIds)
+                syncStore.saveHeartRateDays(heartRateDays)
                 if (updatedHeightCm != null) {
                     settings.update { cur -> if (cur.heightCm == null) cur.copy(heightCm = updatedHeightCm) else cur }
                 }
@@ -445,15 +527,19 @@ object HealthConnectSync {
 
             if (s.healthConnectExport) {
                 val records = mutableListOf<Record>()
-                fun syncedNote(meta: Metadata): String? =
-                    WearableRegistry.resolvePackageLabel(meta.dataOrigin.packageName)?.let { "Synced · $it" }
+                val ownVitals = repo.getVitals().filter { HealthExportRules.isOwnEntry(it.id, it.syncSource) }
+                fun addVitals(type: VitalType) = ownVitals.filter { it.type == type.key }.forEach { v ->
+                    val record = toHcVital(v)
+                    if (record != null) records += record
+                    else if (type == VitalType.BLOOD_PRESSURE && v.value2 != null) exportRejected++
+                }
 
                 if (HealthSyncCategory.WEIGHT in categories) {
                     if (HealthPermission.getWritePermission(WeightRecord::class) in granted) {
-                        repo.getWeights().filter { it.id > 0 }.forEach { records += toHcWeight(it) }
+                        repo.getWeights().filter { HealthExportRules.isOwnEntry(it.id, it.syncSource) }.forEach { records += toHcWeight(it) }
                     }
                     if (HealthPermission.getWritePermission(BodyFatRecord::class) in granted) {
-                        repo.getMeasurements().filter { it.id > 0 && it.bodyFatPct != null }.forEach { m ->
+                        repo.getMeasurements().filter { HealthExportRules.isOwnEntry(it.id, it.syncSource) && it.bodyFatPct != null }.forEach { m ->
                             toHcBodyFat(m)?.let { records += it }
                         }
                     }
@@ -465,41 +551,29 @@ object HealthConnectSync {
                                 time = t,
                                 zoneOffset = zoneOffset(t),
                                 height = Length.meters(cm / 100.0),
-                                metadata = Metadata.manualEntry(clientRecordId = "sano-height-profile", clientRecordVersion = 1L),
+                                metadata = Metadata.manualEntry(clientRecordId = "sano-height-profile", clientRecordVersion = t.toEpochMilli()),
                             )
                         }
                     }
                 }
                 if (HealthSyncCategory.WATER in categories && HealthPermission.getWritePermission(HydrationRecord::class) in granted) {
-                    repo.getWater().filter { it.id > 0 }.forEach { records += toHcHydration(it) }
+                    repo.getWater().filter { HealthExportRules.isOwnEntry(it.id, it.syncSource) }.forEach { records += toHcHydration(it) }
                 }
                 if (HealthSyncCategory.MEALS in categories && HealthPermission.getWritePermission(NutritionRecord::class) in granted) {
-                    repo.getMeals().filter { it.id > 0 }.forEach { records += toHcNutrition(it) }
+                    repo.getMeals().filter { HealthExportRules.isOwnEntry(it.id, it.syncSource) }.forEach { records += toHcNutrition(it) }
                 }
                 if (HealthSyncCategory.BLOOD_PRESSURE in categories && HealthPermission.getWritePermission(BloodPressureRecord::class) in granted) {
-                    repo.getVitals().filter { it.id > 0 && it.type == VitalType.BLOOD_PRESSURE.key }.forEach { v ->
-                        toHcVital(v)?.let { records += it }
-                    }
+                    addVitals(VitalType.BLOOD_PRESSURE)
                 }
                 if (HealthSyncCategory.GLUCOSE in categories && HealthPermission.getWritePermission(BloodGlucoseRecord::class) in granted) {
-                    repo.getVitals().filter { it.id > 0 && it.type == VitalType.GLUCOSE.key }.forEach { v ->
-                        toHcVital(v)?.let { records += it }
-                    }
+                    addVitals(VitalType.GLUCOSE)
                 }
                 if (HealthSyncCategory.HEART_RATE in categories && HealthPermission.getWritePermission(RestingHeartRateRecord::class) in granted) {
-                    repo.getVitals().filter { it.id > 0 && it.type == VitalType.HEART_RATE.key }.forEach { v ->
-                        toHcVital(v)?.let { records += it }
-                    }
+                    addVitals(VitalType.HEART_RATE)
                 }
                 if (HealthSyncCategory.VITALS in categories) {
-                    val spo2Perm = HealthPermission.getWritePermission(OxygenSaturationRecord::class) in granted
-                    val tempPerm = HealthPermission.getWritePermission(BodyTemperatureRecord::class) in granted
-                    repo.getVitals().filter { it.id > 0 }.forEach { v ->
-                        val vt = VitalType.of(v.type)
-                        if ((vt == VitalType.SPO2 && spo2Perm) || (vt == VitalType.TEMPERATURE && tempPerm)) {
-                            toHcVital(v)?.let { records += it }
-                        }
-                    }
+                    if (HealthPermission.getWritePermission(OxygenSaturationRecord::class) in granted) addVitals(VitalType.SPO2)
+                    if (HealthPermission.getWritePermission(BodyTemperatureRecord::class) in granted) addVitals(VitalType.TEMPERATURE)
                 }
                 records.chunked(200).forEach { batch ->
                     client.insertRecords(batch)
@@ -517,23 +591,29 @@ object HealthConnectSync {
                 exportedCount = exportedCount,
                 skippedDuplicates = skippedDuplicates,
                 updatedHeightCm = updatedHeightCm,
+                exportRejected = exportRejected,
             )
         }
     }
 
     suspend fun pushWeight(context: Context, settings: SettingsRepository, w: WeightEntity) =
-        pushSingle(context, settings, HealthSyncCategory.WEIGHT, WeightRecord::class) { toHcWeight(w) }
+        pushSingle(context, settings, HealthSyncCategory.WEIGHT, WeightRecord::class, w.id, w.syncSource) { toHcWeight(w) }
 
     suspend fun pushMeasurement(context: Context, settings: SettingsRepository, m: MeasurementEntity) =
-        pushSingle(context, settings, HealthSyncCategory.WEIGHT, BodyFatRecord::class) { toHcBodyFat(m) }
+        pushSingle(context, settings, HealthSyncCategory.WEIGHT, BodyFatRecord::class, m.id, m.syncSource) { toHcBodyFat(m) }
 
     suspend fun pushWater(context: Context, settings: SettingsRepository, w: WaterEntity) =
-        pushSingle(context, settings, HealthSyncCategory.WATER, HydrationRecord::class) { toHcHydration(w) }
+        pushSingle(context, settings, HealthSyncCategory.WATER, HydrationRecord::class, w.id, w.syncSource) { toHcHydration(w) }
 
     suspend fun pushMeal(context: Context, settings: SettingsRepository, m: MealEntity) =
-        pushSingle(context, settings, HealthSyncCategory.MEALS, NutritionRecord::class) { toHcNutrition(m) }
+        pushSingle(context, settings, HealthSyncCategory.MEALS, NutritionRecord::class, m.id, m.syncSource) { toHcNutrition(m) }
 
     suspend fun pushVital(context: Context, settings: SettingsRepository, v: VitalEntity) {
+        if (!HealthExportRules.acceptsVital(v)) {
+            // An edit may have made the reading unacceptable; don't leave its previous value behind.
+            if (HealthExportRules.isOwnEntry(v.id, v.syncSource)) deleteVital(context, settings, v)
+            return
+        }
         val (cat, kClass) = when (VitalType.of(v.type)) {
             VitalType.BLOOD_PRESSURE -> HealthSyncCategory.BLOOD_PRESSURE to BloodPressureRecord::class
             VitalType.GLUCOSE -> HealthSyncCategory.GLUCOSE to BloodGlucoseRecord::class
@@ -542,7 +622,7 @@ object HealthConnectSync {
             VitalType.TEMPERATURE -> HealthSyncCategory.VITALS to BodyTemperatureRecord::class
             else -> return
         }
-        pushSingle(context, settings, cat, kClass) { toHcVital(v) }
+        pushSingle(context, settings, cat, kClass, v.id, v.syncSource) { toHcVital(v) }
     }
 
     suspend fun deleteWeight(context: Context, settings: SettingsRepository, id: Long) =
@@ -574,9 +654,12 @@ object HealthConnectSync {
         settings: SettingsRepository,
         category: HealthSyncCategory,
         kClass: KClass<out Record>,
+        id: Long,
+        syncSource: String?,
         build: () -> Record?,
     ) = withContext(Dispatchers.IO) {
         runCatching {
+            if (!HealthExportRules.isOwnEntry(id, syncSource)) return@runCatching
             val s = settings.current()
             if (!s.healthConnectEnabled || !s.healthConnectAutoSync || !s.healthConnectExport) return@runCatching
             if (category !in HealthSyncCategory.fromKeys(s.healthConnectTypes)) return@runCatching
@@ -633,7 +716,7 @@ object HealthConnectSync {
             time = t,
             zoneOffset = zoneOffset(t),
             weight = Mass.kilograms(w.kg.coerceIn(20.0, 350.0)),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-weight-${w.id}", clientRecordVersion = 1L),
+            metadata = Metadata.manualEntry(clientRecordId = "sano-weight-${w.id}", clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
         )
     }
 
@@ -644,7 +727,7 @@ object HealthConnectSync {
             time = t,
             zoneOffset = zoneOffset(t),
             percentage = Percentage(pct),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-bf-${m.id}", clientRecordVersion = 1L),
+            metadata = Metadata.manualEntry(clientRecordId = "sano-bf-${m.id}", clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
         )
     }
 
@@ -658,7 +741,7 @@ object HealthConnectSync {
             endTime = end,
             endZoneOffset = offset,
             volume = Volume.milliliters(w.ml.coerceIn(1, 5000).toDouble()),
-            metadata = Metadata.manualEntry(clientRecordId = "sano-water-${w.id}", clientRecordVersion = 1L),
+            metadata = Metadata.manualEntry(clientRecordId = "sano-water-${w.id}", clientRecordVersion = HealthExportRules.recordVersion(w.modifiedAt)),
         )
     }
 
@@ -674,11 +757,14 @@ object HealthConnectSync {
             mealType = toHcMealType(m.type),
             name = m.description.takeIf { it.isNotBlank() }?.take(200),
             energy = m.calories?.takeIf { it in 1..10_000 }?.let { Energy.kilocalories(it.toDouble()) },
-            metadata = Metadata.manualEntry(clientRecordId = "sano-meal-${m.id}", clientRecordVersion = 1L),
+            metadata = Metadata.manualEntry(clientRecordId = "sano-meal-${m.id}", clientRecordVersion = HealthExportRules.recordVersion(m.modifiedAt)),
         )
     }
 
+    /** Null when Health Connect has no fitting record for the reading; see [HealthExportRules.acceptsVital]. */
     private fun toHcVital(v: VitalEntity): Record? {
+        if (!HealthExportRules.acceptsVital(v)) return null
+        val version = HealthExportRules.recordVersion(v.modifiedAt)
         val t = Instant.ofEpochMilli(v.time)
         val offset = zoneOffset(t)
         return when (VitalType.of(v.type)) {
@@ -687,11 +773,11 @@ object HealthConnectSync {
                 BloodPressureRecord(
                     time = t,
                     zoneOffset = offset,
-                    systolic = Pressure.millimetersOfMercury(v.value.coerceIn(40.0, 300.0)),
-                    diastolic = Pressure.millimetersOfMercury(dia.coerceIn(20.0, 200.0)),
+                    systolic = Pressure.millimetersOfMercury(v.value),
+                    diastolic = Pressure.millimetersOfMercury(dia),
                     bodyPosition = BloodPressureRecord.BODY_POSITION_UNKNOWN,
                     measurementLocation = BloodPressureRecord.MEASUREMENT_LOCATION_UNKNOWN,
-                    metadata = Metadata.manualEntry(clientRecordId = "sano-bp-${v.id}", clientRecordVersion = 1L),
+                    metadata = Metadata.manualEntry(clientRecordId = "sano-bp-${v.id}", clientRecordVersion = version),
                 )
             }
             VitalType.GLUCOSE -> BloodGlucoseRecord(
@@ -700,26 +786,26 @@ object HealthConnectSync {
                 level = BloodGlucose.milligramsPerDeciliter(v.value.coerceIn(10.0, 900.0)),
                 specimenSource = BloodGlucoseRecord.SPECIMEN_SOURCE_CAPILLARY_BLOOD,
                 relationToMeal = toHcGlucoseRelation(v.context),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-glucose-${v.id}", clientRecordVersion = 1L),
+                metadata = Metadata.manualEntry(clientRecordId = "sano-glucose-${v.id}", clientRecordVersion = version),
             )
             VitalType.HEART_RATE -> RestingHeartRateRecord(
                 time = t,
                 zoneOffset = offset,
                 beatsPerMinute = v.value.roundToLong().coerceIn(20L, 250L),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-hr-${v.id}", clientRecordVersion = 1L),
+                metadata = Metadata.manualEntry(clientRecordId = "sano-hr-${v.id}", clientRecordVersion = version),
             )
             VitalType.SPO2 -> OxygenSaturationRecord(
                 time = t,
                 zoneOffset = offset,
                 percentage = Percentage(v.value.coerceIn(0.0, 100.0)),
-                metadata = Metadata.manualEntry(clientRecordId = "sano-spo2-${v.id}", clientRecordVersion = 1L),
+                metadata = Metadata.manualEntry(clientRecordId = "sano-spo2-${v.id}", clientRecordVersion = version),
             )
             VitalType.TEMPERATURE -> BodyTemperatureRecord(
                 time = t,
                 zoneOffset = offset,
                 temperature = Temperature.celsius(v.value.coerceIn(30.0, 45.0)),
                 measurementLocation = BodyTemperatureMeasurementLocation.MEASUREMENT_LOCATION_UNKNOWN,
-                metadata = Metadata.manualEntry(clientRecordId = "sano-temp-${v.id}", clientRecordVersion = 1L),
+                metadata = Metadata.manualEntry(clientRecordId = "sano-temp-${v.id}", clientRecordVersion = version),
             )
             else -> null
         }

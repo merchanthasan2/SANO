@@ -16,7 +16,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
         ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -81,6 +81,25 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 5 records where synced entries came from and when entries were last edited. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_4_5_SQL.forEach(db::execSQL)
+            }
+        }
+
+        internal val MIGRATION_4_5_SQL: List<String> = buildList {
+            listOf("meals", "weights", "measurements", "water", "vitals").forEach { table ->
+                add("ALTER TABLE `$table` ADD COLUMN `syncSource` TEXT")
+                add("ALTER TABLE `$table` ADD COLUMN `modifiedAt` INTEGER NOT NULL DEFAULT 0")
+            }
+            // Earlier versions only marked synced vitals in the note.
+            add("UPDATE `vitals` SET `syncSource` = 'health_connect' WHERE `note` LIKE 'Synced · %'")
+            add("UPDATE `vitals` SET `syncSource` = 'health_connect', `context` = 'resting_min' WHERE `type` = 'heart_rate' AND `note` LIKE 'Resting min (%'")
+            add("UPDATE `vitals` SET `syncSource` = 'health_connect', `context` = 'latest' WHERE `type` = 'heart_rate' AND `note` LIKE 'Latest · %'")
+            add("UPDATE `vitals` SET `context` = 'live' WHERE `type` = 'heart_rate' AND `note` LIKE 'BLE · %'")
+        }
+
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {
             System.loadLibrary("sqlcipher")
@@ -92,7 +111,7 @@ abstract class SanoDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(context, SanoDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
         }
     }

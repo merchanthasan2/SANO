@@ -157,7 +157,7 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openSettings: () -> Unit)
             val latestBp = bpList.lastOrNull()
             val glList = vitals.filter { it.type == VitalType.GLUCOSE.key }.takeLast(10)
             val latestGl = glList.lastOrNull()
-            val hrList = vitals.filter { it.type == VitalType.HEART_RATE.key }.takeLast(10)
+            val hrList = vitals.filter { it.type == VitalType.HEART_RATE.key && HealthVisuals.isComparable(it) }.takeLast(10)
             val latestHr = hrList.lastOrNull()
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

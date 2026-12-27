@@ -143,6 +143,12 @@ object SamsungHealthImporter {
         data: SamsungParsedData,
         repo: SanoRepository,
         settings: SettingsRepository,
+    ): Result<HealthSyncReport> = HealthConnectSync.exclusively { commitImport(data, repo, settings) }
+
+    private suspend fun commitImport(
+        data: SamsungParsedData,
+        repo: SanoRepository,
+        settings: SettingsRepository,
     ): Result<HealthSyncReport> = withContext(Dispatchers.IO) {
         runCatching {
             val existingWeights = repo.getWeights().toMutableList()

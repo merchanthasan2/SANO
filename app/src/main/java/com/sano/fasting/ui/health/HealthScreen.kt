@@ -256,7 +256,7 @@ fun HealthScreen(
                     shownVitals.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEachIndexed { idx, t ->
-                                val list = vitals.filter { it.type == t.key }.takeLast(10)
+                                val list = vitals.filter { it.type == t.key && HealthVisuals.isComparable(it) }.takeLast(10)
                                 val last = list.lastOrNull()
                                 val tint = HealthVisuals.vitalColor(t)
                                 VitalSparkCard(

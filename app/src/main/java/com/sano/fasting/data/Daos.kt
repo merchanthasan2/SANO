@@ -44,6 +44,8 @@ interface MealDao {
     @Upsert suspend fun upsert(meal: MealEntity): Long
     @Insert suspend fun insertAll(items: List<MealEntity>)
     @Delete suspend fun delete(meal: MealEntity)
+    @Query("SELECT * FROM meals WHERE id = :id") suspend fun get(id: Long): MealEntity?
+    @Query("UPDATE meals SET syncSource = :source WHERE id = :id") suspend fun setSyncSource(id: Long, source: String)
     @Query("DELETE FROM meals") suspend fun deleteAll()
 }
 
@@ -61,6 +63,8 @@ interface WeightDao {
     @Upsert suspend fun upsert(item: WeightEntity): Long
     @Insert suspend fun insertAll(items: List<WeightEntity>)
     @Delete suspend fun delete(item: WeightEntity)
+    @Query("SELECT * FROM weights WHERE id = :id") suspend fun get(id: Long): WeightEntity?
+    @Query("UPDATE weights SET syncSource = :source WHERE id = :id") suspend fun setSyncSource(id: Long, source: String)
     @Query("DELETE FROM weights") suspend fun deleteAll()
 }
 
@@ -75,6 +79,8 @@ interface MeasurementDao {
     @Upsert suspend fun upsert(item: MeasurementEntity): Long
     @Insert suspend fun insertAll(items: List<MeasurementEntity>)
     @Delete suspend fun delete(item: MeasurementEntity)
+    @Query("SELECT * FROM measurements WHERE id = :id") suspend fun get(id: Long): MeasurementEntity?
+    @Query("UPDATE measurements SET syncSource = :source WHERE id = :id") suspend fun setSyncSource(id: Long, source: String)
     @Query("DELETE FROM measurements") suspend fun deleteAll()
 }
 
@@ -98,5 +104,6 @@ interface WaterDao {
     @Insert suspend fun insert(item: WaterEntity): Long
     @Insert suspend fun insertAll(items: List<WaterEntity>)
     @Delete suspend fun delete(item: WaterEntity)
+    @Query("UPDATE water SET syncSource = :source WHERE id = :id") suspend fun setSyncSource(id: Long, source: String)
     @Query("DELETE FROM water") suspend fun deleteAll()
 }

@@ -26,6 +26,7 @@ import com.sano.fasting.domain.HealthArea
 import com.sano.fasting.domain.HealthProfile
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.VitalType
 import com.sano.fasting.data.CycleEntryEntity
 import com.sano.fasting.data.LabResultEntity
@@ -171,9 +172,8 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Meals / water ----
     fun saveMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveMeal(m)
-        val id = if (m.id > 0L) m.id else saved
         toast("Meal saved")
-        HealthConnectSync.pushMeal(c.appContextForUi, c.settings, m.copy(id = id))
+        HealthConnectSync.pushMeal(c.appContextForUi, c.settings, saved)
     }
     fun deleteMeal(m: MealEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteMeal(m); toast("Meal deleted")
@@ -185,10 +185,9 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Body ----
     fun saveWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveWeight(w)
-        val id = if (w.id > 0L) w.id else saved
         c.settings.update { s -> if (s.startWeightKg == null) s.copy(startWeightKg = w.kg) else s }
         toast("Weight saved")
-        HealthConnectSync.pushWeight(c.appContextForUi, c.settings, w.copy(id = id))
+        HealthConnectSync.pushWeight(c.appContextForUi, c.settings, saved)
     }
     fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteWeight(w); toast("Entry deleted")
@@ -196,9 +195,8 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     }
     fun saveMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveMeasurement(m)
-        val id = if (m.id > 0L) m.id else saved
         toast("Measurements saved")
-        HealthConnectSync.pushMeasurement(c.appContextForUi, c.settings, m.copy(id = id))
+        HealthConnectSync.pushMeasurement(c.appContextForUi, c.settings, saved)
     }
     fun deleteMeasurement(m: MeasurementEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteMeasurement(m); toast("Entry deleted")
@@ -208,9 +206,8 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     // ---- Health ----
     fun saveVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveVital(v)
-        val id = if (v.id > 0L) v.id else saved
         toast("Reading saved")
-        HealthConnectSync.pushVital(c.appContextForUi, c.settings, v.copy(id = id))
+        HealthConnectSync.pushVital(c.appContextForUi, c.settings, saved)
     }
     fun deleteVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteVital(v); toast("Reading deleted")
@@ -388,7 +385,12 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
 
     fun saveBleHeartRate(useAverage: Boolean = false) {
         val st = bleState.value
-        val bpm = (if (useAverage) st.avgBpm else st.liveBpm) ?: st.liveBpm ?: st.avgBpm ?: return
+        val bpm = if (useAverage) st.avgBpm else st.liveBpm
+        val measuredAt = st.lastSampleAt
+        if (bpm == null || measuredAt == null) {
+            toast("No heart rate signal right now")
+            return
+        }
         val band = st.connectedName?.takeIf { it.isNotBlank() } ?: "Bluetooth band"
         val note = buildList {
             add("BLE · $band")
@@ -396,20 +398,20 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         }.joinToString(" · ")
         saveVital(
             VitalEntity(
-                time = System.currentTimeMillis(),
+                time = measuredAt,
                 type = VitalType.HEART_RATE.key,
                 value = bpm.toDouble(),
+                context = HeartRateContext.LIVE.key,
                 note = note,
             )
         )
     }
 
     fun syncHealthConnectNow(silent: Boolean = false) {
-        if (_healthSyncing.value) return
+        if (!_healthSyncing.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch(Dispatchers.IO) {
-            _healthSyncing.value = true
             try {
-                HealthConnectSync.syncNow(c.appContextForUi, repo, c.settings, c.healthSyncStore)
+                HealthConnectSync.syncNow(c.appContextForUi, repo, c.settings, c.healthSyncStore, automatic = silent)
                     .onSuccess { report ->
                         _lastSyncReport.value = report
                         if (!silent) toast(report.summaryText())
@@ -426,7 +428,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun autoSyncOnResumeIfNeeded() {
         val s = settings.value ?: return
         if (!s.healthConnectEnabled || !s.healthConnectAutoSync) return
-        if (System.currentTimeMillis() - s.lastHealthSyncAt < 60_000L) return
+        if (System.currentTimeMillis() - s.lastHealthSyncAt < HealthConnectSync.AUTO_SYNC_INTERVAL_MS) return
         syncHealthConnectNow(silent = true)
     }
 

@@ -60,6 +60,7 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.GlucoseContext
 import com.sano.fasting.domain.GlucoseUnit
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.LabMarker
@@ -152,7 +153,11 @@ fun VitalSheet(
         id = initial?.id ?: 0, time = time, type = type.key, value = stored,
         value2 = if (type == VitalType.BLOOD_PRESSURE) b else null,
         value3 = if (type == VitalType.BLOOD_PRESSURE) parseDecimal(pulse)?.takeIf { it in 20.0..250.0 } else null,
-        context = if (type == VitalType.GLUCOSE) context.key else null,
+        context = when (type) {
+            VitalType.GLUCOSE -> context.key
+            VitalType.HEART_RATE -> HeartRateContext.afterEdit(initial?.context).key
+            else -> null
+        },
         note = note.trim().ifEmpty { null },
     ) else null
 

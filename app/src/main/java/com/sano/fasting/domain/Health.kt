@@ -45,6 +45,29 @@ enum class GlucoseContext(val key: String, val label: String) {
     }
 }
 
+/** How a heart rate reading was taken. Entries without a context were logged by hand as resting readings. */
+enum class HeartRateContext(val key: String, val label: String) {
+    RESTING("resting", "Resting"),
+    /** Lowest continuous sample of the day; recalculated as more samples sync. */
+    RESTING_MIN("resting_min", "Resting · day's lowest"),
+    /** Most recent continuous sample; may be from exercise. */
+    LATEST("latest", "Latest · not resting"),
+    /** Read from a Bluetooth band; may be from exercise. */
+    LIVE("live", "Live · not resting");
+
+    companion object {
+        fun of(key: String?): HeartRateContext? = entries.firstOrNull { it.key == key }
+        fun isResting(key: String?): Boolean = of(key).let { it != LATEST && it != LIVE }
+        fun isDerived(key: String?): Boolean = of(key).let { it == RESTING_MIN || it == LATEST }
+
+        /** An edited reading belongs to the person, so later syncs must not recalculate it. */
+        fun afterEdit(key: String?): HeartRateContext = when (of(key)) {
+            LATEST, LIVE -> LIVE
+            else -> RESTING
+        }
+    }
+}
+
 enum class LabGroup(val title: String) {
     DIABETES("Diabetes"),
     THYROID("Thyroid"),

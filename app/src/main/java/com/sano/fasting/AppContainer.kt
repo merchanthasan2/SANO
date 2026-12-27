@@ -74,7 +74,7 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) {
             val s = settings.current()
             if (s.healthConnectEnabled && s.healthConnectAutoSync) {
-                com.sano.fasting.health.HealthConnectSync.syncNow(appContext, repository, settings, healthSyncStore)
+                com.sano.fasting.health.HealthConnectSync.syncNow(appContext, repository, settings, healthSyncStore, automatic = true)
             }
         }
     }
@@ -126,11 +126,9 @@ class FastingController(
     suspend fun addWater(ml: Int? = null) {
         val amount = ml ?: settings.current().glassSizeMl
         val now = System.currentTimeMillis()
-        val id = repository.addWater(amount, now)
+        val saved = repository.addWater(amount, now)
         refreshWidget()
-        com.sano.fasting.health.HealthConnectSync.pushWater(
-            context, settings, com.sano.fasting.data.WaterEntity(id = id, time = now, ml = amount),
-        )
+        com.sano.fasting.health.HealthConnectSync.pushWater(context, settings, saved)
     }
 
     suspend fun undoWater() {

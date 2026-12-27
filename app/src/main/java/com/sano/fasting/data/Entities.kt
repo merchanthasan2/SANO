@@ -1,5 +1,6 @@
 package com.sano.fasting.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -33,6 +34,10 @@ data class MealEntity(
     /** 1 = nourishing, 2 = balanced, 3 = indulgent */
     val quality: Int? = null,
     val note: String? = null,
+    /** Package that wrote this entry to Health Connect; null when it was logged in Kairo. Such entries are never exported back. */
+    val syncSource: String? = null,
+    /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
+    @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
 )
 
 @Serializable
@@ -42,6 +47,10 @@ data class WeightEntity(
     val time: Long,
     val kg: Double,
     val note: String? = null,
+    /** Package that wrote this entry to Health Connect; null when it was logged in Kairo. Such entries are never exported back. */
+    val syncSource: String? = null,
+    /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
+    @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
 )
 
 @Serializable
@@ -56,6 +65,10 @@ data class MeasurementEntity(
     val thighCm: Double? = null,
     val neckCm: Double? = null,
     val bodyFatPct: Double? = null,
+    /** Package that wrote this entry to Health Connect; null when it was logged in Kairo. Such entries are never exported back. */
+    val syncSource: String? = null,
+    /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
+    @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
 )
 
 @Serializable
@@ -64,4 +77,8 @@ data class WaterEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val time: Long,
     val ml: Int,
+    /** Package that wrote this entry to Health Connect; null when it was logged in Kairo. Such entries are never exported back. */
+    val syncSource: String? = null,
+    /** Last time the entry was saved in Kairo; used as the Health Connect record version so edits win. */
+    @ColumnInfo(defaultValue = "0") val modifiedAt: Long = 0L,
 )

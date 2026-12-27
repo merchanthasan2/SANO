@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.VitalType
 import java.time.Instant
 import java.time.LocalDate
@@ -254,7 +255,9 @@ object HeartRateSyncAggregator {
                     time = dayMin.timeMillis,
                     type = VitalType.HEART_RATE.key,
                     value = dayMin.bpm,
+                    context = HeartRateContext.RESTING_MIN.key,
                     note = minNote,
+                    syncSource = dayMin.originPackage ?: LEGACY_SYNC_SOURCE,
                 )
             }
 
@@ -271,7 +274,9 @@ object HeartRateSyncAggregator {
                     time = latest.timeMillis,
                     type = VitalType.HEART_RATE.key,
                     value = latest.bpm,
+                    context = HeartRateContext.LATEST.key,
                     note = "Latest · $latestLabel",
+                    syncSource = latest.originPackage ?: LEGACY_SYNC_SOURCE,
                 )
             }
         }

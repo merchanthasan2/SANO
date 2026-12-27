@@ -33,6 +33,7 @@ import com.sano.fasting.data.VitalEntity
 import com.sano.fasting.domain.Assessment
 import com.sano.fasting.domain.GlucoseContext
 import com.sano.fasting.domain.GlucoseUnit
+import com.sano.fasting.domain.HeartRateContext
 import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.LabGroup
 import com.sano.fasting.domain.Level
@@ -142,6 +143,9 @@ object HealthVisuals {
         else -> Icons.Rounded.Description
     }
 
+    /** Whether a reading belongs in averages, trends and "latest" tiles: every vital except non-resting heart rate. */
+    fun isComparable(v: VitalEntity): Boolean = v.type != VitalType.HEART_RATE.key || HeartRateContext.isResting(v.context)
+
     /** Main display value of a reading, without unit. */
     fun value(v: VitalEntity, units: UnitSystem, gu: GlucoseUnit): String = when (VitalType.of(v.type)) {
         VitalType.BLOOD_PRESSURE -> "${v.value.toInt()}/${v.value2?.toInt() ?: "–"}"
@@ -164,7 +168,8 @@ object HealthVisuals {
     fun assess(v: VitalEntity): Assessment? = when (VitalType.of(v.type)) {
         VitalType.BLOOD_PRESSURE -> v.value2?.let { Health.bloodPressure(v.value, it) }
         VitalType.GLUCOSE -> Health.glucose(v.value, GlucoseContext.of(v.context))
-        VitalType.HEART_RATE -> Health.heartRate(v.value)
+        // The ranges are for resting heart rate only.
+        VitalType.HEART_RATE -> if (HeartRateContext.isResting(v.context)) Health.heartRate(v.value) else null
         VitalType.SPO2 -> Health.spo2(v.value)
         VitalType.KETONES -> Health.ketones(v.value)
         VitalType.TEMPERATURE -> Health.temperature(v.value)
@@ -174,6 +179,7 @@ object HealthVisuals {
     fun subtitle(v: VitalEntity): String? = when (VitalType.of(v.type)) {
         VitalType.BLOOD_PRESSURE -> v.value3?.let { "Pulse ${it.toInt()} bpm" }
         VitalType.GLUCOSE -> GlucoseContext.of(v.context).label
+        VitalType.HEART_RATE -> HeartRateContext.of(v.context)?.label
         else -> null
     }
 

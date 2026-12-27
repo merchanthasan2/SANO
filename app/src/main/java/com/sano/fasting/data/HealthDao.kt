@@ -15,6 +15,9 @@ interface HealthDao {
     @Upsert suspend fun upsertVital(item: VitalEntity): Long
     @Insert suspend fun insertVitals(items: List<VitalEntity>)
     @Delete suspend fun deleteVital(item: VitalEntity)
+    @Query("SELECT * FROM vitals WHERE id = :id") suspend fun getVital(id: Long): VitalEntity?
+    @Query("DELETE FROM vitals WHERE id = :id") suspend fun deleteVitalById(id: Long)
+    @Query("UPDATE vitals SET syncSource = :source WHERE id = :id") suspend fun setVitalSyncSource(id: Long, source: String)
     @Query("DELETE FROM vitals") suspend fun deleteAllVitals()
 
     // Lab results
