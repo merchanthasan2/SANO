@@ -68,9 +68,10 @@ Done:
 - `PdfText` reads the text of a PDF on the phone, including password-protected files.
 - `LabReport` finds the results, converts units, keeps the lab's own ranges, and marks unclear results with a `Doubt`.
 - `LabCatalog` has 33 more tests, shown only when there is a result.
+- The report form now reads imported text PDFs locally, fills clear catalog results into editable fields, and explains uncertain readings and PDF read outcomes. `compileDebugKotlin` and `assembleRelease` passed on 2026-12-29 with Temurin JDK 17 and the installed Android SDK. The local release APK is version 1.0.27.4, code 29, at `app/build/outputs/apk/release/app-release.apk`; publication to GitHub is pending. No tests were run.
 
 To do:
-- Show it in the app: fill in the clear results after a PDF is added, and ask about the unclear ones.
+- Review the parsed date and lab metadata handling, and make unclear readings easier to resolve directly from the review UI.
 - Turn the report form from a slide-up sheet into a full page that saves an encrypted draft while typing. Today, sliding the sheet away loses everything.
 - Stop an accidental swipe from closing the other entry sheets (`SheetScaffold` in `JournalSheets.kt`).
 - Photos and scanned PDFs have no text to read. That needs on-device text recognition; check first that the chosen library sends nothing out.

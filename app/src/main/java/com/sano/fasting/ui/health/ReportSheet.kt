@@ -51,13 +51,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.sano.fasting.data.LabResultEntity
 import com.sano.fasting.data.ReportEntity
 import com.sano.fasting.data.ReportFileEntity
 import com.sano.fasting.domain.Health
+import com.sano.fasting.domain.Doubt
+import com.sano.fasting.domain.LabReport
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
+import com.sano.fasting.domain.ReadResult
 import com.sano.fasting.domain.ReportCategories
+import com.sano.fasting.health.PdfText
 import com.sano.fasting.ui.SanoViewModel
 import com.sano.fasting.ui.components.DateTimePickerDialog
 import com.sano.fasting.ui.components.DecimalField
@@ -66,6 +71,8 @@ import com.sano.fasting.ui.components.parseDecimal
 import com.sano.fasting.ui.journal.SheetScaffold
 import com.sano.fasting.ui.journal.TimeButton
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private data class Draft(val fileId: String, val name: String, val mime: String, val size: Long, val isNew: Boolean)
@@ -91,6 +98,7 @@ fun ReportSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title ?: if (checkup) ReportCategories.CHECKUP else "") }
     var category by remember { mutableStateOf(initial?.category ?: if (checkup) ReportCategories.CHECKUP else "Blood test") }
     var provider by remember { mutableStateOf(initial?.provider ?: "") }
@@ -100,6 +108,9 @@ fun ReportSheet(
     val files = remember { mutableStateListOf<Draft>().apply { addAll(initialFiles.map { Draft(it.fileId, it.name, it.mime, it.size, false) }) } }
     val removed = remember { mutableStateListOf<String>() }
     var importing by remember { mutableStateOf(0) }
+    var parsedCount by remember { mutableLongStateOf(0L) }
+    var parseMessage by remember { mutableStateOf<String?>(null) }
+    var uncertainResults by remember { mutableStateOf(emptyList<ReadResult>()) }
     var saved by remember { mutableStateOf(false) }
 
     val catalogResults = initialResults.filter { LabCatalog.of(it.marker) != null }
@@ -127,7 +138,36 @@ fun ReportSheet(
             importing++
             scope.launch {
                 vm.importAttachment(uri)
-                    .onSuccess { files.add(Draft(it.fileId, it.name, it.mime, it.size, true)) }
+                    .onSuccess { imported ->
+                        files.add(Draft(imported.fileId, imported.name, imported.mime, imported.size, true))
+                        if (imported.mime == "application/pdf") runCatching {
+                            val outcome = withContext(Dispatchers.IO) {
+                                PdfText(context).read(vm.reportStore.read(imported.fileId))
+                            }
+                            when (outcome) {
+                                is PdfText.Outcome.Text -> {
+                                    val parsed = LabReport.read(outcome.pages)
+                                    val knownResults = parsed.results.filter { it.marker != null }
+                                    if (knownResults.isNotEmpty()) showResults = true
+                                    knownResults.forEach { result ->
+                                        val key = result.marker!!
+                                        if (values[key].isNullOrBlank()) {
+                                            if (result.doubt == null) {
+                                                values[key] = plainNumber(result.value)
+                                                parsedCount++
+                                            }
+                                        }
+                                        LabCatalog.of(key)?.group?.let { expanded[it] = true }
+                                    }
+                                    uncertainResults = (uncertainResults + parsed.results.filter { it.marker != null && it.doubt != null }).distinctBy { it.marker }
+                                    parseMessage = if (knownResults.isEmpty()) "No supported lab results were found. You can enter values below." else null
+                                }
+                                PdfText.Outcome.Scanned -> parseMessage = "This PDF looks like a scan. Add values manually; photo text recognition is not available yet."
+                                PdfText.Outcome.NeedsPassword -> parseMessage = "This PDF needs a password before its results can be read."
+                                PdfText.Outcome.Unreadable -> parseMessage = "Could not read text from this PDF. You can still enter results manually."
+                            }
+                        }.onFailure { vm.toast(it.message ?: "Could not read PDF results") }
+                    }
                     .onFailure { vm.toast(it.message ?: "Could not add the file") }
                 importing--
             }
@@ -180,6 +220,28 @@ fun ReportSheet(
         }
         if (importing > 0) Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Encrypting…")
+        }
+        if (parsedCount > 0) {
+            Text("Found $parsedCount clear ${if (parsedCount == 1L) "result" else "results"}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Review the values below before saving. They stay editable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        parseMessage?.let { message ->
+            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        uncertainResults.forEach { result ->
+            val reason = when (result.doubt) {
+                Doubt.DIFFERENT_VALUES -> "The PDF shows more than one value. Enter the one you want to track."
+                Doubt.NO_UNIT -> "No unit was found. Check the value against the PDF."
+                Doubt.UNKNOWN_UNIT -> "The unit could not be converted. Check the value and unit."
+                Doubt.NOT_EXACT -> "The PDF uses an approximate value. Check it before entering."
+                Doubt.UNUSUAL -> "This value looks unusual. Check it against the PDF."
+                null -> "Check this value against the PDF."
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp)) {
+                Text("Please check: ${result.name}", style = MaterialTheme.typography.titleSmall)
+                Text("PDF reading: ${result.printed ?: "${plainNumber(result.value)} ${result.unit}"}", style = MaterialTheme.typography.bodyMedium)
+                Text(reason, style = MaterialTheme.typography.bodySmall)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTonalButton(onClick = {
