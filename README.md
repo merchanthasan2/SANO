@@ -61,7 +61,7 @@ Requires Android 8.0 (API 26) or newer.
 - Calendar with goal / partial days and meal markers
 - Daily fasting hours (last 7 days) and 12-week averages
 - Average and longest fast, goal success rate, current and best streak, mood breakdown
-- 15 achievements (streaks, totals, 18 h / 24 h fasts, weight milestones, hydration)
+- Achievements, shown once reached (streaks, totals, 18 h / 24 h fasts, weight milestones, hydration)
 
 **Notifications**
 - Live lock-screen countdown while fasting, with an "End fast" button
@@ -93,13 +93,15 @@ Requires Android 8.0 (API 26) or newer.
 **Extras**
 - Home-screen widget with progress ring and a start/end button
 - App shortcuts (long-press the icon): start/end fast, log weight, log meal, add water
-- Light, dark and system themes, plus optional Material You wallpaper colours
+- Light, dark and system themes
 - Metric and imperial units
 
 *VitaSync is not a medical device. Reference ranges are typical adult ranges and vary by lab, age, sex and condition.
 Always discuss results and medicines with your doctor.*
 
 ## Building
+
+To open the project in an IDE, and for what is left to do, see [docs/HANDOVER.md](docs/HANDOVER.md).
 
 The GitHub Actions workflow (`.github/workflows/android.yml`) builds and publishes a release on every push to `main`.
 

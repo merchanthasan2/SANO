@@ -117,6 +117,8 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.documentfile)
+    // Reads the text of lab reports on the phone.
+    implementation(libs.pdfbox.android)
     implementation(libs.health.connect)
 
     debugImplementation(libs.compose.ui.tooling)

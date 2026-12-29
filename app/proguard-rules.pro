@@ -16,3 +16,8 @@
 
 # Glance callbacks are instantiated reflectively
 -keep class * extends androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
+# PDFBox finds fonts, filters and security handlers by class name
+-keep class com.tom_roush.** { *; }
+-dontwarn com.gemalto.jp2.**
+-dontwarn org.bouncycastle.**

@@ -93,6 +93,8 @@ data class LabMarker(
     val warnHigh: Double? = null,
     val decimals: Int = 1,
     val about: String,
+    /** Usually only read from a report, so it stays out of forms and lists until there is a result. */
+    val extra: Boolean = false,
 )
 
 object LabCatalog {
@@ -183,17 +185,55 @@ object LabCatalog {
         LabMarker("potassium", "Potassium", LabGroup.VITAMINS, "mmol/L", 3.5, 5.1, null, 1,
             "Key electrolyte for heart and muscle function."),
         // Inflammation
-        LabMarker("crp", "hs-CRP", LabGroup.INFLAMMATION, "mg/L", null, 3.0, null, 1,
+        LabMarker("crp", "CRP or hs-CRP", LabGroup.INFLAMMATION, "mg/L", null, 3.0, null, 1,
             "A marker of inflammation; above 3 mg/L is linked with higher heart risk."),
         LabMarker("esr", "ESR", LabGroup.INFLAMMATION, "mm/hr", null, 20.0, null, 0,
             "A general, non-specific inflammation marker."),
         LabMarker("homocysteine", "Homocysteine", LabGroup.INFLAMMATION, "µmol/L", null, 15.0, null, 1,
             "Raised levels are linked with B-vitamin deficiency and heart risk."),
+        // Read from full reports; shown once there is a result.
+        extra("eag", "Estimated average glucose", LabGroup.DIABETES, "mg/dL", null, 114.0, 0, "Average blood sugar worked out from HbA1c."),
+        extra("vldl", "VLDL cholesterol", LabGroup.LIPIDS, "mg/dL", null, 30.0, 0, "Cholesterol carried with triglycerides."),
+        extra("chol_hdl", "Total to HDL cholesterol ratio", LabGroup.LIPIDS, "ratio", null, 5.0, 1, "Total cholesterol divided by HDL. Lower is generally better."),
+        extra("ldl_hdl", "LDL to HDL cholesterol ratio", LabGroup.LIPIDS, "ratio", null, 3.5, 1, "LDL divided by HDL. Lower is generally better."),
+        extra("blood_urea", "Urea", LabGroup.KIDNEY, "mg/dL", 17.0, 49.0, 0, "A waste product cleared by the kidneys. About twice the blood urea nitrogen figure."),
+        extra("bilirubin_direct", "Direct bilirubin", LabGroup.LIVER, "mg/dL", null, 0.3, 2, "The part of bilirubin already processed by the liver."),
+        extra("bilirubin_indirect", "Indirect bilirubin", LabGroup.LIVER, "mg/dL", 0.2, 0.8, 2, "The part of bilirubin not yet processed by the liver."),
+        extra("protein_total", "Total protein", LabGroup.LIVER, "g/dL", 6.4, 8.3, 1, "Albumin and globulin together."),
+        extra("globulin", "Globulin", LabGroup.LIVER, "g/dL", 2.0, 3.9, 1, "Blood proteins that include antibodies."),
+        extra("ag_ratio", "Albumin to globulin ratio", LabGroup.LIVER, "ratio", 0.8, 2.1, 2, "Albumin divided by globulin."),
+        extra("mcv", "MCV", LabGroup.BLOOD, "fL", 80.0, 100.0, 1, "The average size of red blood cells."),
+        extra("mch", "MCH", LabGroup.BLOOD, "pg", 27.0, 33.0, 1, "The average haemoglobin in a red blood cell."),
+        extra("mchc", "MCHC", LabGroup.BLOOD, "g/dL", 31.5, 36.0, 1, "How concentrated haemoglobin is in red blood cells."),
+        extra("rdw", "RDW-CV", LabGroup.BLOOD, "%", 11.5, 14.5, 1, "How much red blood cells vary in size."),
+        extra("neutrophils", "Neutrophils", LabGroup.BLOOD, "%", 40.0, 80.0, 0, "White cells that mainly fight bacteria."),
+        extra("lymphocytes", "Lymphocytes", LabGroup.BLOOD, "%", 20.0, 40.0, 0, "White cells that mainly fight viruses."),
+        extra("monocytes", "Monocytes", LabGroup.BLOOD, "%", 2.0, 10.0, 0, "White cells that clear up damaged tissue."),
+        extra("eosinophils", "Eosinophils", LabGroup.BLOOD, "%", 1.0, 6.0, 0, "White cells that rise with allergies and some infections."),
+        extra("basophils", "Basophils", LabGroup.BLOOD, "%", 0.0, 2.0, 0, "The rarest white cells."),
+        extra("abs_neutrophils", "Absolute neutrophils", LabGroup.BLOOD, "×10³/µL", 2.0, 7.0, 2, "The number of neutrophils."),
+        extra("abs_lymphocytes", "Absolute lymphocytes", LabGroup.BLOOD, "×10³/µL", 1.0, 3.0, 2, "The number of lymphocytes."),
+        extra("abs_monocytes", "Absolute monocytes", LabGroup.BLOOD, "×10³/µL", 0.2, 1.0, 2, "The number of monocytes."),
+        extra("abs_eosinophils", "Absolute eosinophils", LabGroup.BLOOD, "×10³/µL", 0.02, 0.5, 2, "The number of eosinophils."),
+        extra("abs_basophils", "Absolute basophils", LabGroup.BLOOD, "×10³/µL", 0.0, 0.1, 2, "The number of basophils."),
+        extra("mpv", "MPV", LabGroup.BLOOD, "fL", 6.5, 12.0, 1, "The average size of platelets."),
+        extra("pdw", "PDW", LabGroup.BLOOD, "fL", 9.0, 17.0, 1, "How much platelets vary in size."),
+        extra("folate", "Folate (vitamin B9)", LabGroup.VITAMINS, "ng/mL", 3.1, 20.5, 1, "Needed to make red blood cells."),
+        extra("tibc", "Total iron binding capacity", LabGroup.VITAMINS, "µg/dL", 250.0, 460.0, 0, "How much iron the blood could carry."),
+        extra("uibc", "Unsaturated iron binding capacity", LabGroup.VITAMINS, "µg/dL", 110.0, 370.0, 0, "The iron-carrying capacity not in use."),
+        extra("transferrin_sat", "Transferrin saturation", LabGroup.VITAMINS, "%", 20.0, 50.0, 0, "The share of iron-carrying capacity in use."),
+        extra("chloride", "Chloride", LabGroup.VITAMINS, "mmol/L", 98.0, 107.0, 0, "An electrolyte that moves with sodium."),
+        extra("phosphorus", "Phosphorus", LabGroup.VITAMINS, "mg/dL", 2.5, 4.5, 1, "Works with calcium in bones."),
+        extra("rheumatoid", "Rheumatoid factor", LabGroup.INFLAMMATION, "IU/mL", null, 14.0, 0, "An antibody that can point to rheumatoid arthritis. The limit differs between labs."),
     )
+
+    private fun extra(key: String, name: String, group: LabGroup, unit: String, low: Double?, high: Double?, decimals: Int, about: String) =
+        LabMarker(key, name, group, unit, low, high, null, decimals, about, extra = true)
 
     private val byKey = markers.associateBy { it.key }
     fun of(key: String): LabMarker? = byKey[key]
-    fun inGroup(group: LabGroup) = markers.filter { it.group == group }
+    /** The usual markers of a group, plus any others in [also]. */
+    fun inGroup(group: LabGroup, also: Set<String> = emptySet()) = markers.filter { it.group == group && (!it.extra || it.key in also) }
 
     /** Markers shown by default in a full-body check-up form, in report order. */
     val checkupGroups = listOf(LabGroup.DIABETES, LabGroup.THYROID, LabGroup.LIPIDS, LabGroup.KIDNEY, LabGroup.LIVER, LabGroup.BLOOD, LabGroup.VITAMINS, LabGroup.INFLAMMATION)
