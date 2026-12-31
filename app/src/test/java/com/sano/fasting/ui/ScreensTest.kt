@@ -219,6 +219,7 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h1500dp-xhdpi") // Room for Add a reading above the doses
     fun takingAllCanBeUndoneAndLaterRemindsInTenMinutes() {
         open(ready)
         val today = java.time.LocalDate.now().toEpochDay()
