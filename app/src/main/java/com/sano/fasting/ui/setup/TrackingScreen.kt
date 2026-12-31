@@ -21,12 +21,13 @@ import com.sano.fasting.ui.theme.Hue
 @Composable
 fun TrackingScreen(vm: SanoViewModel) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
+    val cycleAllowed by vm.cycleAllowed.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Turning something off hides it. Nothing you've saved is deleted.", style = MaterialTheme.typography.bodyLarge) }
         AreaGroup.entries.forEach { group ->
             item { SectionTitle(group.title) }
             item {
-                TileGrid(HealthArea.entries.filter { it.group == group }) { area ->
+                TileGrid(HealthArea.entries.filter { it.group == group && (cycleAllowed || it != HealthArea.CYCLE) }) { area ->
                     val hue = Hue.of(HealthVisuals.areaColor(area))!!
                     AnswerTile(area.title, hue, area in tracked, areaDrawing(area.key), multi = true, stacked = true) {
                         vm.setTracked(if (area in tracked) tracked - area else tracked + area)

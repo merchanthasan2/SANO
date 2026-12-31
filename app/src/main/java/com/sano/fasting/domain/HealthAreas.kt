@@ -90,3 +90,28 @@ object HealthProfile {
 
     fun monthsAgo(months: Double, now: Long = System.currentTimeMillis()): Long = now - (months * 30.44 * 86_400_000L).toLong()
 }
+
+/** The period tracker is hidden for men unless they switch it on for someone else. */
+object CycleAccess {
+    fun isMale(sex: String?) = sex == "male"
+
+    fun allowed(sex: String?, s: UserSettings): Boolean = !isMale(sex) || s.cycleForOther
+
+    /** "Sara, 32" — who the cycle belongs to when it is tracked for someone else; null when it is the person's own. */
+    fun forWhom(sex: String?, s: UserSettings): String? {
+        if (!isMale(sex) || !s.cycleForOther) return null
+        val name = s.cycleOtherName.trim().ifEmpty { "Someone else" }
+        return s.cycleOtherAge?.let { "$name, $it" } ?: name
+    }
+
+    /** A note about what is usual at this age, or null when nothing needs saying. */
+    fun ageNote(age: Int?): String? = when {
+        age == null -> null
+        age < 12 -> "Periods usually start between 10 and 16. Predictions need a few logged periods first."
+        age < 18 -> "In the first few years cycles are often irregular, so predictions are rougher. That is normal."
+        age in 40..44 -> "From the early 40s cycles can start to change length. Log each period so the averages stay current."
+        age in 45..55 -> "Around this age cycles often get shorter, longer or skip as menopause nears. Talk to a doctor about very heavy bleeding."
+        age > 55 -> "Bleeding a year or more after periods have stopped should always be checked by a doctor."
+        else -> null
+    }
+}

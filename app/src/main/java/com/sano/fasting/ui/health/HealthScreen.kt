@@ -136,11 +136,13 @@ fun HealthScreen(
     val due by vm.dueItems.collectAsStateWithLifecycle()
     val activeFast by vm.active.collectAsStateWithLifecycle()
     val cycleSummary by vm.cycleSummary.collectAsStateWithLifecycle()
+    val cycleAllowed by vm.cycleAllowed.collectAsStateWithLifecycle()
     val now by rememberNow(30_000L)
 
     var category by rememberSaveable { mutableStateOf(HealthCategory.ALL) }
     var showAllPanels by rememberSaveable { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<HealthSheet?>(null) }
+    var addReading by remember { mutableStateOf(false) }
 
     LaunchedEffect(request) { if (request != null) { sheet = request; onRequestHandled() } }
 
@@ -176,13 +178,14 @@ fun HealthScreen(
                 SanoIconWell(Icons.Rounded.Tune, "What I track", onClick = openSetup)
             }
         }
+        item { com.sano.fasting.ui.home.AddReadingButton(onClick = { addReading = true }) }
 
         // Category Filter Row
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthCategory.entries.forEach { cat ->
                     SanoChoicePill(
-                        text = cat.label,
+                        text = if (cat == HealthCategory.HORMONES && !cycleAllowed) "Hormones" else cat.label,
                         selected = category == cat,
                         onClick = { category = cat },
                     )
@@ -194,7 +197,7 @@ fun HealthScreen(
             item { SectionTitle("Care for you") }
             item {
                 val first = Care.relevant(profile)
-                val topics = first + (CareTopic.entries - first.toSet())
+                val topics = (first + (CareTopic.entries - first.toSet())).filter { cycleAllowed || it != CareTopic.WOMEN }
                 if (LocalDensity.current.fontScale >= 1.3f || LocalSimpleMode.current) Pieces(rows = topics.map { t -> { shape -> PieceRow(shape, t.title, t.subtitle, t.icon, t.hue, onClick = { openCare(t) }) } })
                 else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     topics.forEach { t ->
@@ -209,8 +212,8 @@ fun HealthScreen(
 
         // Hormones & Reproductive Health (Period & Thyroid always easy to reach)
         if (category == HealthCategory.ALL || category == HealthCategory.HORMONES) {
-            item { SectionTitle("Cycle and hormones") }
-            item {
+            item { SectionTitle(if (cycleAllowed) "Cycle and hormones" else "Hormones") }
+            if (cycleAllowed) item {
                 PeriodTrackerSummaryCard(
                     summary = cycleSummary,
                     tracked = HealthArea.CYCLE in tracked,
@@ -340,6 +343,7 @@ fun HealthScreen(
         }
     }
 
+    if (addReading) com.sano.fasting.ui.home.AddReadingFlow(vm, s, onClose = { addReading = false })
     when (val sh = sheet) {
         is HealthSheet.Vital -> VitalSheet(sh.type, units, gu, null, onDismiss = { sheet = null }, onSave = { vm.saveVital(it); sheet = null })
         is HealthSheet.Lab -> LabResultSheet(sh.marker, null, onDismiss = { sheet = null }, onSave = { vm.saveLab(it); sheet = null })

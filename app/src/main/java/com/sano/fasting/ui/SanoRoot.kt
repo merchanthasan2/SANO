@@ -359,6 +359,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openSetup = { page("tracking") },
                     openConnectedHealth = { nav.navigate("connected_health") },
                     openReminders = { medsSection = 1; nav.popBackStack(); go("meds") },
+                    openCycle = { nav.navigate("health/cycle") },
                 )
             }
         }

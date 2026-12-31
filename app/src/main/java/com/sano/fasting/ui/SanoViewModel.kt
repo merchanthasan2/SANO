@@ -24,6 +24,7 @@ import com.sano.fasting.domain.Format
 import com.sano.fasting.domain.Stats
 import com.sano.fasting.domain.Health
 import com.sano.fasting.domain.HealthArea
+import com.sano.fasting.domain.CycleAccess
 import com.sano.fasting.domain.HealthProfile
 import com.sano.fasting.domain.LabCatalog
 import com.sano.fasting.domain.LabGroup
@@ -94,6 +95,9 @@ sealed interface CleanupState {
     data class Failed(val reason: String) : CleanupState
 }
 
+/** Note on cycle entries made by [SanoViewModel.fillSampleCycles]. */
+const val SAMPLE_NOTE = "Sample"
+
 class SanoViewModel(private val c: AppContainer) : ViewModel() {
     private val repo get() = c.repository
     private fun <T> kotlinx.coroutines.flow.Flow<T>.state(initial: T): StateFlow<T> =
@@ -158,9 +162,15 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** False when the profile says male and the cycle tracker has not been switched on for someone else. */
+    val cycleAllowed: StateFlow<Boolean> = combine(c.settings.settings, c.fromDb { profile }) { s, p -> CycleAccess.allowed(p?.sex, s) }
+        .state(true)
+
     /** What the person tracks; drives the Health screen, the Today card and the profile score. */
-    val tracked: StateFlow<Set<HealthArea>> = combine(c.settings.settings, areasWithData) { s, data -> HealthProfile.tracked(s) { it in data } }
-        .state(HealthArea.CORE)
+    val tracked: StateFlow<Set<HealthArea>> = combine(c.settings.settings, areasWithData, c.fromDb { profile }) { s, data, p ->
+        val areas = HealthProfile.tracked(s) { it in data }
+        if (CycleAccess.allowed(p?.sex, s)) areas else areas - HealthArea.CYCLE
+    }.state(HealthArea.CORE)
 
     val dueItems: StateFlow<List<Health.DueItem>> = combine(labResults, reports, c.settings.settings, tracked) { l, r, s, t ->
         Health.dueItems(l, r, s.lastTested, t)
@@ -409,6 +419,46 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun deleteCycleDay(epochDay: Long) = viewModelScope.launch(Dispatchers.IO) {
         repo.deleteCycleDay(epochDay)
         toast("Cycle entry cleared")
+    }
+
+    /** Shows the cycle tracker to someone whose profile says male, for a partner or for trying it out. */
+    fun setCycleForOther(on: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        val current = tracked.value.map { it.key }
+        c.settings.update { s ->
+            val keys = s.trackedAreas ?: current
+            s.copy(
+                cycleForOther = on,
+                trackedAreas = if (on) (keys + HealthArea.CYCLE.key).distinct() else keys - HealthArea.CYCLE.key,
+                remindPeriod = on && s.remindPeriod,
+            )
+        }
+        toast(if (on) "Period tracker switched on" else "Period tracker hidden")
+    }
+
+    /** Fills four made-up periods, one cycle apart, so predictions can be tried without real data. Marked "Sample". */
+    fun fillSampleCycles() = viewModelScope.launch(Dispatchers.IO) {
+        val s = c.settings.current()
+        val len = s.cycleLengthDays.coerceIn(21, 40)
+        val period = s.periodLengthDays.coerceIn(3, 7)
+        val today = LocalDate.now()
+        val logged = repo.getCycleEntries().map { it.epochDay }.toSet()
+        // The latest period started about a third of a cycle ago; earlier ones vary by a day or two, as real cycles do.
+        var start = today.minusDays((len / 3).toLong())
+        val wobble = listOf(0, 1, -1, 2)
+        for (i in 0 until 4) {
+            (0 until period).map { start.plusDays(it.toLong()) }.filter { !it.isAfter(today) && it.toEpochDay() !in logged }.forEachIndexed { d, day ->
+                val flow = when (d) { 0 -> "medium"; 1 -> "heavy"; period - 1 -> "light"; else -> "medium" }
+                repo.saveCycleEntry(CycleEntryEntity(epochDay = day.toEpochDay(), flow = flow, note = SAMPLE_NOTE))
+            }
+            start = start.minusDays((len + wobble[i]).toLong())
+        }
+        toast("Added 4 sample periods")
+    }
+
+    /** Removes the entries [fillSampleCycles] added, leaving anything logged by hand. */
+    fun clearSampleCycles() = viewModelScope.launch(Dispatchers.IO) {
+        repo.getCycleEntries().filter { it.note == SAMPLE_NOTE }.forEach { repo.deleteCycleDay(it.epochDay) }
+        toast("Sample periods removed")
     }
 
     // ---- Health profile ----

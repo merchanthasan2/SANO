@@ -111,7 +111,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         c.repository.markReminderNotified(r.id, now)
                     }
                 }
-                AlarmScheduler.TYPE_PERIOD -> if (s.remindPeriod) {
+                AlarmScheduler.TYPE_PERIOD -> if (s.remindPeriod && com.sano.fasting.domain.CycleAccess.allowed(c.repository.getProfile()?.sex, s)) {
                     val summary = com.sano.fasting.domain.CycleTracker.summarize(
                         c.repository.getCycleEntries(), s.cycleLengthDays, s.periodLengthDays,
                     )

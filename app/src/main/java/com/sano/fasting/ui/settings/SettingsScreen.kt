@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Backup
@@ -135,7 +136,9 @@ fun SettingsScreen(
     openSetup: () -> Unit = {},
     openConnectedHealth: () -> Unit = {},
     openReminders: () -> Unit = {},
+    openCycle: () -> Unit = {},
 ) {
+    val profile by vm.profile.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tracked by vm.tracked.collectAsStateWithLifecycle()
@@ -304,6 +307,18 @@ fun SettingsScreen(
                         Icons.Rounded.HealthAndSafety, "What I track",
                         "${tracked.size} things chosen",
                     ) { openSetup() }
+                    if (com.sano.fasting.domain.CycleAccess.isMale(profile?.sex)) {
+                        SwitchPiece(
+                            Icons.Rounded.CalendarMonth, "Period tracker for someone else",
+                            if (s.cycleForOther) "On. Hidden again when you switch this off" else "Hidden because your profile says male. Turn on to track a partner's cycle or to try it out",
+                            s.cycleForOther,
+                        ) { v -> vm.setCycleForOther(v) }
+                        if (s.cycleForOther) {
+                            SettingPiece(Icons.Rounded.Person, "Their name", s.cycleOtherName.ifBlank { "Not set" }) { dialog = Dialog.Text("cycleName") }
+                            SettingPiece(Icons.Rounded.Cake, "Their age", s.cycleOtherAge?.let { "$it" } ?: "Not set") { dialog = Dialog.Text("cycleAge") }
+                            SettingPiece(Icons.Rounded.CalendarMonth, "Open the period tracker", "Cycle ${s.cycleLengthDays} days, period ${s.periodLengthDays} days") { openCycle() }
+                        }
+                    }
                     val syncSummary = when {
                         s.healthConnectEnabled && s.lastHealthSyncAt > 0L -> "Health Connect on, synced ${Format.dayTime(s.lastHealthSyncAt)}"
                         s.healthConnectEnabled -> "Health Connect on, tap to sync or import"
@@ -645,6 +660,16 @@ fun SettingsScreen(
         is Dialog.Text -> when (d.key) {
             "name" -> TextInputDialog("Your name", s.name, "Name", onDismiss = { dialog = null }) { t ->
                 vm.updateSettings { it.copy(name = t.trim()) }; dialog = null
+            }
+            "cycleName" -> TextInputDialog("Whose cycle is it?", s.cycleOtherName, "Name", onDismiss = { dialog = null }) { t ->
+                vm.updateSettings { it.copy(cycleOtherName = t.trim()) }; dialog = null
+            }
+            "cycleAge" -> TextInputDialog(
+                "Their age", s.cycleOtherAge?.toString() ?: "", "Age", numeric = true, suffix = "years",
+                supporting = "Used for notes on what is usual at that age. Leave empty to clear.", onDismiss = { dialog = null },
+            ) { t ->
+                val age = t.trim().toIntOrNull()?.takeIf { it in 8..80 }
+                vm.updateSettings { it.copy(cycleOtherAge = age) }; dialog = null
             }
             "height" -> TextInputDialog(
                 "Height", s.heightCm?.let { String.format(Locale.US, "%.0f", Format.lengthValue(it, units)) } ?: "", "Height", numeric = true,

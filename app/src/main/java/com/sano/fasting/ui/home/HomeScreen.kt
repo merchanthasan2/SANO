@@ -169,6 +169,7 @@ fun HomeScreen(
             ) { openMeds(0) }
         }
         block("update") { UpdateBanner(vm, s) }
+        block("add_reading") { AddReadingButton(onClick = { sheet = HomeSheet.PickReading }) }
 
         // ---- Now
         block("now_title") { SectionTitle("Now") }
@@ -254,7 +255,6 @@ fun HomeScreen(
         }
         block("readings_title") { SectionTitle("Latest readings") }
         if (tiles.isNotEmpty()) block("readings") { TwoUp(tiles) }
-        block("add") { SanoTonalButton("Add a reading", onClick = { sheet = HomeSheet.PickReading }, icon = Icons.Rounded.Add, modifier = Modifier.fillMaxWidth(), height = 56.dp) }
         if (due.isNotEmpty()) profileCard()
         block("emergency") {
             Pieces(rows = listOf { shape -> PieceRow(shape, "Emergency card", "Allergies, medicines and who to call", "emergency", Hue.EMERGENCY, onClick = openEmergency) })
@@ -264,7 +264,7 @@ fun HomeScreen(
 
     val close = { sheet = null }
     when (val sh = sheet) {
-        HomeSheet.PickReading -> PickReadingSheet(close) { sheet = it }
+        HomeSheet.PickReading -> AddReadingFlow(vm, s, onClose = close)
         is HomeSheet.Vital -> VitalSheet(sh.type, s.unitSystem, s.glucoseUnit, null, onDismiss = close, onSave = { vm.saveVital(it); close() })
         HomeSheet.Med -> MedicationSheet(initial = null, onDismiss = close, onSave = { vm.saveMed(it); close() },
             onTestReminder = { med, slot -> vm.testMedicationReminder(med, slot) })
@@ -305,22 +305,6 @@ fun reminderLook(r: ReminderEntity): Pair<String, Hue> = when (r.title) {
         ReminderKind.MEDICATION -> "medicines" to Hue.MEDICINES
         else -> "reminder" to Hue.MEDICINES
     }
-}
-
-@Composable
-private fun PickReadingSheet(onDismiss: () -> Unit, onPick: (HomeSheet) -> Unit) = SheetScaffold("Add a reading", onDismiss) {
-    val types = listOf(VitalType.BLOOD_PRESSURE to "Blood pressure", VitalType.GLUCOSE to "Blood sugar", VitalType.HEART_RATE to "Heart rate", VitalType.SPO2 to "Blood oxygen", VitalType.TEMPERATURE to "Temperature")
-    TwoUp(
-        types.map<Pair<VitalType, String>, @Composable (Modifier) -> Unit> { (t, name) -> { m -> PickTile(name, HealthVisuals.vitalDrawing(t), HealthVisuals.vitalHue(t), m) { onPick(HomeSheet.Vital(t)) } } } +
-            { m -> PickTile("Weight", "weight", Hue.BODY, m) { onPick(HomeSheet.Weight) } } + { m -> PickTile("Meal", "food", Hue.FOOD, m) { onPick(HomeSheet.Meal) } } +
-            { m -> PickTile("Exercise", "workout", Hue.STEPS, m) { onPick(HomeSheet.Workout) } },
-    )
-}
-
-@Composable
-private fun PickTile(title: String, icon: String, hue: Hue, modifier: Modifier, onClick: () -> Unit) = ColourBlock(hue, modifier, onClick = onClick, contentPadding = PaddingValues(16.dp)) {
-    VitaIcon(icon, hue, size = 40.dp, onFill = true)
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable

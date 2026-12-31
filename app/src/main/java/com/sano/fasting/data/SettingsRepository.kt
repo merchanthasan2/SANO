@@ -110,6 +110,11 @@ data class UserSettings(
     /** When a pad, tampon or cup was last changed, while a reminder is running; otherwise 0. */
     val periodCareChangedAt: Long = 0L,
     val periodCareHours: Int = 6,
+    /** Lets someone whose profile says male use the cycle tracker anyway: for a partner, or to try it out. */
+    val cycleForOther: Boolean = false,
+    /** Who the cycle is tracked for, when [cycleForOther] is on. */
+    val cycleOtherName: String = "",
+    val cycleOtherAge: Int? = null,
     // Care
     val remindRefills: Boolean = true,
     /** Weekly nudge to send the family summary. */

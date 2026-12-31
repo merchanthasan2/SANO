@@ -96,7 +96,12 @@ fun CycleScreen(
 ) {
     val entries by vm.cycleEntries.collectAsStateWithLifecycle()
     val summary by vm.cycleSummary.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
     val today = LocalDate.now()
+    val forWhom = com.sano.fasting.domain.CycleAccess.forWhom(profile?.sex, s)
+    val age = if (forWhom != null) s.cycleOtherAge else profile?.age()
+    val ageNote = com.sano.fasting.domain.CycleAccess.ageNote(age)
+    val hasSamples = entries.any { it.note == com.sano.fasting.ui.SAMPLE_NOTE }
     val byDay = remember(entries) { entries.associateBy { LocalDate.ofEpochDay(it.epochDay) } }
 
     var monthOffset by remember { mutableIntStateOf(0) }
@@ -137,6 +142,31 @@ fun CycleScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (forWhom != null || ageNote != null || entries.isEmpty() || hasSamples) item {
+                SanoCard(Modifier.fillMaxWidth()) {
+                    if (forWhom != null) {
+                        Text("Tracking for", style = MaterialTheme.typography.labelMedium, color = cycleColor)
+                        Text(forWhom, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (ageNote != null) {
+                        Text(ageNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    if (entries.isEmpty()) {
+                        Text(
+                            "Log the first day of a period by tapping it in the calendar, or try the tracker with sample periods.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        SanoTonalButton("Try with sample periods", onClick = { vm.fillSampleCycles() }, modifier = Modifier.fillMaxWidth(), height = 52.dp)
+                    } else if (hasSamples) {
+                        Text("Sample periods are shown. Remove them before logging real dates.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        SanoTonalButton("Remove sample periods", onClick = { vm.clearSampleCycles() }, modifier = Modifier.fillMaxWidth(), height = 52.dp)
+                    }
+                }
+            }
             item {
                 SanoCard(Modifier.fillMaxWidth().kairoEntrance(0)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
