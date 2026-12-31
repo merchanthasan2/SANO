@@ -34,6 +34,7 @@
     <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.WRITE_BODY_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
     <!-- Direct BLE Heart Rate Service (0x180D) for watches & chest straps -->
@@ -138,6 +139,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/fasting_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TrendWidgetReceiver"
+            android:exported="true"
+            android:label="@string/trend_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/trend_widget_info" />
         </receiver>
 
         <provider

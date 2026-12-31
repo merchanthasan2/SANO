@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">VitaSync</string>
     <string name="widget_name">VitaSync</string>
+    <string name="trend_widget_name">VitaSync trend</string>
+    <string name="trend_widget_description">Your weight, blood pressure, sugar, sleep or steps over the last 30 days.</string>
     <string name="widget_description">See your fast at a glance and start or end it in one tap.</string>
     <string name="shortcut_meds">Meds &amp; reminders</string>
     <string name="shortcut_start">Start / end fast</string>

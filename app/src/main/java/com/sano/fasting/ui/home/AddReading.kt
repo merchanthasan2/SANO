@@ -38,6 +38,7 @@ private sealed interface Reading {
     data object Measurements : Reading
     data object Meal : Reading
     data object Workout : Reading
+    data object Sleep : Reading
 }
 
 private data class Choice(val title: String, val icon: String, val hue: Hue, val area: HealthArea?, val reading: Reading)
@@ -69,6 +70,7 @@ fun AddReadingFlow(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
                 vital(VitalType.SPO2, "Blood oxygen"),
                 vital(VitalType.TEMPERATURE, "Temperature"),
                 vital(VitalType.KETONES, "Ketones"),
+                Choice("Sleep", "sleep", Hue.FASTING, HealthArea.SLEEP, Reading.Sleep),
                 Choice("Measurements", "measure", Hue.BODY, HealthArea.MEASUREMENTS, Reading.Measurements),
                 Choice("Meal", "food", Hue.FOOD, HealthArea.MEALS, Reading.Meal),
                 Choice("Exercise", "workout", Hue.STEPS, null, Reading.Workout),
@@ -87,6 +89,7 @@ fun AddReadingFlow(vm: SanoViewModel, s: UserSettings, onClose: () -> Unit) {
         Reading.Measurements -> MeasurementSheet(measurements.lastOrNull(), s.unitSystem, onDismiss = onClose) { vm.saveMeasurement(it); onClose() }
         Reading.Meal -> MealSheet(null, System.currentTimeMillis(), onDismiss = onClose, onSave = { vm.saveMeal(it); onClose() }, onDelete = {})
         Reading.Workout -> WorkoutSheet(onClose) { kind, min -> vm.addWorkout(kind, min); onClose() }
+        Reading.Sleep -> com.sano.fasting.ui.sleep.SleepSheet(null, s, onDismiss = onClose, onSave = { vm.saveSleep(it); onClose() })
     }
 }
 

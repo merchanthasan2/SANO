@@ -58,6 +58,11 @@ fun LineChart(
     secondaryColor: Color = MaterialTheme.colorScheme.tertiary,
     band: Pair<Float?, Float?>? = null,
     tooltip: ((Int) -> String)? = null,
+    /** Dashed line at the person's average over what is shown. */
+    average: Float? = null,
+    /** Notes pinned to dates: a dotted line and a dot at each, inside the shown dates. */
+    notes: List<Long> = emptyList(),
+    bandLabel: String = "Normal range",
 ) {
     if (points.isEmpty()) {
         Box(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
@@ -85,7 +90,8 @@ fun LineChart(
     val goalLabelStyle = labelStyle.copy(color = goalColor, fontWeight = FontWeight.Bold)
 
     val bandColor = MaterialTheme.colorScheme.primary
-    val values = points.map { it.value } + secondary.map { it.value } + listOfNotNull(goal, band?.first, band?.second)
+    val noteColor = MaterialTheme.colorScheme.secondary
+    val values = points.map { it.value } + secondary.map { it.value } + listOfNotNull(goal, band?.first, band?.second, average)
     var minV = values.min(); var maxV = values.max()
     val pad = maxOf((maxV - minV) * 0.18f, 0.6f)
     minV -= pad; maxV += pad
@@ -133,7 +139,7 @@ fun LineChart(
         if (band != null && (band.first != null || band.second != null)) {
             val top = g.y(band.second ?: maxV); val bottom = g.y(band.first ?: minV)
             drawRect(bandColor.copy(alpha = 0.09f), Offset(g.left, top), Size(g.right - g.left, bottom - top))
-            val bl = measurer.measure("Normal range", normalLabelStyle)
+            val bl = measurer.measure(bandLabel, normalLabelStyle)
             drawText(bl, topLeft = Offset(g.left + 6.dp.toPx(), top + 2.dp.toPx()))
         }
         // goal
@@ -142,6 +148,17 @@ fun LineChart(
             drawLine(goalColor, Offset(g.left, y), Offset(g.right, y), strokeWidth = 1.5.dp.toPx(), pathEffect = dashEffect)
             val gl = measurer.measure("Goal", goalLabelStyle)
             drawText(gl, topLeft = Offset(g.right - gl.size.width, y - gl.size.height - 2.dp.toPx()))
+        }
+        if (average != null) {
+            val y = g.y(average)
+            drawLine(color.copy(alpha = 0.7f), Offset(g.left, y), Offset(g.right, y), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f)))
+            val al = measurer.measure("Average", labelStyle.copy(color = color, fontWeight = FontWeight.SemiBold))
+            drawText(al, topLeft = Offset(g.left + 6.dp.toPx(), y - al.size.height - 1.dp.toPx()))
+        }
+        notes.filter { it in minT..maxT }.forEach { t ->
+            val x = g.x(t)
+            drawLine(noteColor.copy(alpha = 0.6f), Offset(x, g.top), Offset(x, g.bottom), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 6f)))
+            drawCircle(noteColor, 4.dp.toPx(), Offset(x, g.top))
         }
         // line
         val pts = points.map { Offset(g.x(it.time), g.y(it.value)) }

@@ -160,7 +160,7 @@ class BackupManager(
     }
 
     private fun BackupData.hasEntries(): Boolean = listOf(
-        fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries, workouts,
+        fasts, meals, weights, measurements, water, vitals, labResults, medications, medLogs, reports, reminders, cycleEntries, workouts, sleep, dailySteps, chartNotes,
     ).any { it.isNotEmpty() } || emergencyCard != null || profile != null
 
     // ---- Auto backup -------------------------------------------------------------------------------------------------
@@ -251,6 +251,18 @@ class BackupManager(
                     d.medLogs.forEach { l ->
                         appendLine("${java.time.LocalDate.ofEpochDay(l.day)},${"%02d:%02d".format(l.slot / 60, l.slot % 60)},${q(names[l.medId])},${if (l.taken) "taken" else "skipped"},${t(l.time)}")
                     }
+                },
+                "sleep.csv" to buildString {
+                    appendLine("bedtime,wake,asleep_minutes,deep_min,rem_min,light_min,awake_min,rested_1_to_5,source,note")
+                    d.sleep.forEach { appendLine("${t(it.start)},${t(it.end)},${it.minutes},${n(it.deepMin)},${n(it.remMin)},${n(it.lightMin)},${n(it.awakeMin)},${n(it.quality)},${it.source ?: ""},${q(it.note)}") }
+                },
+                "steps.csv" to buildString {
+                    appendLine("date,steps")
+                    d.dailySteps.forEach { appendLine("${java.time.LocalDate.ofEpochDay(it.epochDay)},${it.steps}") }
+                },
+                "chart_notes.csv" to buildString {
+                    appendLine("time,note")
+                    d.chartNotes.forEach { appendLine("${t(it.time)},${q(it.text)}") }
                 },
                 "reports.csv" to buildString {
                     appendLine("date,title,category,provider,files,note")

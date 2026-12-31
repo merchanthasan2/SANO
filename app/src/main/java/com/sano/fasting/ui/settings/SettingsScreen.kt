@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -137,6 +138,7 @@ fun SettingsScreen(
     openConnectedHealth: () -> Unit = {},
     openReminders: () -> Unit = {},
     openCycle: () -> Unit = {},
+    openInsights: () -> Unit = {},
 ) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -307,6 +309,10 @@ fun SettingsScreen(
                         Icons.Rounded.HealthAndSafety, "What I track",
                         "${tracked.size} things chosen",
                     ) { openSetup() }
+                    SettingPiece(
+                        Icons.Rounded.Insights, "Insights & analytics",
+                        "${com.sano.fasting.domain.Insight.entries.count { it.on(s) }} of ${com.sano.fasting.domain.Insight.entries.size} switched on",
+                    ) { openInsights() }
                     if (com.sano.fasting.domain.CycleAccess.isMale(profile?.sex)) {
                         SwitchPiece(
                             Icons.Rounded.CalendarMonth, "Period tracker for someone else",

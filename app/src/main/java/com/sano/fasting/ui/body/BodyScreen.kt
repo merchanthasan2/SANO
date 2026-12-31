@@ -84,6 +84,7 @@ private enum class Range(val label: String, val days: Long?) { M1("1M", 30), M3(
 fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, onSheetHandled: () -> Unit) {
     val weights by vm.weights.collectAsStateWithLifecycle()
     val measurements by vm.measurements.collectAsStateWithLifecycle()
+    val chartNotes by vm.chartNotes.collectAsStateWithLifecycle()
     var metric by rememberSaveable { mutableStateOf(Metric.WEIGHT) }
     var range by rememberSaveable { mutableStateOf(Range.M3) }
     var logWeight by rememberSaveable { mutableStateOf(false) }
@@ -205,6 +206,8 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                     points = points,
                     color = if (metric.isWeight) MaterialTheme.colorScheme.primary else Brand.Lilac,
                     goal = if (metric.isWeight) s.goalWeightKg?.let { Format.weightValue(it, units).toFloat() } else null,
+                    average = if (com.sano.fasting.domain.Insight.TREND_VIEW.on(s) && points.size >= 3) points.map { it.value }.average().toFloat() else null,
+                    notes = if (com.sano.fasting.domain.Insight.CHART_NOTES.on(s)) chartNotes.map { it.time } else emptyList(),
                     valueLabel = { String.format(Locale.getDefault(), "%.1f", it) },
                     dateLabel = { Format.shortDate(it) },
                 )
@@ -225,6 +228,7 @@ fun BodyScreen(vm: SanoViewModel, s: UserSettings, sheetRequest: SheetRequest?, 
                 }
             }
         }
+        if (com.sano.fasting.domain.Insight.WEIGHT_TREND.on(s) && weights.size >= 3) item { com.sano.fasting.ui.insights.WeightTrendCard(vm, s) }
         item { SectionTitle("Measurements", action = "Add", onAction = { logMeasure = true }) }
         item { MeasurementGrid(measurements, units) { metric = it } }
         if (weights.isNotEmpty()) {

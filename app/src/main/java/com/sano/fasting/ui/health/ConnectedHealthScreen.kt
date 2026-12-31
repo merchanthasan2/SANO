@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Settings
@@ -890,6 +892,8 @@ private fun categoryIcon(cat: HealthSyncCategory): ImageVector = when (cat) {
     HealthSyncCategory.GLUCOSE -> Icons.Rounded.Bloodtype
     HealthSyncCategory.HEART_RATE -> Icons.Rounded.Favorite
     HealthSyncCategory.VITALS -> Icons.Rounded.Thermostat
+    HealthSyncCategory.SLEEP -> Icons.Rounded.NightsStay
+    HealthSyncCategory.STEPS -> Icons.Rounded.Insights
 }
 
 private fun categoryTint(cat: HealthSyncCategory): Color = when (cat) {
@@ -900,6 +904,8 @@ private fun categoryTint(cat: HealthSyncCategory): Color = when (cat) {
     HealthSyncCategory.GLUCOSE -> Brand.Coral
     HealthSyncCategory.HEART_RATE -> Brand.Teal
     HealthSyncCategory.VITALS -> Brand.Lilac
+    HealthSyncCategory.SLEEP -> Brand.Lilac
+    HealthSyncCategory.STEPS -> Brand.Mint
 }
 
 @Composable

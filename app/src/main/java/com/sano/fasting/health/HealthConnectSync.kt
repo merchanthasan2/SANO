@@ -19,6 +19,7 @@ import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -40,6 +41,8 @@ import com.sano.fasting.data.SanoRepository
 import com.sano.fasting.data.SettingsRepository
 import com.sano.fasting.data.SyncSources
 import com.sano.fasting.data.VitalEntity
+import com.sano.fasting.data.DailyStepsEntity
+import com.sano.fasting.data.SleepEntity
 import com.sano.fasting.data.WaterEntity
 import com.sano.fasting.data.WeightEntity
 import com.sano.fasting.domain.GlucoseContext
@@ -143,6 +146,8 @@ object HealthConnectSync {
             addPair(OxygenSaturationRecord::class)
             addPair(BodyTemperatureRecord::class)
         }
+        if (importEnabled && HealthSyncCategory.SLEEP in categories) add(HealthPermission.getReadPermission(SleepSessionRecord::class))
+        if (importEnabled && HealthSyncCategory.STEPS in categories) add(STEPS_PERMISSION)
         if (importEnabled && includeHistory) {
             add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
         }
@@ -209,6 +214,7 @@ object HealthConnectSync {
             var waterImported = 0
             var mealsImported = 0
             var vitalsImported = 0
+            var sleepImported = 0
             var skippedDuplicates = 0
             var updatedHeightCm: Double? = null
             var exportedCount = 0
@@ -520,6 +526,15 @@ object HealthConnectSync {
                     }
                 }
 
+                if (HealthSyncCategory.SLEEP in categories && HealthPermission.getReadPermission(SleepSessionRecord::class) in granted) {
+                    sleepImported = repo.importSleep(readAll(client, SleepSessionRecord::class, range).filter { isExternal(it.metadata) }.map { toSleep(it) })
+                }
+                if (HealthSyncCategory.STEPS in categories && STEPS_PERMISSION in granted) {
+                    val today = LocalDate.now()
+                    stepsFor(client, today.minusDays(if (canHistory) 364 else 28), today).takeIf { it.isNotEmpty() }?.let { days ->
+                        repo.saveDailySteps(days.filter { it.second > 0 }.map { DailyStepsEntity(it.first.toEpochDay(), it.second) })
+                    }
+                }
                 repo.importHealthBatch(newWeights, newMeasurements, newWater, newMeals, newVitals, obsoleteVitalIds, sources)
                 syncStore.markImported(newImportedIds)
                 syncStore.saveHeartRateDays(heartRateDays)
@@ -591,6 +606,7 @@ object HealthConnectSync {
                 waterImported = waterImported,
                 mealsImported = mealsImported,
                 vitalsImported = vitalsImported,
+                sleepImported = sleepImported,
                 exportedCount = exportedCount,
                 skippedDuplicates = skippedDuplicates,
                 updatedHeightCm = updatedHeightCm,
@@ -667,16 +683,37 @@ object HealthConnectSync {
         runCatching {
             val client = HealthConnectClient.getOrCreate(context)
             if (STEPS_PERMISSION !in client.permissionController.getGrantedPermissions()) return@runCatching null
-            val first = today.minusDays(days - 1L)
-            val counts = client.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(
-                    setOf(StepsRecord.COUNT_TOTAL),
-                    TimeRangeFilter.between(first.atStartOfDay(), today.plusDays(1).atStartOfDay()),
-                    Period.ofDays(1),
-                ),
-            ).associate { it.startTime.toLocalDate() to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
-            (0 until days).map { first.plusDays(it.toLong()) }.map { it to (counts[it] ?: 0L) }
+            stepsFor(client, today.minusDays(days - 1L), today)
         }.getOrNull()
+    }
+
+    /** Daily step totals from [first] to [last], one entry for every day. */
+    private suspend fun stepsFor(client: HealthConnectClient, first: LocalDate, last: LocalDate): List<Pair<LocalDate, Long>> {
+        val counts = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                setOf(StepsRecord.COUNT_TOTAL),
+                TimeRangeFilter.between(first.atStartOfDay(), last.plusDays(1).atStartOfDay()),
+                Period.ofDays(1),
+            ),
+        ).associate { it.startTime.toLocalDate() to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.map { it to (counts[it] ?: 0L) }.toList()
+    }
+
+    /** A Health Connect sleep session as a night, with minutes in each stage when the watch recorded them. */
+    private fun toSleep(r: SleepSessionRecord): SleepEntity {
+        fun minutesOf(vararg types: Int) = r.stages.filter { it.stage in types }
+            .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt()
+        val staged = r.stages.any { it.stage == SleepSessionRecord.STAGE_TYPE_DEEP || it.stage == SleepSessionRecord.STAGE_TYPE_REM }
+        return SleepEntity(
+            start = r.startTime.toEpochMilli(),
+            end = r.endTime.toEpochMilli(),
+            deepMin = if (staged) minutesOf(SleepSessionRecord.STAGE_TYPE_DEEP) else null,
+            remMin = if (staged) minutesOf(SleepSessionRecord.STAGE_TYPE_REM) else null,
+            lightMin = if (staged) minutesOf(SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING) else null,
+            awakeMin = minutesOf(SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED).takeIf { r.stages.isNotEmpty() },
+            source = r.metadata.dataOrigin.packageName,
+            recordKey = r.metadata.id,
+        )
     }
 
     // ---- Cleaning up what older versions duplicated -------------------------------------------------------------------

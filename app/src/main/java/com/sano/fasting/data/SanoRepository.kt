@@ -33,6 +33,9 @@ data class BackupData(
     val emergencyCard: EmergencyCardEntity? = null,
     val profile: HealthProfileEntity? = null,
     val workouts: List<WorkoutEntity> = emptyList(),
+    val sleep: List<SleepEntity> = emptyList(),
+    val dailySteps: List<DailyStepsEntity> = emptyList(),
+    val chartNotes: List<ChartNoteEntity> = emptyList(),
     /** Encrypted-at-rest report files, decrypted and Base64-encoded for portability (the backup itself can be password-protected). */
     val attachments: List<BackupAttachment> = emptyList(),
 )
@@ -175,6 +178,28 @@ class SanoRepository(private val db: SanoDatabase) {
     suspend fun addWorkout(w: WorkoutEntity) = health.insertWorkout(w)
     suspend fun deleteWorkout(id: Long) = health.deleteWorkout(id)
 
+    val sleep get() = health.observeSleep()
+    suspend fun getSleep() = health.getSleep()
+    suspend fun saveSleep(item: SleepEntity) = health.upsertSleep(item)
+    suspend fun deleteSleep(id: Long) = health.deleteSleep(id)
+    /** Adds nights from Health Connect that are not stored yet (matched by record id, or by start and end time). */
+    suspend fun importSleep(items: List<SleepEntity>): Int = db.withTransaction {
+        val existing = health.getSleep()
+        val keys = existing.mapNotNull { it.recordKey }.toSet()
+        val fresh = items.filter { n ->
+            (n.recordKey == null || n.recordKey !in keys) &&
+                existing.none { kotlin.math.abs(it.start - n.start) < 5 * 60_000L && kotlin.math.abs(it.end - n.end) < 5 * 60_000L }
+        }
+        if (fresh.isNotEmpty()) health.insertSleep(fresh)
+        fresh.size
+    }
+    val dailySteps get() = health.observeDailySteps()
+    suspend fun getDailySteps() = health.getDailySteps()
+    suspend fun saveDailySteps(items: List<DailyStepsEntity>) = health.upsertDailySteps(items)
+    val chartNotes get() = health.observeChartNotes()
+    suspend fun saveChartNote(item: ChartNoteEntity) = health.upsertChartNote(item)
+    suspend fun deleteChartNote(id: Long) = health.deleteChartNote(id)
+
     // ---- Emergency card ----
     val emergencyCard get() = health.observeEmergencyCard()
     suspend fun saveEmergencyCard(card: EmergencyCardEntity) = health.upsertEmergencyCard(card.copy(id = 1))
@@ -248,6 +273,9 @@ class SanoRepository(private val db: SanoDatabase) {
         emergencyCard = health.getEmergencyCard(),
         profile = health.getProfile(),
         workouts = health.getWorkouts(),
+        sleep = health.getSleep(),
+        dailySteps = health.getDailySteps(),
+        chartNotes = health.getChartNotes(),
     )
 
     /** Replaces every record with the contents of [data] in a single transaction. */
@@ -269,6 +297,9 @@ class SanoRepository(private val db: SanoDatabase) {
         data.emergencyCard?.let { health.upsertEmergencyCard(it) }
         data.profile?.let { health.upsertProfile(it) }
         health.insertWorkouts(data.workouts)
+        health.insertSleep(data.sleep)
+        health.upsertDailySteps(data.dailySteps)
+        health.insertChartNotes(data.chartNotes)
     }
 
     suspend fun clearAll() = db.withTransaction { clearAllInternal() }
@@ -316,5 +347,6 @@ class SanoRepository(private val db: SanoDatabase) {
         health.deleteAllVitals(); health.deleteAllLabs(); health.deleteAllMeds(); health.deleteAllMedLogs()
         health.deleteAllReports(); health.deleteAllReportFiles(); health.deleteAllReminders(); health.deleteAllCycleEntries()
         health.deleteEmergencyCard(); health.deleteProfile(); health.deleteAllWorkouts()
+        health.deleteAllSleep(); health.deleteAllDailySteps(); health.deleteAllChartNotes()
     }
 }

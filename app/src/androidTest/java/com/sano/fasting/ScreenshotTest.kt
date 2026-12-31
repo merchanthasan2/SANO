@@ -150,7 +150,7 @@ class ScreenshotTest {
         more("Weight and measurements"); shot("30_body_dark")
         swipeUp(); shot("31_body_dark_scrolled")
         swipeUp(); shot("32_body_dark_bottom")
-        device.pressBack(); more("Trends"); shot("40_insights_dark")
+        device.pressBack(); more("Insights"); shot("40_insights_dark")
         swipeUp(); shot("41_insights_dark_scrolled")
         swipeUp(); shot("42_insights_dark_bottom")
         device.pressBack(); tab("Today"); Thread.sleep(800); dump("d_today")

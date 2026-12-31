@@ -127,7 +127,7 @@ class ScreensTest {
     @Config(qualifiers = "w400dp-h1500dp-xhdpi")
     fun pagesUnderMoreOpen() {
         open(ready)
-        for ((row, name) in listOf("Emergency card" to "emergency", "Weekly summary" to "summary", "Weight and measurements" to "body", "Meals and daily log" to "journal", "Trends" to "trends", "Fasting" to "fasting",
+        for ((row, name) in listOf("Emergency card" to "emergency", "Weekly summary" to "summary", "Weight and measurements" to "body", "Meals and daily log" to "journal", "Insights" to "trends", "Fasting" to "fasting",
             "What I track" to "tracking", "Share my progress" to "share", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
             tap("More", last = true); tap(row); assertOpened(row); shot("${name}_light"); back()
         }
@@ -147,7 +147,7 @@ class ScreensTest {
     fun darkScreens() {
         open(ready.copy(themeMode = ThemeMode.DARK, trackedAreas = HealthArea.entries.map { it.key }))
         shot("today_dark"); tap("Medicines", last = true); shot("medicines_dark"); tap("Health", last = true); shot("health_dark"); tap("More", last = true); shot("more_dark")
-        for ((row, name) in listOf("Emergency card" to "emergency", "Trends" to "trends", "Fasting" to "fasting", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
+        for ((row, name) in listOf("Emergency card" to "emergency", "Insights" to "trends", "Fasting" to "fasting", "Connected devices and apps" to "connected", "Settings and backup" to "settings")) {
             tap("More", last = true); tap(row); assertOpened(row); shot("${name}_dark"); back()
         }
         for (t in com.sano.fasting.domain.CareTopic.entries) { tap("Health", last = true); tap(t.title); shot("care_${t.key}_dark"); back() }

@@ -366,6 +366,14 @@ fun CycleScreen(
                 }
             }
 
+            if (com.sano.fasting.domain.Insight.CYCLE_PATTERNS.on(s)) item {
+                val data by vm.healthData.collectAsStateWithLifecycle()
+                val patterns = remember(data, s.cycleLengthDays, s.periodLengthDays) {
+                    com.sano.fasting.domain.Analytics.cyclePatterns(data, s.cycleLengthDays, s.periodLengthDays)
+                }
+                CyclePatternsCard(patterns, s.glucoseUnit)
+            }
+
             item { SectionTitle("Cycle history") }
 
             if (summary.spans.isEmpty()) {
@@ -748,4 +756,29 @@ private fun CycleSettingsDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
+}
+
+/** 12. What tends to happen in each phase: the most logged symptoms and moods, and sleep or sugar when they are tracked. */
+@Composable
+private fun CyclePatternsCard(patterns: List<com.sano.fasting.domain.PhasePattern>, gu: com.sano.fasting.domain.GlucoseUnit) {
+    com.sano.fasting.ui.components.SanoCard(Modifier.fillMaxWidth()) {
+        Text("Patterns by phase", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(6.dp))
+        if (patterns.isEmpty()) {
+            Text("After two cycles with symptoms or moods logged, you'll see what tends to come with each phase.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@SanoCard
+        }
+        patterns.forEach { p ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text("${p.phase.label} · ${p.days} days logged", style = MaterialTheme.typography.titleMedium)
+                val bits = buildList {
+                    if (p.symptoms.isNotEmpty()) add(p.symptoms.take(3).joinToString(", ") { "${it.first.label.lowercase()} (${it.second})" })
+                    if (p.moods.isNotEmpty()) add("feeling " + p.moods.take(2).joinToString(" or ") { it.first.label.lowercase() })
+                    p.sleepMin?.let { add("sleep ${com.sano.fasting.domain.Analytics.minutes(it.toInt())}") }
+                    p.glucose?.let { add("sugar ${com.sano.fasting.domain.Health.glucose(it, gu)}") }
+                }
+                Text(if (bits.isEmpty()) "Nothing stands out yet" else bits.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

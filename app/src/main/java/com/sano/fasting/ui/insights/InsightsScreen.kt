@@ -11,6 +11,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.health.connect.client.PermissionController
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.runtime.LaunchedEffect
+import com.sano.fasting.domain.Analytics
+import com.sano.fasting.domain.Insight
+import com.sano.fasting.domain.Metric
+import com.sano.fasting.domain.SleepStats
+import com.sano.fasting.domain.Tone
+import com.sano.fasting.domain.TrendRange
+import com.sano.fasting.domain.Units
+import com.sano.fasting.health.HealthConnectSync
+import com.sano.fasting.ui.components.ChartPoint
+import com.sano.fasting.ui.components.LineChart
+import com.sano.fasting.ui.components.PieceGroup
+import com.sano.fasting.ui.components.PieceRow
+import com.sano.fasting.ui.components.InnerPiece
+import com.sano.fasting.ui.components.SanoIconWell
+import com.sano.fasting.ui.components.SanoTonalButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
@@ -61,7 +81,23 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) -> Unit) {
+fun InsightsScreen(
+    vm: SanoViewModel,
+    s: UserSettings,
+    openVital: (VitalType) -> Unit,
+    openSleep: () -> Unit = {},
+    openLabs: () -> Unit = {},
+    openSettings: () -> Unit = {},
+    openWeight: () -> Unit = {},
+) {
+    val data by vm.healthData.collectAsStateWithLifecycle()
+    val metrics by vm.metrics.collectAsStateWithLifecycle()
+    val notes by vm.chartNotes.collectAsStateWithLifecycle()
+    val u = remember(s) { Units.of(s) }
+    var stepsRange by rememberSaveable { mutableStateOf(TrendRange.MONTH) }
+    var addingNote by remember { mutableStateOf(false) }
+    val askSteps = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.refreshSteps() }
+    LaunchedEffect(Unit) { if (Insight.STEPS.on(s)) vm.refreshSteps() }
     val completed by vm.completed.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -74,6 +110,14 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) ->
     var period by rememberSaveable { mutableStateOf("Week") }
     var badge by remember { mutableStateOf<Achievement?>(null) }
 
+    // Worked out once per change of data, not on every frame.
+    val score = remember(data, tracked, u) { if (Insight.DAILY_SCORE.on(s)) Analytics.dayScore(data, tracked, u) else null }
+    val weekCard = remember(data, metrics, u) { if (Insight.WEEKLY_CARD.on(s)) Analytics.weekCard(data, metrics, u) else null }
+    val highlights = remember(data, metrics, u, s.insightSwitches) { if (Insight.HIGHLIGHTS.on(s)) Analytics.highlights(data, metrics, u, Insight.USUAL_RANGE.on(s)) else emptyList() }
+    val effects = remember(data, u) { if (Insight.MEDS_VS_READINGS.on(s)) Analytics.medEffects(data, u) else emptyList() }
+    val links = remember(data, u) { if (Insight.CONNECTIONS.on(s)) Analytics.connections(data, u) else emptyList() }
+    val comparisons = remember(data, metrics, u) { if (Insight.COMPARE.on(s)) Analytics.compareMonths(data, metrics, u) else emptyList() }
+    val streaks = remember(data, tracked, u) { Analytics.streaks(data, tracked, u) }
     val all = completed + listOfNotNull(active)
     val today = LocalDate.now()
     val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
@@ -85,7 +129,41 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) ->
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Text("How things have been going", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("How things have been going", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                SanoIconWell(Icons.Rounded.Tune, "Choose insights", onClick = openSettings)
+            }
+        }
+        if (Insight.DAILY_SCORE.on(s)) {
+            item { if (score != null) ScoreCard(score) else EmptyInsight("Yesterday's score", "Log sleep, steps, medicines or readings and your score for the day appears here the next morning.") }
+        }
+        if (Insight.WEEKLY_CARD.on(s)) weekCard?.let { card -> item { WeekCardView(card) } }
+        if (Insight.HIGHLIGHTS.on(s)) {
+            if (highlights.isNotEmpty()) item { HighlightsCard(highlights) }
+        }
+        if (Insight.TIME_IN_RANGE.on(s)) {
+            val bp = Analytics.bpAtTarget(data.vitals, 14)
+            val sugar = Analytics.glucoseInRange(data.vitals, 14)
+            if (bp.total > 0) item { InRangeCard("Blood pressure at target", bp, "below 130/80", 14) }
+            if (sugar.total > 0) item { InRangeCard("Blood sugar in range", sugar, "in your target range", 14) }
+        }
+        if (Insight.MEDS_VS_READINGS.on(s) && meds.any { it.active }) {
+            item {
+                SanoCard(Modifier.fillMaxWidth()) {
+                    Text("Medicines and readings", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    if (effects.isEmpty()) Text(
+                        "Once there are at least 4 days with every dose taken and 4 with one missed, each with a reading, you'll see how they compare. Missing few doses is the best news.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        effects.forEach { e -> Sentence(e.text, if (e.takenAvg < e.missedAvg) Tone.GOOD else Tone.NEUTRAL) }
+                    }
+                    if (effects.isNotEmpty()) Text("Many things change readings. Never stop or change a medicine without your doctor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
         if (meds.any { it.active }) item {
             val week = remember(meds, logs, days) { days.map { d -> Health.dosesOn(d, meds, logs).let { l -> l.count { it.taken } to l.size } } }
             val full = week.count { (taken, total) -> total > 0 && taken == total }
@@ -125,6 +203,73 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) ->
                         Modifier.weight(1f), (if (latestGl != null) glList else hrList).map { it.value.toFloat() },
                     ) { openVital(second) }
                 }
+            }
+        }
+        if (HealthArea.SLEEP in tracked) item {
+            val sum = SleepStats.summary(data.sleep, s.sleepGoalMinutes)
+            ReadingTile(
+                "Sleep", "sleep", Hue.FASTING, sum?.let { Analytics.minutes(it.averageMin) }, "", sum?.let { "Average of ${it.nights} nights" } ?: "Add a night or connect your watch",
+                Modifier.fillMaxWidth(), SleepStats.nights(data.sleep).values.toList().takeLast(14).map { it.toFloat() },
+            ) { openSleep() }
+        }
+        if (Insight.CONNECTIONS.on(s)) item { ConnectionsCard(links) }
+        if (Insight.TIME_OF_DAY.on(s)) {
+            val bpPts = Analytics.points(Metric.BLOOD_PRESSURE, data)
+            val sugarPts = Analytics.points(Metric.GLUCOSE, data)
+            if (bpPts.isNotEmpty()) item {
+                HeatmapCard("Blood pressure by time of day", Analytics.heatmap(bpPts), Hue.HEART.tint, Analytics.dayPartText(Metric.BLOOD_PRESSURE, bpPts, u), { "${it.toInt()}" })
+            }
+            if (sugarPts.isNotEmpty()) item {
+                HeatmapCard("Blood sugar by time of day", Analytics.heatmap(sugarPts), Hue.SUGAR.tint, Analytics.dayPartText(Metric.GLUCOSE, sugarPts, u), { Health.glucose(it, s.glucoseUnit, withUnit = false) })
+            }
+        }
+        if (Insight.WEIGHT_TREND.on(s) && data.weights.size >= 3) item { WeightTrendCard(vm, s, openWeight) }
+        if (Insight.STEPS.on(s)) item {
+            val pts = Analytics.trend(Analytics.points(Metric.STEPS, data), stepsRange)
+            SanoCard(Modifier.fillMaxWidth()) {
+                Text("Steps", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                if (data.steps.isEmpty()) {
+                    Text("Steps come from Health Connect, which gathers them from your phone, watch or band.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    SanoTonalButton("Allow steps", onClick = { askSteps.launch(setOf(HealthConnectSync.STEPS_PERMISSION)) }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LineChart(
+                        points = pts.map { ChartPoint(it.time, it.value.toFloat()) },
+                        color = Hue.STEPS.tint,
+                        goal = s.stepGoal.toFloat(),
+                        average = pts.takeIf { it.isNotEmpty() }?.let { p -> p.map { it.value }.average().toFloat() },
+                        notes = if (Insight.CHART_NOTES.on(s)) notes.map { it.time } else emptyList(),
+                        valueLabel = { String.format(Locale.getDefault(), "%,.0f", it) },
+                        dateLabel = { Format.shortDate(it) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    RangeChips(stepsRange) { stepsRange = it }
+                    if (pts.isNotEmpty()) Text(
+                        "Average ${String.format(Locale.getDefault(), "%,.0f", pts.map { it.value }.average())} a day, goal ${String.format(Locale.getDefault(), "%,d", s.stepGoal)}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+        if (Insight.COMPARE.on(s)) {
+            if (comparisons.isNotEmpty()) item { CompareCard(comparisons) }
+        }
+        if (Insight.LAB_TIMELINE.on(s) && data.labs.isNotEmpty()) item {
+            PieceGroup {
+                PieceRow(InnerPiece, "Lab results over time", "${data.labs.map { it.marker }.distinct().size} tests, each with its trend", "lab", Hue.LABS, onClick = openLabs)
+            }
+        }
+        if (Insight.BADGES.on(s)) {
+            if (streaks.isNotEmpty()) item { StreaksCard(streaks) }
+        }
+        if (Insight.CHART_NOTES.on(s)) item {
+            SanoCard(Modifier.fillMaxWidth()) {
+                Text("Notes on charts", style = MaterialTheme.typography.titleLarge)
+                Text("Mark things that may change your readings, such as a new medicine or an illness.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChartNotesList(notes.sortedByDescending { it.time }) { vm.deleteChartNote(it) }
+                Spacer(Modifier.height(8.dp))
+                SanoTonalButton("Add a note", onClick = { addingNote = true }, icon = Icons.Rounded.Add, modifier = Modifier.fillMaxWidth())
             }
         }
         if (HealthArea.WATER in tracked || water.isNotEmpty()) {
@@ -192,7 +337,7 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) ->
             }
         }
         // Only what was reached. A wall of locked badges helps nobody.
-        val reached = achievements.filter { it.unlocked }
+        val reached = achievements.filter { it.unlocked } + if (Insight.BADGES.on(s)) Analytics.badges(streaks).filter { it.unlocked } else emptyList()
         if (reached.isNotEmpty()) {
             item { SectionTitle("Reached so far") }
             item {
@@ -208,6 +353,7 @@ fun InsightsScreen(vm: SanoViewModel, s: UserSettings, openVital: (VitalType) ->
         }
     }
 
+    if (addingNote) ChartNoteDialog(onDismiss = { addingNote = false }) { t, text -> vm.addChartNote(t, text); addingNote = false }
     badge?.let { a ->
         AlertDialog(
             onDismissRequest = { badge = null },
@@ -241,3 +387,45 @@ private fun Badge(a: Achievement, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun EmptyInsight(title: String, text: String) = SanoCard(Modifier.fillMaxWidth()) {
+    Text(title, style = MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(6.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** 11. The smoothed weight line over the raw weigh-ins, with the weekly rate and the goal date. */
+@Composable
+fun WeightTrendCard(vm: SanoViewModel, s: UserSettings, onOpen: (() -> Unit)? = null) {
+    val weights by vm.weights.collectAsStateWithLifecycle()
+    val notes by vm.chartNotes.collectAsStateWithLifecycle()
+    val trend = remember(weights, s.goalWeightKg) { Analytics.weightTrend(weights, s.goalWeightKg) } ?: return
+    val recent = trend.line.takeLast(90)
+    val from = recent.firstOrNull()?.time ?: 0L
+    SanoCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Text("Weight trend", style = MaterialTheme.typography.titleLarge)
+        Text("The line smooths out day-to-day swings from water and food.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        LineChart(
+            points = recent.map { ChartPoint(it.time, Format.weightValue(it.value, s.unitSystem).toFloat()) },
+            secondary = weights.filter { it.time >= from }.map { ChartPoint(it.time, Format.weightValue(it.kg, s.unitSystem).toFloat()) },
+            secondaryColor = Hue.BODY.tint.copy(alpha = 0.45f),
+            color = Hue.BODY.tint,
+            goal = s.goalWeightKg?.let { Format.weightValue(it, s.unitSystem).toFloat() },
+            notes = if (Insight.CHART_NOTES.on(s)) notes.map { it.time } else emptyList(),
+            valueLabel = { String.format(Locale.getDefault(), "%.1f", it) },
+            dateLabel = { Format.shortDate(it) },
+        )
+        Spacer(Modifier.height(8.dp))
+        val rate = trend.perWeekKg
+        Text(
+            buildString {
+                append("Trend ${Format.weight(trend.currentKg, s.unitSystem)}")
+                if (rate != null) append(if (kotlin.math.abs(rate) < 0.05) ", steady" else ", ${if (rate < 0) "down" else "up"} ${Format.weight(kotlin.math.abs(rate), s.unitSystem)} a week")
+                trend.goalDate?.let { append(". At this rate you may reach your goal around ${Format.date(Format.startOfDay(it))}.") }
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}

@@ -2,6 +2,7 @@ package com.sano.fasting.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -106,8 +107,12 @@ fun HomeScreen(
     openShare: () -> Unit,
     openEmergency: () -> Unit,
     openProfile: () -> Unit,
+    openSleep: () -> Unit = {},
+    openInsights: () -> Unit = {},
 ) {
     val tracked by vm.tracked.collectAsStateWithLifecycle()
+    val healthData by vm.healthData.collectAsStateWithLifecycle()
+    val metrics by vm.metrics.collectAsStateWithLifecycle()
     val meds by vm.medications.collectAsStateWithLifecycle()
     val logs by vm.medLogs.collectAsStateWithLifecycle()
     val reminders by vm.reminders.collectAsStateWithLifecycle()
@@ -142,6 +147,12 @@ fun HomeScreen(
     val workoutGoal = profile?.workoutsPerWeek ?: 0
     val weekStart = Format.startOfDay(today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)))
     val workoutsDone = workouts.count { it.time >= weekStart }
+    val units = remember(s) { com.sano.fasting.domain.Units.of(s) }
+    val score = remember(healthData, tracked, units, today) { if (com.sano.fasting.domain.Insight.DAILY_SCORE.on(s)) com.sano.fasting.domain.Analytics.dayScore(healthData, tracked, units, today.minusDays(1)) else null }
+    // The weekly card shows on Monday and Tuesday until it is closed.
+    val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val showWeek = com.sano.fasting.domain.Insight.WEEKLY_CARD.on(s) && today.toEpochDay() - monday.toEpochDay() <= 1 && s.weekCardClosed != monday.toEpochDay()
+    val weekCard = remember(healthData, metrics, units, showWeek) { if (showWeek) com.sano.fasting.domain.Analytics.weekCard(healthData, metrics, units, today) else null }
 
     val profileCard: LazyListScope.() -> Unit = {
         if (profile == null && !s.profileCardDismissed) block("profile") {
@@ -170,6 +181,13 @@ fun HomeScreen(
         }
         block("update") { UpdateBanner(vm, s) }
         block("add_reading") { AddReadingButton(onClick = { sheet = HomeSheet.PickReading }) }
+        weekCard?.let { card ->
+            block("week_card") {
+                com.sano.fasting.ui.insights.WeekCardView(card, Modifier.clickable(onClick = openInsights)) {
+                    vm.updateSettings { it.copy(weekCardClosed = monday.toEpochDay()) }
+                }
+            }
+        }
 
         // ---- Now
         block("now_title") { SectionTitle("Now") }
@@ -252,9 +270,13 @@ fun HomeScreen(
                 ReadingTile("Weight", "weight", Hue.BODY, value, unit, Health.ago(w.time), m, onClick = openBody)
             } }
             steps?.lastOrNull()?.let { (_, n) -> add { m -> ReadingTile("Steps", "steps", Hue.STEPS, NumberFormat.getIntegerInstance().format(n), "", "Today", m, onClick = openShare) } }
+            com.sano.fasting.domain.SleepStats.nights(healthData.sleep)[today]?.takeIf { HealthArea.SLEEP in tracked }?.let { min -> add { m ->
+                ReadingTile("Sleep", "sleep", Hue.FASTING, com.sano.fasting.domain.Analytics.minutes(min), "", "Last night", m, onClick = openSleep)
+            } }
         }
         block("readings_title") { SectionTitle("Latest readings") }
         if (tiles.isNotEmpty()) block("readings") { TwoUp(tiles) }
+        score?.let { sc -> block("score") { Box(Modifier.clickable(onClick = openInsights)) { com.sano.fasting.ui.insights.ScoreCard(sc) } } }
         if (due.isNotEmpty()) profileCard()
         block("emergency") {
             Pieces(rows = listOf { shape -> PieceRow(shape, "Emergency card", "Allergies, medicines and who to call", "emergency", Hue.EMERGENCY, onClick = openEmergency) })

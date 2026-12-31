@@ -273,6 +273,8 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openShare = { page("share") },
                     openEmergency = { page("emergency") },
                     openProfile = openProfile,
+                    openSleep = { page("health/sleep") },
+                    openInsights = { page("insights") },
                 )
             }
             screen("meds") {
@@ -311,6 +313,9 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openSetup = { page("tracking") },
                     openConnectedHealth = { nav.navigate("connected_health") },
                     openCare = { page("care/${it.key}") },
+                    openSleep = { page("health/sleep") },
+                    openInsights = { page("insights") },
+                    openLabTimeline = { page("insights/labs") },
                 )
             }
             screen("health/cycle") {
@@ -342,7 +347,18 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                 val id = entry.arguments?.getString("id")?.toLongOrNull() ?: -1L
                 ReportDetailScreen(vm, id, onBack = { nav.popBackStack() }, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") })
             }
-            screen("insights") { WithBack(back, "Trends") { InsightsScreen(vm, s, openVital = { nav.navigate("health/vital/${it.key}") }) } }
+            screen("insights") {
+                WithBack(back, "Insights") {
+                    InsightsScreen(
+                        vm, s, openVital = { nav.navigate("health/vital/${it.key}") },
+                        openSleep = { page("health/sleep") }, openLabs = { page("insights/labs") },
+                        openSettings = { page("settings/insights") }, openWeight = { page("body") },
+                    )
+                }
+            }
+            screen("insights/labs") { WithBack(back, "Lab results over time") { com.sano.fasting.ui.insights.LabTimelineScreen(vm, openLab = { nav.navigate("health/lab/${Uri.encode(it)}") }) } }
+            screen("settings/insights") { WithBack(back, "Insights & analytics") { com.sano.fasting.ui.settings.InsightsSettingsScreen(vm, s) } }
+            screen("health/sleep") { com.sano.fasting.ui.sleep.SleepScreen(vm, s, onBack = { nav.popBackStack() }, openConnected = { nav.navigate("connected_health") }) }
             screen("more") { MoreScreen(vm, s, open = { page(it) }, openProfile = openProfile) }
             screen("summary") { WithBack(back, "Weekly summary") { SummaryScreen(vm, s) } }
             screen("tracking") { WithBack(back, "What I track") { TrackingScreen(vm) } }
@@ -360,6 +376,7 @@ private fun MainScaffold(vm: SanoViewModel, s: UserSettings, pendingAction: Stri
                     openConnectedHealth = { nav.navigate("connected_health") },
                     openReminders = { medsSection = 1; nav.popBackStack(); go("meds") },
                     openCycle = { nav.navigate("health/cycle") },
+                    openInsights = { page("settings/insights") },
                 )
             }
         }

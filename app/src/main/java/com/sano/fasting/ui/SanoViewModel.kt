@@ -43,6 +43,13 @@ import com.sano.fasting.domain.CycleTracker
 import com.sano.fasting.data.EmergencyCardEntity
 import com.sano.fasting.data.HealthProfileEntity
 import com.sano.fasting.data.WorkoutEntity
+import com.sano.fasting.data.SleepEntity
+import com.sano.fasting.data.DailyStepsEntity
+import com.sano.fasting.data.ChartNoteEntity
+import com.sano.fasting.domain.Analytics
+import com.sano.fasting.domain.HealthData
+import com.sano.fasting.domain.Insight
+import com.sano.fasting.domain.Metric
 import com.sano.fasting.domain.ProfilePlan
 import com.sano.fasting.notify.DoseSnoozes
 import com.sano.fasting.notify.NotificationHelper
@@ -245,6 +252,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
         val saved = repo.saveWeight(w)
         c.settings.update { s -> if (s.startWeightKg == null) s.copy(startWeightKg = w.kg) else s }
         toast("Weight saved")
+        c.controller.refreshWidget()
         HealthConnectSync.pushWeight(c.appContextForUi, c.settings, saved)
     }
     fun deleteWeight(w: WeightEntity) = viewModelScope.launch(Dispatchers.IO) {
@@ -265,6 +273,7 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     fun saveVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
         val saved = repo.saveVital(v)
         toast("Reading saved")
+        c.controller.refreshWidget()
         HealthConnectSync.pushVital(c.appContextForUi, c.settings, saved)
     }
     fun deleteVital(v: VitalEntity) = viewModelScope.launch(Dispatchers.IO) {
@@ -321,6 +330,50 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
 
     val profile: StateFlow<HealthProfileEntity?> = c.fromDb { profile }.state(null)
 
+    // ---- Sleep, stored steps, chart notes and insights ----
+    val sleep: StateFlow<List<SleepEntity>> = c.fromDb { sleep }.state(emptyList())
+    val storedSteps: StateFlow<List<DailyStepsEntity>> = c.fromDb { dailySteps }.state(emptyList())
+    val chartNotes: StateFlow<List<ChartNoteEntity>> = c.fromDb { chartNotes }.state(emptyList())
+
+    private data class Habits(val fasts: List<FastEntity>, val sleep: List<SleepEntity>, val steps: List<DailyStepsEntity>, val workouts: List<WorkoutEntity>, val cycle: List<CycleEntryEntity>)
+
+    /** Everything the analytics read, in one value. */
+    val healthData: StateFlow<HealthData> = combine(
+        combine(vitals, weights, labResults, medications, medLogs) { v, w, l, m, ml -> HealthData(vitals = v, weights = w, labs = l, meds = m, medLogs = ml) },
+        combine(completed, sleep, storedSteps, workouts, cycleEntries) { f, sl, st, wo, cy -> Habits(f, sl, st, wo, cy) },
+    ) { d, h -> d.copy(fasts = h.fasts, sleep = h.sleep, steps = h.steps, workouts = h.workouts, cycle = h.cycle) }.state(HealthData())
+
+    /** The measures the analytics talk about: what the person tracks, plus steps once that insight is on. */
+    val metrics: StateFlow<List<Metric>> = combine(tracked, c.settings.settings, storedSteps) { t, s, st -> Analytics.metricsFor(t, s, st.isNotEmpty()) }
+        .state(emptyList())
+
+    fun setWidgetMetric(m: Metric) = viewModelScope.launch(Dispatchers.IO) {
+        c.settings.update { it.copy(widgetMetric = m.key) }
+        c.controller.refreshWidget()
+    }
+    fun setInsight(i: Insight, on: Boolean) = updateSettings { it.copy(insightSwitches = it.insightSwitches + (i.key to on)) }
+
+    fun saveSleep(night: SleepEntity) = viewModelScope.launch(Dispatchers.IO) {
+        val id = repo.saveSleep(night)
+        c.controller.refreshWidget()
+        val text = "Sleep saved, ${Analytics.minutes(night.minutes)}"
+        if (night.id == 0L) messages.trySend(UiMessage(text) { viewModelScope.launch(Dispatchers.IO) { repo.deleteSleep(id) } }) else toast(text)
+    }
+    fun deleteSleep(night: SleepEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteSleep(night.id)
+        messages.trySend(UiMessage("Night removed") { viewModelScope.launch(Dispatchers.IO) { repo.saveSleep(night) } })
+    }
+
+    fun addChartNote(time: Long, text: String) = viewModelScope.launch(Dispatchers.IO) {
+        if (text.isBlank()) return@launch
+        repo.saveChartNote(ChartNoteEntity(time = time, text = text.trim()))
+        toast("Note added to your charts")
+    }
+    fun deleteChartNote(note: ChartNoteEntity) = viewModelScope.launch(Dispatchers.IO) {
+        repo.deleteChartNote(note.id)
+        messages.trySend(UiMessage("Note removed") { viewModelScope.launch(Dispatchers.IO) { repo.saveChartNote(note) } })
+    }
+
     /** Saves the setup answers and creates the reminders they ask for. */
     fun saveProfile(answers: ProfileAnswers) = viewModelScope.launch(Dispatchers.IO) {
         val p = answers.profile.copy(completedAt = System.currentTimeMillis())
@@ -359,7 +412,14 @@ class SanoViewModel(private val c: AppContainer) : ViewModel() {
     private val _steps = MutableStateFlow<List<Pair<LocalDate, Long>>?>(null)
     /** The last seven days, today last; null until Health Connect allows reading steps. */
     val steps: StateFlow<List<Pair<LocalDate, Long>>?> = _steps.asStateFlow()
-    fun refreshSteps() = viewModelScope.launch { _steps.value = HealthConnectSync.dailySteps(c.appContextForUi) }
+    fun refreshSteps() = viewModelScope.launch {
+        val days = HealthConnectSync.dailySteps(c.appContextForUi)
+        _steps.value = days
+        // Kept, so trends can show months of steps.
+        days?.filter { it.second > 0 }?.takeIf { it.isNotEmpty() }?.let { d ->
+            kotlinx.coroutines.withContext(Dispatchers.IO) { repo.saveDailySteps(d.map { DailyStepsEntity(it.first.toEpochDay(), it.second) }) }
+        }
+    }
     fun testMedicationReminder(med: MedicationEntity, slot: Int) {
         if (!NotificationHelper.canNotify(c.appContextForUi)) {
             toast("Enable notifications in Settings first")

@@ -126,8 +126,18 @@ fun HealthScreen(
     openSetup: () -> Unit = {},
     openConnectedHealth: () -> Unit = {},
     openCare: (CareTopic) -> Unit = {},
+    openSleep: () -> Unit = {},
+    openInsights: () -> Unit = {},
+    openLabTimeline: () -> Unit = {},
 ) {
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val healthData by vm.healthData.collectAsStateWithLifecycle()
+    val metrics by vm.metrics.collectAsStateWithLifecycle()
+    val highlights = remember(healthData, metrics, s) {
+        if (com.sano.fasting.domain.Insight.HIGHLIGHTS.on(s))
+            com.sano.fasting.domain.Analytics.highlights(healthData, metrics, com.sano.fasting.domain.Units.of(s), com.sano.fasting.domain.Insight.USUAL_RANGE.on(s))
+        else emptyList()
+    }
     val tracked by vm.tracked.collectAsStateWithLifecycle()
     val vitals by vm.vitals.collectAsStateWithLifecycle()
     val labs by vm.labResults.collectAsStateWithLifecycle()
@@ -179,6 +189,7 @@ fun HealthScreen(
             }
         }
         item { com.sano.fasting.ui.home.AddReadingButton(onClick = { addReading = true }) }
+        if (highlights.isNotEmpty() && category == HealthCategory.ALL) item { com.sano.fasting.ui.insights.HighlightsCard(highlights, onMore = openInsights) }
 
         // Category Filter Row
         item {
@@ -252,7 +263,15 @@ fun HealthScreen(
                     VitalType.entries.filter { HealthArea.forVital(it) in tracked || vitals.any { v -> v.type == it.key } }
                         .ifEmpty { listOf(VitalType.BLOOD_PRESSURE, VitalType.GLUCOSE, VitalType.HEART_RATE, VitalType.SPO2) }
                 }
-                TwoUp(shownVitals.map { t ->
+                val sleepTile: List<@Composable (Modifier) -> Unit> = if (HealthArea.SLEEP in tracked || healthData.sleep.isNotEmpty()) listOf({ m ->
+                    val nights = com.sano.fasting.domain.SleepStats.nights(healthData.sleep)
+                    val last = nights.entries.lastOrNull()
+                    ReadingTile(
+                        "Sleep", "sleep", com.sano.fasting.ui.theme.Hue.FASTING, last?.let { com.sano.fasting.domain.Analytics.minutes(it.value) }, "",
+                        last?.let { "Night to ${Format.shortDate(Format.startOfDay(it.key))}" } ?: "Add a night", m, nights.values.toList().takeLast(10).map { it.toFloat() },
+                    ) { openSleep() }
+                }) else emptyList()
+                val vitalTiles: List<@Composable (Modifier) -> Unit> = shownVitals.map { t ->
                     { m ->
                         val list = vitals.filter { it.type == t.key && HealthVisuals.isComparable(it) }.takeLast(10)
                         val last = list.lastOrNull()
@@ -261,7 +280,8 @@ fun HealthScreen(
                             last?.let { listOfNotNull(HealthVisuals.assess(it)?.label, Health.ago(it.time)).joinToString(", ") } ?: "Add a reading", m, list.map { it.value.toFloat() },
                         ) { if (last != null) openVital(t) else sheet = HealthSheet.Vital(t) }
                     }
-                })
+                }
+                TwoUp(vitalTiles + sleepTile)
             }
         }
 
@@ -288,6 +308,11 @@ fun HealthScreen(
                 active.ifEmpty { listOf(LabGroup.DIABETES, LabGroup.LIPIDS, LabGroup.KIDNEY, LabGroup.VITAMINS) }
             }
 
+            if (com.sano.fasting.domain.Insight.LAB_TIMELINE.on(s) && labs.isNotEmpty()) item(key = "lab_timeline") {
+                PieceGroup {
+                    PieceRow(InnerPiece, "All results over time", "${labs.map { it.marker }.distinct().size} tests with their trends", "trends", com.sano.fasting.ui.theme.Hue.LABS, onClick = openLabTimeline)
+                }
+            }
             item(key = "panels") {
                 PieceGroup {
                     visibleGroups.forEach { g ->

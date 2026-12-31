@@ -75,6 +75,14 @@ class AppContainer(
             }
         }
         appScope.launch(Dispatchers.IO) {
+            // Sleep and steps arrived after people had chosen what to track and sync: add them once.
+            settings.update { s ->
+                if (s.sleepIntroduced) s else s.copy(
+                    sleepIntroduced = true,
+                    trackedAreas = s.trackedAreas?.let { if ("sleep" in it) it else it + "sleep" },
+                    healthConnectTypes = s.healthConnectTypes + listOf("sleep", "steps").filter { it !in s.healthConnectTypes },
+                )
+            }
             val s = settings.current()
             if (s.healthConnectEnabled && s.healthConnectAutoSync) {
                 com.sano.fasting.health.HealthConnectSync.syncNow(appContext, repository, settings, healthSyncStore, automatic = true)
@@ -168,5 +176,6 @@ class FastingController(
 
     suspend fun refreshWidget() {
         runCatching { FastingWidget.refresh(context) }
+        runCatching { com.sano.fasting.widget.TrendWidget.refresh(context) }
     }
 }

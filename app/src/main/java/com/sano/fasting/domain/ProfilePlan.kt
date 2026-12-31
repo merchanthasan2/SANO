@@ -63,7 +63,7 @@ object ProfilePlan {
     }
 
     fun areas(p: HealthProfileEntity, takesMedicines: Boolean, tracksFasting: Boolean): Set<HealthArea> = buildSet {
-        add(HealthArea.WEIGHT); add(HealthArea.CHECKUPS)
+        add(HealthArea.WEIGHT); add(HealthArea.SLEEP); add(HealthArea.CHECKUPS)
         if (takesMedicines) add(HealthArea.MEDICINES)
         val c = p.conditionSet
         if ((p.bpPerWeek ?: 0) > 0 || "bp" in c || "heart" in c) add(HealthArea.BLOOD_PRESSURE)

@@ -276,7 +276,7 @@ fun AreaMark(areaKey: String, accent: Color, modifier: Modifier = Modifier, size
 }
 
 fun areaDrawing(areaKey: String): String = when (areaKey) {
-    "fasting" -> "fasting"; "meals" -> "food"; "water" -> "water"; "weight" -> "weight"; "measurements" -> "measure"
+    "fasting" -> "fasting"; "meals" -> "food"; "water" -> "water"; "sleep" -> "sleep"; "weight" -> "weight"; "measurements" -> "measure"
     "bp" -> "heart_pressure"; "glucose" -> "blood_sugar"; "vitals" -> "pulse"; "ketones" -> "lab"; "thyroid" -> "thyroid"
     "lipids" -> "lab"; "organs" -> "kidney"; "vitamins" -> "vitamins"; "cycle" -> "cycle"; "meds" -> "medicines"; else -> "checkup"
 }

@@ -115,6 +115,19 @@ data class UserSettings(
     /** Who the cycle is tracked for, when [cycleForOther] is on. */
     val cycleOtherName: String = "",
     val cycleOtherAge: Int? = null,
+    // Insights and sleep
+    /** Analytics switched on or off by the person, by [com.sano.fasting.domain.Insight] key; the rest use their defaults. */
+    val insightSwitches: Map<String, Boolean> = emptyMap(),
+    val sleepGoalMinutes: Int = 8 * 60,
+    val stepGoal: Int = 8000,
+    val remindBedtime: Boolean = false,
+    val bedtimeMinute: Int = 22 * 60 + 30,
+    /** What the trend widget shows: a [com.sano.fasting.domain.Metric] key. */
+    val widgetMetric: String = "weight",
+    /** Sleep is added once to what an existing install tracks, the first time this version runs. */
+    val sleepIntroduced: Boolean = false,
+    /** The Monday (epoch day) whose weekly card was closed on Home. */
+    val weekCardClosed: Long = 0L,
     // Care
     val remindRefills: Boolean = true,
     /** Weekly nudge to send the family summary. */

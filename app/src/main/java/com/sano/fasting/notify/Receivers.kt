@@ -56,6 +56,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     context, 4, "Evening meal check-in", "Record your evening meal or nutrition notes for today.",
                     "Log meal", FastActionReceiver.ACTION_OPEN_MEAL,
                 )
+                AlarmScheduler.TYPE_BEDTIME -> if (s.remindBedtime) NotificationHelper.reminder(
+                    context, 8, "Time to wind down",
+                    "Bed in about 30 minutes keeps your sleep regular. Aim for ${com.sano.fasting.domain.Analytics.minutes(s.sleepGoalMinutes)} tonight.",
+                )
                 AlarmScheduler.TYPE_WEIGH_IN -> NotificationHelper.reminder(
                     context, 5, "Weigh-in reminder", "Step on the scale for consistent weight tracking.",
                     "Log weight", FastActionReceiver.ACTION_OPEN_WEIGHT,

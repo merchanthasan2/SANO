@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Science
@@ -47,6 +48,7 @@ object HealthVisuals {
         com.sano.fasting.domain.HealthArea.FASTING -> Hue.FASTING.tint
         com.sano.fasting.domain.HealthArea.MEALS -> Hue.FOOD.tint
         com.sano.fasting.domain.HealthArea.WATER -> Hue.WATER.tint
+        com.sano.fasting.domain.HealthArea.SLEEP -> Hue.FASTING.tint
         com.sano.fasting.domain.HealthArea.WEIGHT -> Hue.BODY.tint
         com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Hue.BODY.tint
         com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Hue.HEART.tint
@@ -66,6 +68,7 @@ object HealthVisuals {
         com.sano.fasting.domain.HealthArea.FASTING -> Icons.Rounded.Timer
         com.sano.fasting.domain.HealthArea.MEALS -> Icons.Rounded.Restaurant
         com.sano.fasting.domain.HealthArea.WATER -> Icons.Rounded.WaterDrop
+        com.sano.fasting.domain.HealthArea.SLEEP -> Icons.Rounded.NightsStay
         com.sano.fasting.domain.HealthArea.WEIGHT -> Icons.Rounded.MonitorWeight
         com.sano.fasting.domain.HealthArea.MEASUREMENTS -> Icons.Rounded.Straighten
         com.sano.fasting.domain.HealthArea.BLOOD_PRESSURE -> Icons.Rounded.MonitorHeart

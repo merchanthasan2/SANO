@@ -16,7 +16,9 @@ enum class HealthSyncCategory(val key: String, val title: String, val subtitle: 
     BLOOD_PRESSURE("bp", "Blood pressure", "Systolic and diastolic readings"),
     GLUCOSE("glucose", "Blood sugar", "Readings and meal timing"),
     HEART_RATE("heart_rate", "Heart rate", "From your watch or band, and resting rate"),
-    VITALS("vitals", "Oxygen and temperature", "Blood oxygen and body temperature");
+    VITALS("vitals", "Oxygen and temperature", "Blood oxygen and body temperature"),
+    SLEEP("sleep", "Sleep", "Nights and sleep stages from your watch or band (read only)"),
+    STEPS("steps", "Steps", "Daily step totals, kept for your trends (read only)");
 
     companion object {
         val DEFAULT_KEYS: List<String> = entries.map { it.key }
@@ -33,13 +35,14 @@ data class HealthSyncReport(
     val waterImported: Int = 0,
     val mealsImported: Int = 0,
     val vitalsImported: Int = 0,
+    val sleepImported: Int = 0,
     val exportedCount: Int = 0,
     val skippedDuplicates: Int = 0,
     val updatedHeightCm: Double? = null,
     /** Own readings Health Connect does not accept, such as a systolic pressure above 200. */
     val exportRejected: Int = 0,
 ) {
-    val totalImported: Int get() = weightsImported + bodyFatImported + waterImported + mealsImported + vitalsImported
+    val totalImported: Int get() = weightsImported + bodyFatImported + waterImported + mealsImported + vitalsImported + sleepImported
 
     fun summaryText(): String {
         val parts = buildList {
@@ -48,6 +51,7 @@ data class HealthSyncReport(
             if (waterImported > 0) add("$waterImported water log${s(waterImported)}")
             if (mealsImported > 0) add("$mealsImported meal${s(mealsImported)}")
             if (vitalsImported > 0) add("$vitalsImported vital${s(vitalsImported)}")
+            if (sleepImported > 0) add("$sleepImported night${s(sleepImported)} of sleep")
             if (updatedHeightCm != null) add("height")
         }
         val importedStr = if (parts.isEmpty()) "No new entries" else "Imported ${parts.joinToString(", ")}"

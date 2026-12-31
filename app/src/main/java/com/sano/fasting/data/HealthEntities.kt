@@ -200,3 +200,42 @@ data class WorkoutEntity(
     val kind: String = "Walk",
     val minutes: Int = 30,
 )
+
+/** One night (or nap). Stage minutes are filled when a watch or band recorded them. */
+@Serializable
+@Entity(tableName = "sleep", indices = [Index("start")])
+data class SleepEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val start: Long,
+    val end: Long,
+    val deepMin: Int? = null,
+    val remMin: Int? = null,
+    val lightMin: Int? = null,
+    val awakeMin: Int? = null,
+    /** How rested the person felt, 1–5, or null when not answered. */
+    val quality: Int? = null,
+    val note: String? = null,
+    /** Package of the app it came from through Health Connect, or null when logged in VitaSync. */
+    val source: String? = null,
+    /** Health Connect record id, so a night is never imported twice. */
+    val recordKey: String? = null,
+) {
+    val minutes: Int get() = ((end - start) / 60_000L).toInt() - (awakeMin ?: 0)
+}
+
+/** Steps for one day, kept so they can be charted over months. */
+@Serializable
+@Entity(tableName = "daily_steps")
+data class DailyStepsEntity(
+    @PrimaryKey val epochDay: Long,
+    val steps: Long,
+)
+
+/** A note pinned to a date, such as "started new medicine", shown on every chart. */
+@Serializable
+@Entity(tableName = "chart_notes", indices = [Index("time")])
+data class ChartNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val time: Long,
+    val text: String,
+)

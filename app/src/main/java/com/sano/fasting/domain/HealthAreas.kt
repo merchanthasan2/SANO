@@ -21,6 +21,7 @@ enum class HealthArea(
     FASTING("fasting", "Fasting", "timer", "Timer, stages & streaks", AreaGroup.DAILY),
     MEALS("meals", "Meal times", "meals", "Meals & eating window", AreaGroup.DAILY),
     WATER("water", "Water", "water", "Daily water goal", AreaGroup.DAILY),
+    SLEEP("sleep", "Sleep", "sleep", "Hours, regular bedtimes & stages", AreaGroup.DAILY),
     WEIGHT("weight", "Weight", "weight", "Weight, BMI & goal", AreaGroup.DAILY),
     MEASUREMENTS("measurements", "Measurements", "ruler", "Waist, hips & body fat", AreaGroup.DAILY),
     BLOOD_PRESSURE("bp", "Blood pressure", "heart", "Rated by standard ranges", AreaGroup.HEART),
@@ -66,7 +67,7 @@ enum class HealthArea(
         fun forVital(t: VitalType): HealthArea = entries.first { t in it.vitalTypes }
 
         /** What a fresh install starts with: medicines first, then the readings most people keep. Fasting is only ever added by choice. */
-        val CORE: Set<HealthArea> = setOf(MEDICINES, BLOOD_PRESSURE, GLUCOSE, WEIGHT, CHECKUPS)
+        val CORE: Set<HealthArea> = setOf(MEDICINES, BLOOD_PRESSURE, GLUCOSE, WEIGHT, SLEEP, CHECKUPS)
     }
 }
 

@@ -16,8 +16,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         VitalEntity::class, LabResultEntity::class, MedicationEntity::class, MedLogEntity::class,
         ReportEntity::class, ReportFileEntity::class, ReminderEntity::class, CycleEntryEntity::class,
         EmergencyCardEntity::class, HealthProfileEntity::class, WorkoutEntity::class,
+        SleepEntity::class, DailyStepsEntity::class, ChartNoteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class SanoDatabase : RoomDatabase() {
@@ -133,7 +134,21 @@ abstract class SanoDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        /** Version 9 adds sleep, daily step totals and notes pinned to charts. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sleep` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, " +
+                        "`deepMin` INTEGER, `remMin` INTEGER, `lightMin` INTEGER, `awakeMin` INTEGER, `quality` INTEGER, `note` TEXT, `source` TEXT, `recordKey` TEXT)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sleep_start` ON `sleep` (`start`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `daily_steps` (`epochDay` INTEGER NOT NULL, `steps` INTEGER NOT NULL, PRIMARY KEY(`epochDay`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `chart_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `time` INTEGER NOT NULL, `text` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_chart_notes_time` ON `chart_notes` (`time`)")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
 
         /** Opens the SQLCipher-encrypted database. The passphrase is random and wrapped by the Android Keystore. */
         fun create(context: Context, secureStore: SecureStore): SanoDatabase {

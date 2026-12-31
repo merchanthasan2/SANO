@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -118,6 +119,19 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     val units = s.unitSystem; val gu = s.glucoseUnit
     val unit = HealthVisuals.unit(type, units, gu)
     val color = HealthVisuals.vitalColor(type)
+    val data by vm.healthData.collectAsStateWithLifecycle()
+    val chartNotes by vm.chartNotes.collectAsStateWithLifecycle()
+    var addingNote by remember { mutableStateOf(false) }
+    val u = remember(s) { com.sano.fasting.domain.Units.of(s) }
+    val metric = when (type) {
+        VitalType.BLOOD_PRESSURE -> com.sano.fasting.domain.Metric.BLOOD_PRESSURE
+        VitalType.GLUCOSE -> com.sano.fasting.domain.Metric.GLUCOSE
+        VitalType.HEART_RATE -> com.sano.fasting.domain.Metric.HEART_RATE
+        else -> null
+    }
+    val effects = remember(data, u, metric) {
+        if (metric != null && com.sano.fasting.domain.Insight.MEDS_VS_READINGS.on(s)) com.sano.fasting.domain.Analytics.medEffects(data, u).filter { it.metric == metric } else emptyList()
+    }
 
     fun display(v: Double): Float = when (type) {
         VitalType.GLUCOSE -> Health.glucoseValue(v, gu).toFloat()
@@ -137,6 +151,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
         if (type == VitalType.HEART_RATE) {
             add(Triple(Icons.Rounded.BluetoothSearching, "Connect live band") { showBleDialog = true })
         }
+        if (com.sano.fasting.domain.Insight.CHART_NOTES.on(s)) add(Triple(Icons.Rounded.EditNote, "Add a note to the chart") { addingNote = true })
         add(Triple(Icons.Rounded.Add, "Add reading") { adding = true })
     }
 
@@ -160,6 +175,26 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                         )
                     }
                     if (last != null) AssessmentPill(HealthVisuals.assess(last))
+                }
+                if (metric != null && last != null && com.sano.fasting.domain.Insight.USUAL_RANGE.on(s)) {
+                    val pts = com.sano.fasting.domain.Analytics.points(metric, data)
+                    val usual = com.sano.fasting.domain.Analytics.usualRange(metric, pts, last.time)
+                    if (usual != null) {
+                        val vs = com.sano.fasting.domain.Analytics.versus(usual, last.value, last.value2)
+                        val rangeText = if (metric == com.sano.fasting.domain.Metric.BLOOD_PRESSURE && usual.low2 != null && usual.high2 != null)
+                            "${usual.low.toInt()}–${usual.high.toInt()} over ${usual.low2.toInt()}–${usual.high2.toInt()}"
+                        else "${com.sano.fasting.domain.Analytics.value(metric, usual.low, null, u)}–${com.sano.fasting.domain.Analytics.value(metric, usual.high, null, u)}"
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Your usual range: $rangeText, from ${usual.count} readings in 30 days." + when (vs) {
+                                com.sano.fasting.domain.Versus.ABOVE -> " This one is higher than usual."
+                                com.sano.fasting.domain.Versus.BELOW -> " This one is lower than usual."
+                                com.sano.fasting.domain.Versus.WITHIN -> " This one is within it."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (vs == com.sano.fasting.domain.Versus.WITHIN) MaterialTheme.colorScheme.onSurfaceVariant else com.sano.fasting.ui.theme.Hue.FOOD.tint,
+                        )
+                    }
                 }
             }
         }
@@ -194,7 +229,12 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                     secondaryColor = Brand.Sky,
                     band = band,
                     tooltip = { i -> "${HealthVisuals.value(shown[i], units, gu)} $unit, ${Format.shortDate(shown[i].time)}" },
+                    average = if (com.sano.fasting.domain.Insight.TREND_VIEW.on(s) && points.size >= 3) points.map { it.value }.average().toFloat() else null,
+                    notes = if (com.sano.fasting.domain.Insight.CHART_NOTES.on(s)) chartNotes.map { it.time } else emptyList(),
                 )
+                if (com.sano.fasting.domain.Insight.CHART_NOTES.on(s) && points.isNotEmpty()) {
+                    com.sano.fasting.ui.insights.ChartNotesList(chartNotes.filter { it.time >= points.first().time - 86_400_000L }) { vm.deleteChartNote(it) }
+                }
                 if (type == VitalType.BLOOD_PRESSURE && points.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     LegendDot("Systolic", color); LegendDot("Diastolic", Brand.Sky)
                 }
@@ -213,7 +253,47 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
                 StatTile(HealthVisuals.vitalIcon(type), Health.number(values.max().toDouble(), decimals), "Highest", Brand.Coral, Modifier.weight(1f))
             }
         }
-        if (type == VitalType.BLOOD_PRESSURE || type == VitalType.GLUCOSE) item {
+        if ((type == VitalType.BLOOD_PRESSURE || type == VitalType.GLUCOSE) && com.sano.fasting.domain.Insight.TIME_IN_RANGE.on(s)) item {
+            val days = (span.days ?: 3650L).toInt()
+            val r = if (type == VitalType.BLOOD_PRESSURE) com.sano.fasting.domain.Analytics.bpAtTarget(all, days) else com.sano.fasting.domain.Analytics.glucoseInRange(all, days)
+            if (r.total > 0) com.sano.fasting.ui.insights.InRangeCard(
+                if (type == VitalType.BLOOD_PRESSURE) "At target" else "Time in range", r,
+                if (type == VitalType.BLOOD_PRESSURE) "below 130/80" else "in range (${Health.glucose(70.0, gu, false)}–${Health.glucose(130.0, gu, false)} fasting, up to ${Health.glucose(180.0, gu)} after meals)",
+                if (span.days == null) ((System.currentTimeMillis() - (list.firstOrNull()?.time ?: 0L)) / 86_400_000L + 1).toInt() else days,
+            )
+        }
+        if (metric != null && metric != com.sano.fasting.domain.Metric.HEART_RATE && com.sano.fasting.domain.Insight.TIME_OF_DAY.on(s) && list.size >= 5) item {
+            val pts = com.sano.fasting.domain.Analytics.points(metric, data)
+            com.sano.fasting.ui.insights.HeatmapCard(
+                "By time of day", com.sano.fasting.domain.Analytics.heatmap(pts), color,
+                com.sano.fasting.domain.Analytics.dayPartText(metric, pts, u),
+                { if (type == VitalType.GLUCOSE) Health.glucose(it, gu, false) else "${it.toInt()}" },
+            )
+        }
+        if (type == VitalType.GLUCOSE && com.sano.fasting.domain.Insight.TIME_OF_DAY.on(s)) {
+            val byContext = com.sano.fasting.domain.Analytics.glucoseByContext(all)
+            if (byContext.size >= 2) item {
+                SanoCard(Modifier.fillMaxWidth()) {
+                    Text("By when you measured", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    byContext.forEach { (c, v) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(c.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text("${Health.glucose(v.first, gu)} · ${v.second} readings", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+        if (effects.isNotEmpty()) item {
+            SanoCard(Modifier.fillMaxWidth()) {
+                Text("Medicines and this reading", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                effects.forEach { e -> com.sano.fasting.ui.insights.Sentence(e.text, if (e.takenAvg < e.missedAvg) com.sano.fasting.domain.Tone.GOOD else com.sano.fasting.domain.Tone.NEUTRAL) }
+                Text("Never stop or change a medicine without your doctor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        if ((type == VitalType.BLOOD_PRESSURE || type == VitalType.GLUCOSE) && !com.sano.fasting.domain.Insight.TIME_IN_RANGE.on(s)) item {
             val inRange = shown.count { HealthVisuals.assess(it)?.level == com.sano.fasting.domain.Level.NORMAL }
             if (shown.isNotEmpty()) Text(
                 "$inRange of ${shown.size} readings in the normal range for this period",
@@ -247,6 +327,7 @@ fun VitalDetailScreen(vm: SanoViewModel, s: UserSettings, type: VitalType, onBac
     if (showBleDialog) {
         BleHeartRateDialog(vm = vm, onDismiss = { showBleDialog = false })
     }
+    if (addingNote) com.sano.fasting.ui.insights.ChartNoteDialog(onDismiss = { addingNote = false }) { t, text -> vm.addChartNote(t, text); addingNote = false }
 }
 
 @Composable

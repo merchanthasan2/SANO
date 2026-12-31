@@ -98,4 +98,22 @@ interface HealthDao {
     @Insert suspend fun insertWorkouts(items: List<WorkoutEntity>)
     @Query("DELETE FROM workouts WHERE id = :id") suspend fun deleteWorkout(id: Long)
     @Query("DELETE FROM workouts") suspend fun deleteAllWorkouts()
+
+    // ---- Sleep, steps and chart notes ----
+    @Query("SELECT * FROM sleep ORDER BY start") fun observeSleep(): Flow<List<SleepEntity>>
+    @Query("SELECT * FROM sleep ORDER BY start") suspend fun getSleep(): List<SleepEntity>
+    @Upsert suspend fun upsertSleep(item: SleepEntity): Long
+    @Insert suspend fun insertSleep(items: List<SleepEntity>)
+    @Query("DELETE FROM sleep WHERE id = :id") suspend fun deleteSleep(id: Long)
+    @Query("DELETE FROM sleep") suspend fun deleteAllSleep()
+    @Query("SELECT * FROM daily_steps ORDER BY epochDay") fun observeDailySteps(): Flow<List<DailyStepsEntity>>
+    @Query("SELECT * FROM daily_steps ORDER BY epochDay") suspend fun getDailySteps(): List<DailyStepsEntity>
+    @Upsert suspend fun upsertDailySteps(items: List<DailyStepsEntity>)
+    @Query("DELETE FROM daily_steps") suspend fun deleteAllDailySteps()
+    @Query("SELECT * FROM chart_notes ORDER BY time") fun observeChartNotes(): Flow<List<ChartNoteEntity>>
+    @Query("SELECT * FROM chart_notes ORDER BY time") suspend fun getChartNotes(): List<ChartNoteEntity>
+    @Upsert suspend fun upsertChartNote(item: ChartNoteEntity): Long
+    @Insert suspend fun insertChartNotes(items: List<ChartNoteEntity>)
+    @Query("DELETE FROM chart_notes WHERE id = :id") suspend fun deleteChartNote(id: Long)
+    @Query("DELETE FROM chart_notes") suspend fun deleteAllChartNotes()
 }

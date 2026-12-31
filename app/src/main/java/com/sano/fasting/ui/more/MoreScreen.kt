@@ -44,7 +44,8 @@ fun MoreScreen(vm: SanoViewModel, s: UserSettings, open: (String) -> Unit, openP
             Pieces(rows = buildList {
                 add(row("weight", Hue.BODY, "Weight and measurements") { open("body") })
                 add(row("food", Hue.FOOD, "Meals and daily log") { open("journal") })
-                add(row("trends", Hue.STEPS, "Trends") { open("insights") })
+                add(row("trends", Hue.STEPS, "Insights", "Highlights, trends and patterns") { open("insights") })
+                if (HealthArea.SLEEP in tracked) add(row("sleep", Hue.FASTING, "Sleep") { open("health/sleep") })
                 if (HealthArea.CYCLE in tracked) add(row("cycle", Hue.WOMEN, "Period and cycle") { open("health/cycle") })
                 add(row("fasting", Hue.FASTING, "Fasting", if (HealthArea.FASTING in tracked) null else "Optional, off") { open("fast") })
             })
