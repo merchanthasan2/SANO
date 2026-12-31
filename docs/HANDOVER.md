@@ -31,10 +31,9 @@ To install over an existing VitaSync, the version code must be higher than the i
 
 ## Branches and releases
 
-- `main` is version 1.0.27 and is what the in-app updater offers.
-- `claude/care-and-identity` holds all newer work. It is not merged.
+- `main` holds all the work, including VitaSync (merged from `claude/care-and-identity` on 2026-12-31), and is what the in-app updater offers.
 - **Every push to `main` builds and publishes a release.** Pushes to other branches do nothing.
-- The number of a published release is the CI run number. It must end up **above 28**, or phones with the test APK will refuse it.
+- A published release is named 1.0.<CI run number>; its version code is the run number + 100, which keeps it above the hand-built 1.0.27.x test APKs (code 29).
 - The branch upgrades the database to version 8. A phone that has run it cannot go back to 1.0.27 without a backup and a reinstall.
 
 ## Where things are

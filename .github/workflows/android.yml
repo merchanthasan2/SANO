@@ -18,10 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      SANO_VERSION_CODE: ${{ github.run_number }}
       SANO_VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+
+      # Version codes stay above the hand-built 1.0.27.x test APKs (code 29), so every release installs over them.
+      - name: Version code
+        run: echo "SANO_VERSION_CODE=$(( GITHUB_RUN_NUMBER + 100 ))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
