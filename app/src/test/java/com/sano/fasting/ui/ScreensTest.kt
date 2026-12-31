@@ -243,4 +243,18 @@ class ScreensTest {
         assertEquals(ShareCard.WIDTH, bmp.width)
         System.getenv("SCREENS_DIR")?.let { save(it, "share_picture", bmp) }
     }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xhdpi")
+    fun periodTrackerHiddenForMenUntilSwitchedOnForSomeoneElse() {
+        runBlocking { c.repository.saveProfile(com.sano.fasting.data.HealthProfileEntity(sex = "male", birthYear = 1980, completedAt = 1)) }
+        open(ready.copy(trackedAreas = HealthArea.entries.map { it.key }))
+        tap("Health", last = true)
+        rule.onAllNodesWithText("Period and cycle").assertCountEquals(0)
+        rule.onAllNodesWithText("Add a reading").onFirst().assertExists()
+
+        runBlocking { c.settings.update { it.copy(cycleForOther = true, cycleOtherName = "Sara", cycleOtherAge = 32) } }
+        settle()
+        rule.onAllNodesWithText("Period and cycle").onFirst().assertExists()
+    }
 }
