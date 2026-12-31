@@ -1,0 +1,2 @@
+UPGRADE_FROM=VitaSync-1.0.32.apk
+INSTALL_OK
